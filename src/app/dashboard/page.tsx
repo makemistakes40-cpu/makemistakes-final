@@ -11,6 +11,7 @@ import {
   Settings,
   Terminal,
   ArrowRight,
+  Bell,
   Search,
   CheckCircle2,
   Lock,
@@ -64,6 +65,11 @@ interface UnlockProgress {
   intermediateRequired: number;
   advancedTotal: number;
   advancedUnlocked: boolean;
+}
+
+interface UserPreferences {
+  notifications?: Record<string, boolean>;
+  [key: string]: unknown;
 }
 
 interface DashboardProblemCardProps {
@@ -194,6 +200,68 @@ const DashboardProblemCard = React.memo(function DashboardProblemCard({
   );
 });
 
+interface NotificationBellProps {
+  prefs: UserPreferences | null;
+  onToggle: (key: string) => void;
+}
+
+const NOTIFICATION_ITEMS = [
+  { key: "journeyUpdates", title: "Product Journey Updates" },
+  { key: "buildAlerts", title: "BuildOS Sandbox Alerts" },
+  { key: "githubAlerts", title: "GitHub Push Notifications" },
+  { key: "aiAlerts", title: "AI Mentor Feedback" },
+  { key: "securityAlerts", title: "Account Security Alerts" },
+];
+
+function NotificationBell({ prefs, onToggle }: NotificationBellProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-label="Notifications"
+        className="p-2 rounded-xl text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer"
+      >
+        <Bell className="h-5 w-5" />
+      </button>
+
+      {open && (
+        <div className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] bg-white border border-zinc-200 rounded-2xl shadow-lg z-40 p-3 space-y-1">
+          <div className="text-xs font-mono font-bold text-zinc-900 px-1 pb-1.5 border-b border-zinc-100">
+            Notifications & Alerts
+          </div>
+          {NOTIFICATION_ITEMS.map((item) => {
+            const enabled = !!prefs?.notifications?.[item.key];
+            return (
+              <div
+                key={item.key}
+                className="flex items-center justify-between gap-3 py-1.5"
+              >
+                <span className="text-[11px] text-zinc-700">{item.title}</span>
+                <button
+                  type="button"
+                  onClick={() => onToggle(item.key)}
+                  aria-pressed={enabled}
+                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                    enabled ? "bg-teal-700" : "bg-zinc-200"
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      enabled ? "translate-x-4" : "translate-x-0"
+                    }`}
+                  />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function BuildOSPage() {
   const router = useRouter();
   const userId = getJourneyUserId();
@@ -226,6 +294,9 @@ export default function BuildOSPage() {
 
   // Dismissible free-tier upgrade prompt (shown when a locked problem is clicked)
   const [upgradePrompt, setUpgradePrompt] = useState<ProductCatalogItem | null>(null);
+
+  // Header notifications (alert preferences) surfaced from the Preferences API.
+  const [prefs, setPrefs] = useState<UserPreferences | null>(null);
 
   // Stable callbacks for memoized cards
   const handleSelectProduct = useCallback((product: ProductCatalogItem) => {
@@ -479,6 +550,56 @@ export default function BuildOSPage() {
     loadInitialProducts();
   }, [router, loadInitialProducts]);
 
+  // Load notification alert preferences for the header bell dropdown.
+  useEffect(() => {
+    let cancelled = false;
+    const headers: Record<string, string> = {};
+    const token = localStorage.getItem("auth_token") || localStorage.getItem("token");
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    fetch("/api/settings/preferences", {
+      headers,
+      credentials: "same-origin",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.preferences) {
+          setPrefs(data.preferences);
+        }
+      })
+      .catch(() => {
+        /* ignore */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleToggleNotificationPref = async (key: string) => {
+    if (!prefs?.notifications) return;
+    const nextPrefs: UserPreferences = {
+      ...prefs,
+      notifications: {
+        ...prefs.notifications,
+        [key]: !prefs.notifications[key],
+      },
+    };
+    setPrefs(nextPrefs);
+    try {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      const token = localStorage.getItem("auth_token") || localStorage.getItem("token");
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      await fetch("/api/settings/preferences", {
+        method: "POST",
+        headers,
+        credentials: "same-origin",
+        body: JSON.stringify({ userId, preferences: nextPrefs }),
+      });
+    } catch {
+      // revert optimistic update on failure
+      setPrefs(prefs);
+    }
+  };
+
   const navItems = [
     { id: "buildos",   label: "BuildOS",          icon: LayoutDashboard, href: "/dashboard" },
     { id: "journey",   label: "Product Journey",  icon: MapIcon,         href: "/dashboard/journey" },
@@ -551,9 +672,16 @@ export default function BuildOSPage() {
 
         {/* User avatar */}
         <div className="px-1 pt-4">
-          <div className="h-9 w-9 rounded-full bg-zinc-800 flex items-center justify-center text-white text-xs font-bold font-mono select-none">
-            {userInitial}
-          </div>
+          <Link
+            href="/dashboard/settings?tab=profile"
+            title="View Profile"
+            aria-label="View Profile"
+            className="inline-block rounded-full"
+          >
+            <div className="h-9 w-9 rounded-full bg-zinc-800 flex items-center justify-center text-white text-xs font-bold font-mono select-none cursor-pointer hover:bg-zinc-700 transition-colors">
+              {userInitial}
+            </div>
+          </Link>
         </div>
       </aside>
 
@@ -578,6 +706,10 @@ export default function BuildOSPage() {
               <Sparkles className="h-3.5 w-3.5 text-teal-600" />
               {products.length} Problems Available
             </span>
+
+            {/* Notifications bell (alert preferences) */}
+            <NotificationBell prefs={prefs} onToggle={handleToggleNotificationPref} />
+
             <a
               href="/onboarding?reset=true"
               className="text-xs font-mono text-zinc-500 hover:text-zinc-900 transition-colors"

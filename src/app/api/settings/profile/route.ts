@@ -3,6 +3,17 @@ import { getDb } from "@/lib/mongodb";
 import { getAuthSession } from "@/lib/authSession";
 import { applyNoStoreHeaders } from "@/lib/cacheHeaders";
 
+// Canonical contact-number field on the user profile. Accepts common Indian
+// mobile formats and normalizes them to a consistent 10-digit form for storage.
+function normalizeIndianMobile(value: unknown): string {
+  const cleaned = String(value ?? "").replace(/[\s\-()]/g, "");
+  let n = cleaned;
+  if (n.startsWith("+91")) n = n.slice(3);
+  else if (n.startsWith("91") && n.length === 12) n = n.slice(2);
+  else if (n.startsWith("0") && n.length === 11) n = n.slice(1);
+  return /^[6-9]\d{9}$/.test(n) ? n : "";
+}
+
 export async function GET(req: Request) {
   try {
     if (!process.env.DATABASE_URL) {
@@ -61,6 +72,7 @@ export async function GET(req: Request) {
           twitter: "",
           linkedin: "",
           avatarUrl: "",
+          phone: "",
         },
       })
     );
@@ -126,6 +138,14 @@ export async function POST(req: Request) {
     const collection = db.collection("user_profiles");
     const now = new Date();
 
+    // Read the existing profile before building the update so we never overwrite
+    // a stored value with an empty/invalid one; only valid normalized values are
+    // persisted for the contact number.
+    const existing = await collection.findOne(userFilter);
+
+    const normalizedPhone = normalizeIndianMobile(profile.phone);
+    const phoneValue = normalizedPhone !== "" ? normalizedPhone : existing?.phone || "";
+
     const updatedData = {
       userId: primaryUserId,
       fullName: (profile.fullName || "").toString().trim(),
@@ -138,10 +158,10 @@ export async function POST(req: Request) {
       twitter: (profile.twitter || "").toString().trim(),
       linkedin: (profile.linkedin || "").toString().trim(),
       avatarUrl: (profile.avatarUrl || "").toString().trim(),
+      phone: phoneValue,
       updatedAt: now,
     };
 
-    const existing = await collection.findOne(userFilter);
     if (existing) {
       const isUnchanged =
         (existing.fullName || "") === updatedData.fullName &&
@@ -153,7 +173,8 @@ export async function POST(req: Request) {
         (existing.github || "") === updatedData.github &&
         (existing.twitter || "") === updatedData.twitter &&
         (existing.linkedin || "") === updatedData.linkedin &&
-        (existing.avatarUrl || "") === updatedData.avatarUrl;
+        (existing.avatarUrl || "") === updatedData.avatarUrl &&
+        (existing.phone || "") === updatedData.phone;
 
       if (isUnchanged) {
         const { _id, ...rest } = existing;

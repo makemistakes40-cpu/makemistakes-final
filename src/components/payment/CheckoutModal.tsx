@@ -74,6 +74,21 @@ type CheckoutStep =
 
 type PaymentMethodType = "UPI" | "CARD" | "NETBANKING";
 
+interface CheckoutProfile {
+  [key: string]: unknown;
+}
+
+// Canonical contact-number field on the user profile. Accepts common Indian
+// mobile formats and normalizes them to a consistent 10-digit form for storage.
+const normalizeIndianMobile = (raw: string | undefined | null): string => {
+  const cleaned = String(raw ?? "").replace(/[\s\-()]/g, "");
+  let n = cleaned;
+  if (n.startsWith("+91")) n = n.slice(3);
+  else if (n.startsWith("91") && n.length === 12) n = n.slice(2);
+  else if (n.startsWith("0") && n.length === 11) n = n.slice(1);
+  return /^[6-9]\d{9}$/.test(n) ? n : "";
+};
+
 export default function CheckoutModal({
   isOpen,
   onClose,
@@ -90,6 +105,7 @@ export default function CheckoutModal({
   const [orderData, setOrderData] = useState<any>(null);
   const [activationResult, setActivationResult] = useState<any>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [savedProfile, setSavedProfile] = useState<CheckoutProfile | null>(null);
 
   const plan: PlanConfig = PLANS[selectedPlan] || PLANS.PRO;
 
@@ -103,8 +119,70 @@ export default function CheckoutModal({
         const storedEmail = localStorage.getItem("user_email") || "";
         if (storedEmail) setVerifiedEmail(storedEmail);
       }
+      // Prefill missing profile fields (fullName etc.) so users don't have to
+      // re-enter what's already saved, and cache the current profile so a
+      // successful upgrade can merge new info in without clobbering other fields.
+      (async () => {
+        try {
+          const headers: Record<string, string> = {};
+          const token = localStorage.getItem("auth_token") || localStorage.getItem("token");
+          if (token) headers["Authorization"] = `Bearer ${token}`;
+          const res = await fetch("/api/settings/profile", {
+            headers,
+            credentials: "same-origin",
+          });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data.profile) {
+            setSavedProfile(data.profile);
+            setFullName((prev) => prev || data.profile.fullName || "");
+            setPhoneNumber((prev) => prev || data.profile.phone || "");
+            if (data.profile.email) {
+              setVerifiedEmail(data.profile.email);
+            }
+          }
+        } catch {
+          /* non-fatal */
+        }
+      })();
     }
   }, [isOpen, selectedPlan]);
+
+  // Persist upgrade-collected info (full name / email) into the existing user
+  // profile. Merges with the current profile so unrelated fields are preserved.
+  const persistProfileFromCheckout = async () => {
+    try {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      const token = localStorage.getItem("auth_token") || localStorage.getItem("token");
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      let base = savedProfile;
+      if (!base) {
+        const r = await fetch("/api/settings/profile", {
+          headers,
+          credentials: "same-origin",
+        });
+        if (r.ok) {
+          const d = await r.json();
+          base = d.profile || null;
+        }
+      }
+      const merged = {
+        ...(base || {}),
+        fullName: fullName || base?.fullName || "",
+        email: verifiedEmail || base?.email || "",
+        phone: normalizeIndianMobile(phoneNumber) || base?.phone || "",
+      };
+      await fetch("/api/settings/profile", {
+        method: "POST",
+        headers,
+        credentials: "same-origin",
+        body: JSON.stringify({ profile: merged }),
+      });
+      setSavedProfile(merged);
+    } catch {
+      /* non-fatal: payment success must not be blocked by profile sync */
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -121,6 +199,14 @@ export default function CheckoutModal({
       return;
     }
 
+    const normalizedPhone = normalizeIndianMobile(phoneNumber);
+    if (!normalizedPhone) {
+      setErrorMessage(
+        "Please enter a valid Indian mobile number (e.g. 9876543210 or +919876543210)."
+      );
+      return;
+    }
+
     try {
       setStep("CREATING_ORDER");
       setErrorMessage(null);
@@ -131,7 +217,7 @@ export default function CheckoutModal({
         body: JSON.stringify({
           planId: selectedPlan,
           billingName: fullName,
-          billingPhone: phoneNumber,
+          billingPhone: normalizedPhone,
         }),
       });
 
@@ -194,6 +280,7 @@ export default function CheckoutModal({
 
       setActivationResult(data);
       setStep("SUCCESS");
+      void persistProfileFromCheckout();
       if (onSuccess) onSuccess();
     } catch (err: any) {
       console.error("Verification error:", err);
@@ -219,6 +306,7 @@ export default function CheckoutModal({
         if (data.alreadyProcessed) {
           setActivationResult(data);
           setStep("SUCCESS");
+          void persistProfileFromCheckout();
           if (onSuccess) onSuccess();
           return;
         }
@@ -343,6 +431,7 @@ export default function CheckoutModal({
           status: "ACTIVE",
         });
         setStep("SUCCESS");
+        void persistProfileFromCheckout();
         if (onSuccess) onSuccess();
       } else {
         setErrorMessage("Payment verification is still processing. Please try again in a few moments.");
@@ -536,6 +625,7 @@ export default function CheckoutModal({
                   onChange={(e) => setPhoneNumber(e.target.value)}
                   className="w-full bg-zinc-900 border border-zinc-700 focus:border-teal-500 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none transition-colors"
                   placeholder="+91 98765 43210"
+                  required
                 />
               </div>
             </div>

@@ -13,8 +13,6 @@ import {
   Terminal,
   User,
   Shield,
-  Sliders,
-  Bell,
   Link as LinkIcon,
   CreditCard,
   Sun,
@@ -40,8 +38,6 @@ import { getJourneyUserId } from "@/lib/journeyUser";
 type SettingsCategory =
   | "profile"
   | "account"
-  | "preferences"
-  | "notifications"
   | "integrations"
   | "billing"
   | "appearance"
@@ -58,6 +54,7 @@ interface ProfileState {
   twitter: string;
   linkedin: string;
   avatarUrl: string;
+  phone: string;
 }
 
 interface PreferencesState {
@@ -101,6 +98,7 @@ function SettingsContent() {
     twitter: "",
     linkedin: "",
     avatarUrl: "",
+    phone: "",
   });
 
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -347,8 +345,16 @@ function SettingsContent() {
       });
 
       if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (data.profile) {
+          setProfileState((prev) => ({ ...prev, ...data.profile }));
+        }
         setSaveStatus("saved");
         setTimeout(() => setSaveStatus("idle"), 3000);
+        // Refetch from the authoritative API so every surface using the profile
+        // (sidebar initials, account overview, other pages) reflects the saved
+        // values immediately — not just this local form state.
+        void loadData();
       } else {
         const errData = await res.json().catch(() => ({}));
         setErrorMessage(errData.error || "Save failed.");
@@ -469,8 +475,6 @@ function SettingsContent() {
   const categories: { id: SettingsCategory; label: string; icon: any; keywords: string }[] = [
     { id: "profile",       label: "Profile",         icon: User,       keywords: "name email bio photo github avatar user" },
     { id: "account",       label: "Account",         icon: Shield,     keywords: "plan status member since login timezone" },
-    { id: "preferences",   label: "Preferences",     icon: Sliders,    keywords: "default dashboard language date format" },
-    { id: "notifications", label: "Notifications",   icon: Bell,       keywords: "updates build alerts email github ai" },
     { id: "integrations",  label: "Integrations",    icon: LinkIcon,   keywords: "github vercel google ai OAuth token" },
     { id: "billing",       label: "Billing",         icon: CreditCard, keywords: "plan payment invoice subscription upgrade" },
     { id: "appearance",    label: "Appearance",      icon: Sun,        keywords: "theme light dark compact mode density" },
@@ -539,9 +543,16 @@ function SettingsContent() {
         </div>
 
         <div className="px-1 pt-4">
-          <div className="h-9 w-9 rounded-full bg-zinc-800 flex items-center justify-center text-white text-xs font-bold font-mono select-none">
-            {userInitial}
-          </div>
+          <Link
+            href="/dashboard/settings?tab=profile"
+            title="View Profile"
+            aria-label="View Profile"
+            className="inline-block rounded-full"
+          >
+            <div className="h-9 w-9 rounded-full bg-zinc-800 flex items-center justify-center text-white text-xs font-bold font-mono select-none cursor-pointer hover:bg-zinc-700 transition-colors">
+              {userInitial}
+            </div>
+          </Link>
         </div>
       </aside>
 
@@ -751,6 +762,19 @@ function SettingsContent() {
 
                     <div className="space-y-1.5">
                       <label className="text-xs font-mono font-semibold text-zinc-700 block">
+                        Mobile Number (WhatsApp / SMS)
+                      </label>
+                      <input
+                        type="tel"
+                        value={profileState.phone}
+                        onChange={(e) => setProfileState({ ...profileState, phone: e.target.value })}
+                        placeholder="+91 98765 43210"
+                        className="w-full px-3.5 py-2 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-sans text-zinc-900 focus:outline-none focus:border-teal-700"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-mono font-semibold text-zinc-700 block">
                         Location
                       </label>
                       <input
@@ -897,193 +921,7 @@ function SettingsContent() {
                 </div>
               )}
 
-              {/* ============================================================ */}
-              {/* 3. PREFERENCES SECTION                                       */}
-              {/* ============================================================ */}
-              {activeCategory === "preferences" && (
-                <div className="bg-white border border-zinc-200 rounded-3xl p-7 sm:p-9 space-y-6 shadow-xs">
-                  <div className="border-b border-zinc-100 pb-4">
-                    <h2 className="text-lg font-serif font-bold text-zinc-900">
-                      Preferences & Display
-                    </h2>
-                    <p className="text-xs text-zinc-500 font-sans mt-0.5">
-                      Customize default dashboard views, language formats, and compact mode.
-                    </p>
-                  </div>
 
-                  <div className="space-y-5">
-                    {/* Default Dashboard */}
-                    <div className="flex items-center justify-between gap-4 py-2 border-b border-zinc-100">
-                      <div>
-                        <h3 className="text-xs font-bold text-zinc-900 font-sans">
-                          Default Dashboard Destination
-                        </h3>
-                        <p className="text-[11px] text-zinc-500 font-sans">
-                          Choose which view opens when navigating to MakeMistakes OS.
-                        </p>
-                      </div>
-
-                      <select
-                        value={preferencesState.defaultDashboard}
-                        onChange={(e) => handleSavePreferences({ defaultDashboard: e.target.value })}
-                        className="px-3 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-mono text-zinc-800 focus:outline-none focus:border-teal-700 cursor-pointer"
-                      >
-                        <option value="/dashboard">BuildOS Workspace (/dashboard)</option>
-                        <option value="/dashboard/journey">Product Journey (/dashboard/journey)</option>
-                        <option value="/dashboard/portfolio">My Portfolio (/dashboard/portfolio)</option>
-                      </select>
-                    </div>
-
-                    {/* Language */}
-                    <div className="flex items-center justify-between gap-4 py-2 border-b border-zinc-100">
-                      <div>
-                        <h3 className="text-xs font-bold text-zinc-900 font-sans">
-                          Language
-                        </h3>
-                        <p className="text-[11px] text-zinc-500 font-sans">
-                          Primary language for problem statements and UI.
-                        </p>
-                      </div>
-
-                      <select
-                        value={preferencesState.language}
-                        onChange={(e) => handleSavePreferences({ language: e.target.value })}
-                        className="px-3 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-mono text-zinc-800 focus:outline-none focus:border-teal-700 cursor-pointer"
-                      >
-                        <option value="English">English (US)</option>
-                      </select>
-                    </div>
-
-                    {/* Date Format */}
-                    <div className="flex items-center justify-between gap-4 py-2 border-b border-zinc-100">
-                      <div>
-                        <h3 className="text-xs font-bold text-zinc-900 font-sans">
-                          Date Format
-                        </h3>
-                        <p className="text-[11px] text-zinc-500 font-sans">
-                          Display format for portfolio completion timestamps.
-                        </p>
-                      </div>
-
-                      <select
-                        value={preferencesState.dateFormat}
-                        onChange={(e) => handleSavePreferences({ dateFormat: e.target.value })}
-                        className="px-3 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-mono text-zinc-800 focus:outline-none focus:border-teal-700 cursor-pointer"
-                      >
-                        <option value="MMM DD, YYYY">MMM DD, YYYY (e.g. Aug 28, 2026)</option>
-                        <option value="DD/MM/YYYY">DD/MM/YYYY (e.g. 28/08/2026)</option>
-                      </select>
-                    </div>
-
-                    {/* Compact Mode Toggle */}
-                    <div className="flex items-center justify-between gap-4 py-2">
-                      <div>
-                        <h3 className="text-xs font-bold text-zinc-900 font-sans">
-                          Compact Mode
-                        </h3>
-                        <p className="text-[11px] text-zinc-500 font-sans">
-                          Reduce UI element padding and spacing across workspaces.
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => handleSavePreferences({ compactMode: !preferencesState.compactMode })}
-                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
-                          preferencesState.compactMode ? "bg-teal-700" : "bg-zinc-200"
-                        }`}
-                      >
-                        <span
-                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                            preferencesState.compactMode ? "translate-x-5" : "translate-x-0"
-                          }`}
-                        />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ============================================================ */}
-              {/* 4. NOTIFICATIONS SECTION                                     */}
-              {/* ============================================================ */}
-              {activeCategory === "notifications" && (
-                <div className="bg-white border border-zinc-200 rounded-3xl p-7 sm:p-9 space-y-6 shadow-xs">
-                  <div className="border-b border-zinc-100 pb-4">
-                    <h2 className="text-lg font-serif font-bold text-zinc-900">
-                      Notifications & Alerts
-                    </h2>
-                    <p className="text-xs text-zinc-500 font-sans mt-0.5">
-                      Configure real notification preferences for your product engineering journey.
-                    </p>
-                  </div>
-
-                  <div className="space-y-4">
-                    {[
-                      {
-                        key: "journeyUpdates",
-                        title: "Product Journey Updates",
-                        desc: "Get notified when a new phase or mission is unlocked.",
-                      },
-                      {
-                        key: "buildAlerts",
-                        title: "BuildOS Sandbox Alerts",
-                        desc: "Notifications for environment build status and test results.",
-                      },
-                      {
-                        key: "githubAlerts",
-                        title: "GitHub Push Notifications",
-                        desc: "Receive confirmation when repositories are pushed to GitHub.",
-                      },
-                      {
-                        key: "aiAlerts",
-                        title: "AI Mentor Feedback",
-                        desc: "Receive Socratic AI code review suggestions during Build phase.",
-                      },
-                      {
-                        key: "securityAlerts",
-                        title: "Account Security Alerts",
-                        desc: "Critical alerts regarding login sessions and credentials.",
-                      },
-                    ].map((item) => {
-                      const enabled = (preferencesState.notifications as any)[item.key];
-                      return (
-                        <div key={item.key} className="flex items-center justify-between gap-4 py-3 border-b border-zinc-100">
-                          <div>
-                            <h3 className="text-xs font-bold text-zinc-900 font-sans">
-                              {item.title}
-                            </h3>
-                            <p className="text-[11px] text-zinc-500 font-sans">
-                              {item.desc}
-                            </p>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleSavePreferences({
-                                notifications: {
-                                  ...preferencesState.notifications,
-                                  [item.key]: !enabled,
-                                },
-                              })
-                            }
-                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
-                              enabled ? "bg-teal-700" : "bg-zinc-200"
-                            }`}
-                          >
-                            <span
-                              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                                enabled ? "translate-x-5" : "translate-x-0"
-                              }`}
-                            />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
 
               {/* ============================================================ */}
               {/* 5. INTEGRATIONS SECTION                                      */}
