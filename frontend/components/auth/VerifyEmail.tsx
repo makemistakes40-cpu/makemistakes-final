@@ -211,6 +211,35 @@ export function VerifyEmailContent() {
           localStorage.setItem("user_verified", "true");
           localStorage.setItem("user_email", email);
         }
+
+        // MongoDB-backed entitlement check: if the user already has an active
+        // paid subscription (Builder or Pro), skip the checkout/plan page and
+        // go straight to the dashboard. Do not send an already-paid user
+        // through checkout again. Source of truth is the backend subscription
+        // lookup (getAccountSubscription), not localStorage.
+        let paidUser = false;
+        try {
+          const subRes = await fetch("/api/subscription/me", {
+            method: "GET",
+            cache: "no-store",
+          });
+          const subData = await subRes.json();
+          paidUser = Boolean(subData.isPaid);
+        } catch {
+          paidUser = false;
+        }
+
+        if (paidUser) {
+          setTimeout(() => {
+            if (typeof window !== "undefined") {
+              window.location.href = "/dashboard";
+            } else {
+              router.push("/dashboard");
+            }
+          }, 300);
+          return;
+        }
+
         const hasCompletedOnboarding = await syncUserOnboardingWithBackend(email);
         const prof = getOnboardingProfile();
         const nextDest = (hasCompletedOnboarding || prof.onboardingCompleted) ? "/dashboard" : "/philosophy";

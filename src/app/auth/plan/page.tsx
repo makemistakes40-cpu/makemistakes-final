@@ -39,7 +39,11 @@ function PlanContent() {
 
     // 2. Check if user already has an active subscription
     if (resolvedEmail) {
-      fetch(`/api/subscription/me?email=${encodeURIComponent(resolvedEmail)}`)
+      // Identity is derived exclusively from the authenticated session cookie;
+      // the server ignores any ?email= query param, so we do not send one.
+      fetch("/api/subscription/me", {
+        cache: "no-store",
+      })
         .then((res) => res.json())
         .then((data) => {
           if (data && data.plan) {
@@ -57,9 +61,33 @@ function PlanContent() {
   const getNextDestination = async () => {
     try {
       const returnTo = searchParams.get("returnTo");
-      if (returnTo && returnTo.startsWith("/")) {
-        return returnTo;
+      // Only accept clean internal, single-slash-prefixed paths. Reject
+      // protocol-relative URLs (//evil.com), backslashes, whitespace/control
+      // characters, external/malformed values, and the plan page itself
+      // (redirect loop). Validate with the URL API against a fixed trusted
+      // base so the parsed origin must remain internal, and require the path
+      // to round-trip exactly (no query/fragment/normalization tricks).
+      if (returnTo) {
+        const internalStart =
+          returnTo.startsWith("/") && !returnTo.startsWith("//");
+        const badChar = /[\\:\x00-\x1F\s]/.test(returnTo);
+        if (internalStart && !badChar) {
+          try {
+            const base = "https://makemistakes.com";
+            const parsed = new URL(returnTo, base);
+            if (
+              parsed.origin === base &&
+              parsed.pathname === returnTo &&
+              parsed.pathname !== "/auth/plan"
+            ) {
+              return returnTo;
+            }
+          } catch {
+            // malformed or unparseable — fall through to the safe default
+          }
+        }
       }
+
       const hasCompleted = await syncUserOnboardingWithBackend(email);
       const prof = getOnboardingProfile();
       return hasCompleted || prof.onboardingCompleted ? "/dashboard" : "/philosophy";
@@ -67,6 +95,25 @@ function PlanContent() {
       return "/dashboard";
     }
   };
+
+  // If the user already has an active paid subscription (Builder or Pro),
+  // skip the plan/checkout UI and take them straight to their destination
+  // (dashboard). MongoDB subscription state is the source of truth.
+  useEffect(() => {
+    if (!currentPlan?.isPaid) return;
+
+    let cancelled = false;
+    getNextDestination().then((dest) => {
+      if (!cancelled) router.push(dest);
+    }).catch(() => {
+      if (!cancelled) router.push("/dashboard");
+    });
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPlan?.isPaid]);
 
   const handleContinueWithFree = async () => {
     setLoadingDestination(true);
