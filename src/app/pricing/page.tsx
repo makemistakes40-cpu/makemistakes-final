@@ -116,7 +116,11 @@ export default function PricingPage() {
                     </div>
                     <div className="mt-2 text-xs font-mono text-teal-800 flex items-center gap-1.5">
                       <Zap className="w-3.5 h-3.5" />
-                      <span>{plan.aiCreditsPerMonth.toLocaleString()} AI Credits / mo</span>
+                      <span>
+                        {plan.id === "FREE"
+                          ? `${plan.aiCreditsPerMonth.toLocaleString()} one-time AI credits`
+                          : `${plan.aiCreditsPerMonth.toLocaleString()} AI credits / mo — granted upfront`}
+                      </span>
                     </div>
                   </div>
 

@@ -10,6 +10,12 @@ export interface PlanConfig {
   currency: "INR";
   billingPeriod: string;
   accessMonths: number;
+  /**
+   * Legacy field retained for schema compatibility. Daily credit limits were
+   * removed from the finalized AI credit architecture — the entire monthly
+   * allowance is allocated upfront and consumption is only capped by the
+   * subscription balance. Always 0; never used to gate generation.
+   */
   dailyAllocation: number;
   aiCreditsPerMonth: number;
   highlighted?: boolean;
@@ -27,11 +33,13 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
     currency: "INR",
     billingPeriod: "lifetime",
     accessMonths: 0,
-    dailyAllocation: 25,
-    aiCreditsPerMonth: 750,
+    dailyAllocation: 0,
+    aiCreditsPerMonth: 5600,
     features: [
       "Full access to all 8 Product Journey phases",
-      "25 Nova daily AI credits (750 / month)",
+      "5,600 one-time AI credits",
+      "No daily credit limits",
+      "Access to credit top-ups",
       "Standard test concurrency runner",
       "Public Proof-of-Work portfolio generation",
       "GitHub repository export",
@@ -48,13 +56,15 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
     currency: "INR",
     billingPeriod: "30 days",
     accessMonths: 1,
-    dailyAllocation: 950,
-    aiCreditsPerMonth: 28500,
+    dailyAllocation: 0,
+    aiCreditsPerMonth: 30000,
     highlighted: true,
     features: [
       "Everything in Free Community Tier",
-      "950 Nova daily AI credits (28,500 / month)",
-      "Rolling 24-hour daily allocation reset",
+      "30,000 AI credits / month",
+      "No daily credit limits",
+      "Credits renew each subscription cycle",
+      "Access to credit top-ups",
       "In-depth Socratic Nova AI architectural code reviews",
       "Balanced AI models with code generation and debugging",
       "Verified recruiter showcase & telemetry benchmark",
@@ -72,12 +82,14 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
     currency: "INR",
     billingPeriod: "4 months",
     accessMonths: 4,
-    dailyAllocation: 1900,
-    aiCreditsPerMonth: 57000,
+    dailyAllocation: 0,
+    aiCreditsPerMonth: 60000,
     features: [
       "Everything in Builder Tier",
-      "1,900 Nova daily AI credits (57,000 / month)",
-      "Rolling 24-hour daily allocation reset",
+      "60,000 AI credits / month",
+      "No daily credit limits",
+      "Fresh monthly allocation across all four months",
+      "Access to credit top-ups",
       "Priority access to reasoning AI models",
       "Complex reasoning & advanced product validation",
       "Direct recruiter introductions & hiring pipeline routing",
@@ -96,14 +108,60 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
     currency: "INR",
     billingPeriod: "4 months",
     accessMonths: 4,
-    dailyAllocation: 1900,
-    aiCreditsPerMonth: 57000,
+    dailyAllocation: 0,
+    aiCreditsPerMonth: 60000,
     features: [
       "Full Pro tier entitlements",
-      "1,900 Nova daily AI credits (57,000 / month)",
+      "60,000 AI credits / month",
+      "No daily credit limits",
     ],
   },
 };
+
+export interface TopUpPackage {
+  id: string;
+  name: string;
+  credits: number;
+  priceInr: number;
+  amountInPaise: number;
+  description: string;
+}
+
+/**
+ * Finalized credit top-up packages. Available to ALL account types (Free,
+ * Builder, Pro). Purchased credits are stored separately from subscription
+ * credits and survive subscription renewals / monthly resets.
+ */
+export const TOPUP_PACKAGES: TopUpPackage[] = [
+  {
+    id: "QUICK_BOOST",
+    name: "Quick Boost",
+    credits: 2500,
+    priceInr: 49,
+    amountInPaise: 4900,
+    description: "2,500 AI credits for a quick building session.",
+  },
+  {
+    id: "CONTINUE_BUILDING",
+    name: "Continue Building",
+    credits: 6000,
+    priceInr: 99,
+    amountInPaise: 9900,
+    description: "6,000 AI credits to keep your momentum going.",
+  },
+  {
+    id: "PROJECT_BOOSTER",
+    name: "Project Booster",
+    credits: 15000,
+    priceInr: 199,
+    amountInPaise: 19900,
+    description: "15,000 AI credits for intensive project sessions.",
+  },
+];
+
+export function getTopUpPackage(packageId: string): TopUpPackage | null {
+  return TOPUP_PACKAGES.find((p) => p.id === packageId) || null;
+}
 
 export function getPlanConfig(plan: string): PlanConfig | null {
   const normalized = (plan || "").toString().trim().toUpperCase() as PlanTier;
