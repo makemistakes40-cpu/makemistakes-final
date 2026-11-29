@@ -97,8 +97,11 @@ export async function reconcileAndGetWallet(
     const initial: NovaWalletDocument = {
       userId,
       tier,
-      dailyAllowance: tierConfig.dailyAllocation,
-      dailyRemaining: tierConfig.dailyAllocation,
+      // No daily credit limits in the finalized architecture: the daily pool
+      // mirrors the full monthly allowance, so only the monthly/subscription
+      // balance caps consumption.
+      dailyAllowance: tierConfig.monthlyAllocation,
+      dailyRemaining: tierConfig.monthlyAllocation,
       dailyUsed: 0,
       lastDailyAllocationAt: now,
       nextDailyResetAt: nextReset,
@@ -166,8 +169,48 @@ export async function reconcileAndGetWallet(
   // in the current cycle and preserve monthly usage and all cycle timestamps.
   const tierChanged = wallet.tier !== tier || wallet.isPaidActive !== isPaid;
   if (tierChanged) {
+    // A transition from FREE to a paid tier (BUILDER/PRO) starts a FRESH paid
+    // subscription cycle: the student receives the full paid allowance regardless
+    // of how much of their one-time FREE grant they already consumed. Usage
+    // counters are reset and the paid period window is initialized at purchase
+    // time. Paid -> paid upgrades/downgrades keep the historical proration below.
+    // Reservation holds (reservedCredits / reservedMonthlyCredits) are never
+    // touched here, so outstanding holds are preserved and never double-counted.
+    const freeToPaid = wallet.tier === "FREE" && tier !== "FREE";
+
+    if (freeToPaid) {
+      const periodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+      const nextReset = new Date(now.getTime() + tierConfig.rollingWindowHours * 60 * 60 * 1000);
+      const updated = await collection.findOneAndUpdate(
+        { userId, tier: wallet.tier },
+        {
+          $set: {
+            tier,
+            dailyAllowance: tierConfig.monthlyAllocation,
+            dailyRemaining: tierConfig.monthlyAllocation,
+            dailyUsed: 0,
+            monthlyCeiling: tierConfig.monthlyAllocation,
+            monthlyUsed: 0,
+            currentPeriodStart: now,
+            currentPeriodEnd: periodEnd,
+            lastDailyAllocationAt: now,
+            nextDailyResetAt: nextReset,
+            isPaidActive: isPaid,
+            subscriptionOrderId: userSubscription?.orderId,
+            updatedAt: now,
+          },
+        },
+        { returnDocument: "after" }
+      );
+      if (updated) {
+        wallet = updated;
+      }
+      return wallet;
+    }
+
     const monthlyRemaining = Math.max(0, tierConfig.monthlyAllocation - wallet.monthlyUsed);
-    const newDailyCapacity = tierConfig.dailyAllocation;
+    // Daily capacity mirrors the monthly allowance (no daily limits).
+    const newDailyCapacity = tierConfig.monthlyAllocation;
     const usedThisCycle = wallet.dailyUsed || 0;
     // Preserve consumed usage: new remaining = clamp(capacity - used, 0, monthlyRemaining).
     const newDailyRemaining = Math.max(0, Math.min(newDailyCapacity - usedThisCycle, monthlyRemaining));
@@ -193,16 +236,34 @@ export async function reconcileAndGetWallet(
   }
 
   // 3. Check for Monthly Period Reset (30 days expired)
+  //
+  // FREE wallets receive a ONE-TIME grant of `monthlyAllocation` credits. Expiring
+  // a Free wallet's 30-day period must NEVER replenish its credits, so the
+  // replenishment fields below are applied only for paid tiers (BUILDER/PRO).
+  // The period is still advanced for FREE so the wallet does not sit in a
+  // perpetually-expired state (which would trigger an immediate reset if the user
+  // later upgrades). `lastDailyAllocationAt` is left untouched for FREE so any
+  // outstanding modern (allocationCycleAt) reservations stay same-cycle.
   if (now > new Date(wallet.currentPeriodEnd)) {
     const newPeriodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const isPaidTier = tier !== "FREE";
     const reset = await collection.findOneAndUpdate(
       { userId, currentPeriodEnd: wallet.currentPeriodEnd },
       {
         $set: {
-          monthlyUsed: 0,
           currentPeriodStart: now,
           currentPeriodEnd: newPeriodEnd,
           updatedAt: now,
+          ...(isPaidTier
+            ? {
+                // Paid tiers receive a fresh monthly allowance each subscription cycle.
+                monthlyUsed: 0,
+                dailyAllowance: tierConfig.monthlyAllocation,
+                dailyRemaining: tierConfig.monthlyAllocation,
+                dailyUsed: 0,
+                lastDailyAllocationAt: now,
+              }
+            : {}),
         },
       },
       { returnDocument: "after" }
@@ -210,59 +271,11 @@ export async function reconcileAndGetWallet(
     if (reset) wallet = reset;
   }
 
-  // 4. Check for Rolling 24-Hour Daily Reset
-  const lastAlloc = new Date(wallet.lastDailyAllocationAt);
-  const { cyclesElapsed, newAllocationAt, nextResetAt } = computeRollingCycles(
-    lastAlloc,
-    now,
-    tierConfig.rollingWindowHours
-  );
-
-  if (cyclesElapsed > 0) {
-    // Unused credits from previous day expire (no rollover). Old-cycle reservation holds are
-    // dropped so they no longer reduce the new cycle's available daily credits.
-    const monthlyRemaining = Math.max(0, wallet.monthlyCeiling - wallet.monthlyUsed);
-    const replenishedDaily = Math.min(tierConfig.dailyAllocation, monthlyRemaining);
-
-    // Reconcile outstanding unbilled overage against the fresh daily allowance exactly once.
-    // overageApplied = min(newDailyCapacity, existingUnbilledOverage)
-    // newUnbilledOverage = existingUnbilledOverage - overageApplied
-    // dailyRemaining = newDailyCapacity - overageApplied
-    const existingOverage = wallet.unbilledOverage || 0;
-    const overageApplied = Math.min(replenishedDaily, existingOverage);
-    const newOverage = existingOverage - overageApplied;
-    const effectiveDaily = replenishedDaily - overageApplied;
-
-    // Concurrency-safe atomic conditional update matching lastDailyAllocationAt. Because we
-    // match the previous anchor and derive newOverage from the pre-reset document, only one
-    // concurrent worker can apply the overage deduction (idempotent).
-    const updated = await collection.findOneAndUpdate(
-      {
-        userId,
-        lastDailyAllocationAt: wallet.lastDailyAllocationAt,
-      },
-      {
-        $set: {
-          dailyRemaining: effectiveDaily,
-          dailyUsed: 0,
-          unbilledOverage: newOverage,
-          reservedCredits: 0, // reset current-cycle reservation pool
-          lastDailyAllocationAt: newAllocationAt,
-          nextDailyResetAt: nextResetAt,
-          updatedAt: now,
-        },
-      },
-      { returnDocument: "after" }
-    );
-
-    if (updated) {
-      wallet = updated;
-    } else {
-      // Parallel request updated it first; re-fetch the reconciled doc
-      const fresh = await collection.findOne({ userId });
-      if (fresh) wallet = fresh;
-    }
-  }
+  // 4. Rolling 24-hour daily resets were removed from the finalized AI credit
+  //    architecture: there are no daily credit limits. The daily pool mirrors
+  //    the monthly/subscription allowance and is only refreshed by the monthly
+  //    period reset above, so a student can consume their entire available
+  //    balance in a single intensive session.
 
   return wallet;
 }

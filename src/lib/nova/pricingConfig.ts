@@ -45,24 +45,24 @@ export const DEFAULT_PRICING_CONFIG: NovaPricingConfig = {
   targetAiExpenditureRatio: 0.2, // 20% target
   tierAllocations: {
     FREE: {
-      dailyAllocation: 25,
-      monthlyAllocation: 750,
+      dailyAllocation: 0, // daily limits removed — entire allowance allocated upfront
+      monthlyAllocation: 5600, // one-time free grant
       monthlyPriceInr: 0,
-      rollingWindowHours: 24,
+      rollingWindowHours: 0,
       allowRollover: false,
     },
     BUILDER: {
-      dailyAllocation: 950,
-      monthlyAllocation: 28500,
+      dailyAllocation: 0,
+      monthlyAllocation: 30000,
       monthlyPriceInr: 499,
-      rollingWindowHours: 24,
+      rollingWindowHours: 0,
       allowRollover: false,
     },
     PRO: {
-      dailyAllocation: 1900,
-      monthlyAllocation: 57000,
+      dailyAllocation: 0,
+      monthlyAllocation: 60000,
       monthlyPriceInr: 1499,
-      rollingWindowHours: 24,
+      rollingWindowHours: 0,
       allowRollover: false,
     },
   },
@@ -222,10 +222,27 @@ export interface CostAndCreditResult {
 }
 
 /**
- * Calculates provider expenditure and required Nova credits.
+ * Finalized credit-metering formula: 1 AI Credit = 10 raw LLM tokens.
+ *   creditsCharged = Math.ceil(totalTokens / 10)
+ * Total tokens = provider-reported prompt (input) + completion (output) + cached
+ * tokens. The provider response is the source of truth; credits are never
+ * estimated from character counts. The USD/INR cost model is still recorded
+ * separately for expenditure tracking (`calculateActualCostAndCredits`), but it
+ * does NOT drive the credit charge.
+ */
+export function calculateCreditsFromTokens(tokens: TokenUsageCounts): number {
+  const totalTokens =
+    (tokens.inputTokens || 0) +
+    (tokens.outputTokens || 0) +
+    (tokens.cachedTokens || 0);
+  return Math.max(1, Math.ceil(totalTokens / 10));
+}
+
+/**
+ * Calculates provider expenditure (USD/INR) for tracking. This is separate from
+ * the credit charge and no longer determines creditsCharged.
  * Formula:
  * C = Sum of (token quantity * applicable price per token) converted to INR.
- * Credits = CEILING((C * pricing multiplier) / credit value)
  */
 export function calculateActualCostAndCredits(
   provider: string,

@@ -3,6 +3,7 @@ import type { Db } from "mongodb";
 import { reconcileAndGetWallet, type NovaWalletDocument } from "./allocationEngine";
 import {
   calculateActualCostAndCredits,
+  calculateCreditsFromTokens,
   getEffectivePricingConfig,
   type CostAndCreditResult,
   type TokenUsageCounts,
@@ -74,10 +75,21 @@ export function isCurrentCycle(
 
   if (reservation.createdAt) {
     const created = new Date(reservation.createdAt).getTime();
-    const nextReset = wallet.nextDailyResetAt
-      ? new Date(wallet.nextDailyResetAt).getTime()
-      : Number.POSITIVE_INFINITY;
-    return created >= walletAnchor && created < nextReset;
+    // Legacy reservations (no explicit allocationCycleAt) are inferred against the
+    // wallet's actual MONTHLY allocation period. The old 24h daily window is
+    // degenerate since daily resets were removed (rollingWindowHours = 0), which
+    // would treat every legacy reservation as old-cycle. Fall back to
+    // lastDailyAllocationAt / nextDailyResetAt only when the wallet lacks the
+    // monthly-period fields (e.g. synthetic wallets in tests).
+    const periodStart = wallet.currentPeriodStart
+      ? new Date(wallet.currentPeriodStart).getTime()
+      : walletAnchor;
+    const periodEnd = wallet.currentPeriodEnd
+      ? new Date(wallet.currentPeriodEnd).getTime()
+      : wallet.nextDailyResetAt
+        ? new Date(wallet.nextDailyResetAt).getTime()
+        : Number.POSITIVE_INFINITY;
+    return created >= periodStart && created < periodEnd;
   }
 
   return false;
@@ -187,7 +199,8 @@ export async function reserveCredits(
       success: false,
       reason: "INSUFFICIENT_CREDITS",
       availableDailyCredits: Math.max(0, availableDaily),
-      message: "Insufficient daily AI credits. Please wait for the daily reset or upgrade your plan.",
+      message:
+        "Your building credits have run out! Purchase additional credits to continue building, or wait until your next subscription renewal.",
     };
   }
 
@@ -302,13 +315,16 @@ export async function settleReservation(
   const receipts = db.collection<NovaDeductionReceiptDocument>(DEDUCTION_RECEIPTS_COLLECTION);
 
   const config = await getEffectivePricingConfig(db);
+  // Finalized metering: 1 AI credit = 10 raw LLM tokens (provider-reported).
+  // The USD/INR cost model is still computed for expenditure tracking only and
+  // does not drive the credit charge.
   const costCalculation: CostAndCreditResult = calculateActualCostAndCredits(
     provider,
     model,
     tokens,
     config
   );
-  const actualCredits = costCalculation.creditsCharged;
+  const actualCredits = calculateCreditsFromTokens(tokens);
 
   // 1. Fetch reservation to ensure existence and validity
   const existing = await reservations.findOne({ reservationId, userId });
@@ -477,7 +493,12 @@ export async function settleReservation(
       // it never touches the current cycle's daily or reserved balances.
       const walletInc: Record<string, number> = sameCycle
         ? {
-            reservedCredits: -estimatedCredits,
+            // Release the daily hold only for MODERN reservations (which placed one
+            // via reserveCredits) and only when the field exists, so stripped legacy
+            // wallets never go negative. Legacy reservations carry no daily hold.
+            ...(targetReservation.allocationCycleAt && typeof currentWallet?.reservedCredits === "number"
+              ? { reservedCredits: -estimatedCredits }
+              : {}),
             reservedMonthlyCredits: -estimatedCredits,
             dailyRemaining: -deductedDaily,
             dailyUsed: deductedDaily,
@@ -487,7 +508,14 @@ export async function settleReservation(
         : {
             reservedMonthlyCredits: -estimatedCredits,
             monthlyUsed: actualCredits,
-          };
+            // Old-cycle MODERN reservations (explicit allocationCycleAt) must also
+            // release their daily hold or reservedCredits leaks permanently and
+            // reduces future capacity. Legacy reservations never acquired a daily
+            // hold, so they are skipped to avoid a negative balance.
+            ...((targetReservation.allocationCycleAt && typeof currentWallet?.reservedCredits === "number")
+              ? { reservedCredits: -estimatedCredits }
+              : {}),
+          }
 
       await wallets.updateOne(
         { userId },
@@ -746,7 +774,9 @@ export async function releaseReservation(
   // advance, so only the monthly reservation hold is released (never a negative decrement).
   const walletInc: Record<string, number> =
     { reservedMonthlyCredits: -reservation.estimatedCredits };
-  if (sameCycle) {
+  // Release the daily hold for same-cycle reservations and for MODERN old-cycle
+  // reservations. Guard on the field existing so legacy wallets never go negative.
+  if ((sameCycle || reservation.allocationCycleAt) && typeof wallet?.reservedCredits === "number") {
     walletInc.reservedCredits = -reservation.estimatedCredits;
   }
 
@@ -829,7 +859,7 @@ export async function expireStaleReservations(
 
       const walletInc: Record<string, number> =
         { reservedMonthlyCredits: -reservation.estimatedCredits };
-      if (sameCycle) {
+      if ((sameCycle || reservation.allocationCycleAt) && typeof wallet?.reservedCredits === "number") {
         walletInc.reservedCredits = -reservation.estimatedCredits;
       }
 
