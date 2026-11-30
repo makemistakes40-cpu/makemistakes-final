@@ -266,7 +266,7 @@ export default function BuildOSPage() {
   const router = useRouter();
   const userId = getJourneyUserId();
 
-  const [profile, setProfile] = useState<UserOnboardingProfile | null>(null);
+  const [profile] = useState<UserOnboardingProfile | null>(() => getOnboardingProfile());
   const [activeTab, setActiveTab] = useState("buildos");
 
   const [loading, setLoading] = useState(true);
@@ -319,10 +319,6 @@ export default function BuildOSPage() {
   const loadInitialProducts = useCallback(async () => {
     const reqId = ++activeRequestId.current;
     try {
-      setLoading(true);
-      setError(null);
-      setLoadMoreError(null);
-
       // 1. Attempt non-blocking cache read for instant render / offline
       try {
         const cached = await getCachedProblemsPage({
@@ -351,6 +347,12 @@ export default function BuildOSPage() {
       } catch (cacheErr) {
         // Cache misses or errors are non-fatal; continue directly to network fetch
       }
+
+      // Clear any stale errors before the authoritative network fetch.
+      // Done here (after the first await) so no state updates synchronously
+      // while the effect runs.
+      setError(null);
+      setLoadMoreError(null);
 
       // 2. Authoritative network fetch
       const params = new URLSearchParams({
@@ -396,7 +398,7 @@ export default function BuildOSPage() {
           console.warn("Background catalog revalidation error:", errData.error);
         }
       }
-    } catch (networkErr: any) {
+    } catch (networkErr: unknown) {
       if (reqId === activeRequestId.current) {
         // Fall back to cached problem records if available offline
         try {
@@ -485,7 +487,7 @@ export default function BuildOSPage() {
         const errData = await res.json().catch(() => ({}));
         setLoadMoreError(errData.error || "Failed to load additional problems.");
       }
-    } catch (networkErr: any) {
+    } catch (networkErr: unknown) {
       if (reqId === activeRequestId.current) {
         // Try reading next batch from IndexedDB cache if available offline
         try {
@@ -517,10 +519,10 @@ export default function BuildOSPage() {
             });
             setLoadMoreError(null);
           } else {
-            setLoadMoreError(networkErr.message || "Network error loading more problems.");
+            setLoadMoreError(networkErr instanceof Error && networkErr.message ? networkErr.message : "Network error loading more problems.");
           }
         } catch {
-          setLoadMoreError(networkErr.message || "Network error loading more problems.");
+          setLoadMoreError(networkErr instanceof Error && networkErr.message ? networkErr.message : "Network error loading more problems.");
         }
       }
     } finally {
@@ -541,14 +543,15 @@ export default function BuildOSPage() {
 
   // Onboarding route guard
   useEffect(() => {
-    const activeProf = getOnboardingProfile();
-    setProfile(activeProf);
-    if (!activeProf?.onboardingCompleted) {
+    if (!profile?.onboardingCompleted) {
       router.push("/onboarding");
       return;
     }
-    loadInitialProducts();
-  }, [router, loadInitialProducts]);
+    const startLoading = async () => {
+      await loadInitialProducts();
+    };
+    void startLoading();
+  }, [router, loadInitialProducts, profile]);
 
   // Load notification alert preferences for the header bell dropdown.
   useEffect(() => {
@@ -670,17 +673,18 @@ export default function BuildOSPage() {
           </nav>
         </div>
 
-        {/* User avatar */}
+        {/* Profile sidebar item (bottom-left) */}
         <div className="px-1 pt-4">
           <Link
-            href="/dashboard/settings?tab=profile"
-            title="View Profile"
-            aria-label="View Profile"
-            className="inline-block rounded-full"
+            href="/dashboard/profile"
+            title="Profile"
+            aria-label="Profile"
+            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-[13px] font-sans transition-all cursor-pointer border text-zinc-500 hover:text-zinc-800 hover:bg-zinc-50 border-transparent font-normal"
           >
-            <div className="h-9 w-9 rounded-full bg-zinc-800 flex items-center justify-center text-white text-xs font-bold font-mono select-none cursor-pointer hover:bg-zinc-700 transition-colors">
+            <div className="h-5 w-5 shrink-0 rounded-full bg-zinc-800 flex items-center justify-center text-white text-[10px] font-bold font-mono">
               {userInitial}
             </div>
+            <span className="truncate">Profile</span>
           </Link>
         </div>
       </aside>

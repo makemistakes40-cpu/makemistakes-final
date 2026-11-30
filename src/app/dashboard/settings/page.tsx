@@ -8,10 +8,8 @@ import {
   Map,
   Globe,
   ShieldCheck,
-  Users,
   Settings as SettingsIcon,
   Terminal,
-  User,
   Shield,
   Link as LinkIcon,
   CreditCard,
@@ -29,6 +27,7 @@ import {
   Moon,
   Monitor,
   Zap,
+  type LucideIcon,
 } from "lucide-react";
 import CheckoutModal from "@/components/payment/CheckoutModal";
 import { PLANS } from "@/lib/plans";
@@ -36,7 +35,6 @@ import { getOnboardingProfile, UserOnboardingProfile } from "@/lib/onboardingSto
 import { getJourneyUserId } from "@/lib/journeyUser";
 
 type SettingsCategory =
-  | "profile"
   | "account"
   | "integrations"
   | "billing"
@@ -72,6 +70,39 @@ interface PreferencesState {
   };
 }
 
+interface SubscriptionOrder {
+  orderId: string;
+  plan: string;
+  amount: number;
+  status: string;
+  createdAt: string;
+}
+
+interface SubscriptionData {
+  plan?: "FREE" | "BUILDER" | "PRO" | "MAX";
+  status?: string;
+  expiryDate?: string;
+  credits?: { remaining: number; total: number };
+  orders?: SubscriptionOrder[];
+}
+
+function normalizeSubscriptionPlan(plan?: string): "FREE" | "BUILDER" | "PRO" | null {
+  const normalized = (plan || "").trim().toUpperCase();
+  if (normalized === "FREE") return "FREE";
+  if (normalized === "BUILDER") return "BUILDER";
+  if (normalized === "PRO" || normalized === "MAX") return "PRO";
+  return null;
+}
+
+function normalizeSubscriptionStatus(status?: string): "ACTIVE" | "EXPIRED" | "CANCELLED" | "REFUNDED" | "UNKNOWN" {
+  const normalized = (status || "").trim().toUpperCase();
+  if (normalized === "ACTIVE") return "ACTIVE";
+  if (normalized === "EXPIRED") return "EXPIRED";
+  if (normalized === "CANCELLED") return "CANCELLED";
+  if (normalized === "REFUNDED") return "REFUNDED";
+  return "UNKNOWN";
+}
+
 import { Suspense } from "react";
 
 function SettingsContent() {
@@ -79,11 +110,11 @@ function SettingsContent() {
   const searchParams = useSearchParams();
   const userId = getJourneyUserId();
 
-  const initialTab = (searchParams.get("tab") as SettingsCategory) || "profile";
+  const initialTab = (searchParams.get("tab") as SettingsCategory) || "account";
   const [activeCategory, setActiveCategory] = useState<SettingsCategory>(initialTab);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const [profile, setProfile] = useState<UserOnboardingProfile | null>(null);
+  const [profile] = useState<UserOnboardingProfile | null>(() => getOnboardingProfile());
   const [loading, setLoading] = useState(true);
 
   // Profile state
@@ -101,9 +132,6 @@ function SettingsContent() {
     phone: "",
   });
 
-  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const [errorMessage, setErrorMessage] = useState("");
-
   // Preferences state
   const [preferencesState, setPreferencesState] = useState<PreferencesState>({
     defaultDashboard: "/dashboard",
@@ -120,14 +148,16 @@ function SettingsContent() {
     },
   });
 
-  // Modal & Avatar states
-  const [showAvatarModal, setShowAvatarModal] = useState(false);
-  const [customAvatarInput, setCustomAvatarInput] = useState("");
+  // Modal state
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteConfirmInput, setDeleteConfirmInput] = useState("");
   const [deleteStatus, setDeleteStatus] = useState<"idle" | "deleting" | "error">("idle");
   const [upgradeNotice, setUpgradeNotice] = useState(false);
-  const [subscriptionData, setSubscriptionData] = useState<any>(null);
+  const [subscriptionData, setSubscriptionData] = useState<SubscriptionData | null>(null);
+  const [subscriptionError, setSubscriptionError] = useState(false);
+  const subscriptionPlan = normalizeSubscriptionPlan(subscriptionData?.plan);
+  const subscriptionStatus = normalizeSubscriptionStatus(subscriptionData?.status);
+  const subscriptionPlanConfig = subscriptionPlan ? PLANS[subscriptionPlan] : null;
   const [checkoutPlan, setCheckoutPlan] = useState<"PRO" | "BUILDER">("PRO");
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [githubConnected, setGithubConnected] = useState(false);
@@ -151,17 +181,21 @@ function SettingsContent() {
 
   // Sync tab with back/forward browser navigation
   useEffect(() => {
-    const tabFromUrl = searchParams.get("tab") as SettingsCategory;
-    if (tabFromUrl && tabFromUrl !== activeCategory) {
-      setActiveCategory(tabFromUrl);
-    }
-  }, [searchParams, activeCategory]);
+    const onPopState = () => {
+      const tabFromUrl = new URL(window.location.href).searchParams.get(
+        "tab"
+      ) as SettingsCategory;
+      if (tabFromUrl) {
+        setActiveCategory(tabFromUrl);
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   // Load Profile & Preferences from API + Onboarding defaults
   const loadData = useCallback(async () => {
     try {
-      setLoading(true);
-
       const authHeaders: Record<string, string> = {};
       if (typeof window !== "undefined") {
         const token = localStorage.getItem("auth_token") || localStorage.getItem("token");
@@ -243,10 +277,18 @@ function SettingsContent() {
         const subRes = await fetch(`/api/subscription/me?email=${encodeURIComponent(profileState.email || userId)}`);
         if (subRes.ok) {
           const subData = await subRes.json();
-          setSubscriptionData(subData);
+          if (subData && typeof subData === "object" && (subData.plan || subData.status)) {
+            setSubscriptionData(subData);
+            setSubscriptionError(false);
+          } else {
+            setSubscriptionError(true);
+          }
+        } else {
+          setSubscriptionError(true);
         }
       } catch (subErr) {
         console.warn("Failed to load subscription status:", subErr);
+        setSubscriptionError(true);
       }
     } catch (err) {
       console.warn("Failed to load settings data:", err);
@@ -257,14 +299,15 @@ function SettingsContent() {
 
   // Initial Onboarding Route Guard & Data Fetch
   useEffect(() => {
-    const activeProf = getOnboardingProfile();
-    setProfile(activeProf);
-    if (!activeProf?.onboardingCompleted) {
+    if (!profile?.onboardingCompleted) {
       router.push("/onboarding");
       return;
     }
-    loadData();
-  }, [router, loadData]);
+    const startLoading = async () => {
+      await loadData();
+    };
+    void startLoading();
+  }, [router, loadData, profile]);
 
   // Integration connection handlers
   const handleConnectGithub = () => {
@@ -321,50 +364,6 @@ function SettingsContent() {
     }
   };
 
-  // Save Profile Handler
-  const handleSaveProfile = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    try {
-      setSaveStatus("saving");
-      setErrorMessage("");
-
-      const authHeaders: Record<string, string> = {};
-      if (typeof window !== "undefined") {
-        const token = localStorage.getItem("auth_token") || localStorage.getItem("token");
-        if (token) authHeaders["Authorization"] = `Bearer ${token}`;
-      }
-
-      const res = await fetch("/api/settings/profile", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...authHeaders },
-        credentials: "same-origin",
-        body: JSON.stringify({
-          userId,
-          profile: profileState,
-        }),
-      });
-
-      if (res.ok) {
-        const data = await res.json().catch(() => ({}));
-        if (data.profile) {
-          setProfileState((prev) => ({ ...prev, ...data.profile }));
-        }
-        setSaveStatus("saved");
-        setTimeout(() => setSaveStatus("idle"), 3000);
-        // Refetch from the authoritative API so every surface using the profile
-        // (sidebar initials, account overview, other pages) reflects the saved
-        // values immediately — not just this local form state.
-        void loadData();
-      } else {
-        const errData = await res.json().catch(() => ({}));
-        setErrorMessage(errData.error || "Save failed.");
-        setSaveStatus("error");
-      }
-    } catch (err: any) {
-      setErrorMessage(err.message || "Network error. Failed to save changes.");
-      setSaveStatus("error");
-    }
-  };
 
   // Save Preferences Handler
   const handleSavePreferences = async (updatedPrefs: Partial<PreferencesState>) => {
@@ -472,8 +471,7 @@ function SettingsContent() {
     .toUpperCase();
 
   // Settings Categories
-  const categories: { id: SettingsCategory; label: string; icon: any; keywords: string }[] = [
-    { id: "profile",       label: "Profile",         icon: User,       keywords: "name email bio photo github avatar user" },
+  const categories: { id: SettingsCategory; label: string; icon: LucideIcon; keywords: string }[] = [
     { id: "account",       label: "Account",         icon: Shield,     keywords: "plan status member since login timezone" },
     { id: "integrations",  label: "Integrations",    icon: LinkIcon,   keywords: "github vercel google ai OAuth token" },
     { id: "billing",       label: "Billing",         icon: CreditCard, keywords: "plan payment invoice subscription upgrade" },
@@ -542,16 +540,17 @@ function SettingsContent() {
           </nav>
         </div>
 
-        <div className="px-1 pt-4">
+        <div className="px-1 pt-4 flex flex-col gap-1">
           <Link
-            href="/dashboard/settings?tab=profile"
-            title="View Profile"
-            aria-label="View Profile"
-            className="inline-block rounded-full"
+            href="/dashboard/profile"
+            title="Profile"
+            aria-label="Profile"
+            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-[13px] font-sans transition-all cursor-pointer border text-zinc-500 hover:text-zinc-800 hover:bg-zinc-50 border-transparent font-normal"
           >
-            <div className="h-9 w-9 rounded-full bg-zinc-800 flex items-center justify-center text-white text-xs font-bold font-mono select-none cursor-pointer hover:bg-zinc-700 transition-colors">
+            <div className="h-5 w-5 shrink-0 rounded-full bg-zinc-800 flex items-center justify-center text-white text-[10px] font-bold font-mono">
               {userInitial}
             </div>
+            <span className="truncate">Profile</span>
           </Link>
         </div>
       </aside>
@@ -619,227 +618,8 @@ function SettingsContent() {
               {/* ============================================================ */}
               {/* 1. PROFILE SECTION                                           */}
               {/* ============================================================ */}
-              {activeCategory === "profile" && (
-                <form onSubmit={handleSaveProfile} className="bg-white border border-zinc-200 rounded-3xl p-7 sm:p-9 space-y-7 shadow-xs">
-                  <div className="border-b border-zinc-100 pb-4 flex items-center justify-between">
-                    <div>
-                      <h2 className="text-lg font-serif font-bold text-zinc-900">
-                        Profile Information
-                      </h2>
-                      <p className="text-xs text-zinc-500 font-sans mt-0.5">
-                        Update your public profile details and social connections.
-                      </p>
-                    </div>
 
-                    <button
-                      type="submit"
-                      disabled={saveStatus === "saving"}
-                      className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-teal-800 hover:bg-teal-700 text-white text-xs font-semibold font-sans transition-all cursor-pointer disabled:opacity-50 shadow-xs"
-                    >
-                      {saveStatus === "saving" ? (
-                        <>
-                          <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                          <span>Saving...</span>
-                        </>
-                      ) : saveStatus === "saved" ? (
-                        <>
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
-                          <span>✓ Changes saved</span>
-                        </>
-                      ) : (
-                        <span>Save Changes</span>
-                      )}
-                    </button>
-                  </div>
 
-                  {saveStatus === "error" && (
-                    <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-sans flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <AlertCircle className="h-4 w-4 text-rose-600" />
-                        <span>{errorMessage || "Save failed. Please try again."}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleSaveProfile}
-                        className="text-xs font-mono font-bold underline cursor-pointer"
-                      >
-                        Retry
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Profile Photo Avatar */}
-                  <div className="flex items-center gap-5">
-                    <div className="relative group">
-                      {profileState.avatarUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={profileState.avatarUrl}
-                          alt="Avatar"
-                          className="h-16 w-16 rounded-full object-cover border-2 border-teal-700"
-                        />
-                      ) : (
-                        <div className="h-16 w-16 rounded-full bg-zinc-800 text-white text-xl font-mono font-bold flex items-center justify-center border-2 border-zinc-700">
-                          {userInitial}
-                        </div>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setShowAvatarModal(true)}
-                        className="absolute bottom-0 right-0 h-6 w-6 rounded-full bg-teal-700 text-white flex items-center justify-center shadow-md cursor-pointer hover:bg-teal-600 transition-colors"
-                      >
-                        <Camera className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-
-                    <div>
-                      <h3 className="text-sm font-bold text-zinc-900 font-sans">
-                        {profileState.fullName || "Your Profile Photo"}
-                      </h3>
-                      <button
-                        type="button"
-                        onClick={() => setShowAvatarModal(true)}
-                        className="mt-1 text-xs font-mono text-teal-700 hover:text-teal-900 font-semibold cursor-pointer"
-                      >
-                        Change Photo →
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Form Inputs Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-mono font-semibold text-zinc-700 block">
-                        Full Name
-                      </label>
-                      <input
-                        type="text"
-                        value={profileState.fullName}
-                        onChange={(e) => setProfileState({ ...profileState, fullName: e.target.value })}
-                        placeholder="e.g. Arjun Mehta"
-                        className="w-full px-3.5 py-2 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-sans text-zinc-900 focus:outline-none focus:border-teal-700"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-mono font-semibold text-zinc-700 block">
-                        Username
-                      </label>
-                      <input
-                        type="text"
-                        value={profileState.username}
-                        onChange={(e) => setProfileState({ ...profileState, username: e.target.value })}
-                        placeholder="e.g. arjunmehta"
-                        className="w-full px-3.5 py-2 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-sans text-zinc-900 focus:outline-none focus:border-teal-700"
-                      />
-                    </div>
-
-                    <div className="md:col-span-2 space-y-1.5">
-                      <label className="text-xs font-mono font-semibold text-zinc-700 block">
-                        Bio
-                      </label>
-                      <textarea
-                        rows={3}
-                        value={profileState.bio}
-                        onChange={(e) => setProfileState({ ...profileState, bio: e.target.value })}
-                        placeholder="Tell builders and recruiters about your engineering journey..."
-                        className="w-full px-3.5 py-2 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-sans text-zinc-900 focus:outline-none focus:border-teal-700"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-mono font-semibold text-zinc-700 block">
-                        Email Address
-                      </label>
-                      <input
-                        type="email"
-                        value={profileState.email}
-                        onChange={(e) => setProfileState({ ...profileState, email: e.target.value })}
-                        placeholder="name@example.com"
-                        className="w-full px-3.5 py-2 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-sans text-zinc-900 focus:outline-none focus:border-teal-700"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-mono font-semibold text-zinc-700 block">
-                        Mobile Number (WhatsApp / SMS)
-                      </label>
-                      <input
-                        type="tel"
-                        value={profileState.phone}
-                        onChange={(e) => setProfileState({ ...profileState, phone: e.target.value })}
-                        placeholder="+91 98765 43210"
-                        className="w-full px-3.5 py-2 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-sans text-zinc-900 focus:outline-none focus:border-teal-700"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-mono font-semibold text-zinc-700 block">
-                        Location
-                      </label>
-                      <input
-                        type="text"
-                        value={profileState.location}
-                        onChange={(e) => setProfileState({ ...profileState, location: e.target.value })}
-                        placeholder="e.g. Bengaluru, India"
-                        className="w-full px-3.5 py-2 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-sans text-zinc-900 focus:outline-none focus:border-teal-700"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-mono font-semibold text-zinc-700 block">
-                        Website / Portfolio Link
-                      </label>
-                      <input
-                        type="url"
-                        value={profileState.website}
-                        onChange={(e) => setProfileState({ ...profileState, website: e.target.value })}
-                        placeholder="https://yourwebsite.com"
-                        className="w-full px-3.5 py-2 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-sans text-zinc-900 focus:outline-none focus:border-teal-700"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-mono font-semibold text-zinc-700 block">
-                        GitHub Profile
-                      </label>
-                      <input
-                        type="text"
-                        value={profileState.github}
-                        onChange={(e) => setProfileState({ ...profileState, github: e.target.value })}
-                        placeholder="https://github.com/username"
-                        className="w-full px-3.5 py-2 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-sans text-zinc-900 focus:outline-none focus:border-teal-700"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-mono font-semibold text-zinc-700 block">
-                        Twitter / X Handle
-                      </label>
-                      <input
-                        type="text"
-                        value={profileState.twitter}
-                        onChange={(e) => setProfileState({ ...profileState, twitter: e.target.value })}
-                        placeholder="@username"
-                        className="w-full px-3.5 py-2 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-sans text-zinc-900 focus:outline-none focus:border-teal-700"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-mono font-semibold text-zinc-700 block">
-                        LinkedIn Profile
-                      </label>
-                      <input
-                        type="text"
-                        value={profileState.linkedin}
-                        onChange={(e) => setProfileState({ ...profileState, linkedin: e.target.value })}
-                        placeholder="https://linkedin.com/in/username"
-                        className="w-full px-3.5 py-2 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-sans text-zinc-900 focus:outline-none focus:border-teal-700"
-                      />
-                    </div>
-                  </div>
-                </form>
-              )}
 
               {/* ============================================================ */}
               {/* 2. ACCOUNT OVERVIEW SECTION                                  */}
@@ -860,11 +640,21 @@ function SettingsContent() {
                       <span className="text-[10px] font-mono uppercase text-zinc-400 font-bold block">
                         Current Plan
                       </span>
-                      <span className="text-base font-bold text-teal-800 font-mono block">
-                        Free Community Tier
+                      <span className={`text-base font-bold font-mono block ${subscriptionError ? "text-rose-700" : "text-teal-800"}`}>
+                        {subscriptionError
+                          ? "Unavailable"
+                          : subscriptionPlanConfig
+                          ? subscriptionPlanConfig.name
+                          : "Unknown Plan"}
                       </span>
                       <span className="text-[11px] text-zinc-500 font-sans block">
-                        Full access to Product Journey engine
+                        {subscriptionError
+                          ? "Unable to load subscription data"
+                          : subscriptionPlanConfig
+                          ? subscriptionPlanConfig.price === 0
+                            ? `₹0 — ${subscriptionPlanConfig.name}`
+                            : `₹${subscriptionPlanConfig.price.toLocaleString("en-IN")} / ${subscriptionPlanConfig.billingPeriod}`
+                          : "Subscription plan unavailable"}
                       </span>
                     </div>
 
@@ -872,11 +662,37 @@ function SettingsContent() {
                       <span className="text-[10px] font-mono uppercase text-zinc-400 font-bold block">
                         Account Status
                       </span>
-                      <span className="text-base font-bold text-emerald-700 font-mono flex items-center gap-1">
-                        <CheckCircle2 className="h-4 w-4" /> Active
+                      <span className={`text-base font-bold font-mono flex items-center gap-1 ${subscriptionError || subscriptionStatus !== "ACTIVE" ? "text-rose-700" : "text-emerald-700"}`}>
+                        {subscriptionError ? (
+                          <><AlertCircle className="h-4 w-4" /> Unavailable</>
+                        ) : subscriptionStatus === "EXPIRED" ? (
+                          <><AlertCircle className="h-4 w-4" /> Expired</>
+                        ) : subscriptionStatus === "CANCELLED" ? (
+                          <><AlertCircle className="h-4 w-4" /> Cancelled</>
+                        ) : subscriptionStatus === "REFUNDED" ? (
+                          <><AlertCircle className="h-4 w-4" /> Refunded</>
+                        ) : subscriptionStatus === "ACTIVE" ? (
+                          <><CheckCircle2 className="h-4 w-4" /> Active</>
+                        ) : (
+                          <><AlertCircle className="h-4 w-4" /> Unknown</>
+                        )}
                       </span>
                       <span className="text-[11px] text-zinc-500 font-sans block">
-                        Verified Builder Identity
+                        {subscriptionError
+                          ? "Verify your connection and retry"
+                          : subscriptionStatus === "EXPIRED"
+                          ? "Subscription expired"
+                          : subscriptionStatus === "CANCELLED"
+                          ? "Subscription cancelled"
+                          : subscriptionStatus === "REFUNDED"
+                          ? "Subscription refunded"
+                          : subscriptionStatus === "UNKNOWN"
+                          ? "Subscription status unavailable"
+                          : subscriptionData?.expiryDate
+                          ? `Valid until ${new Date(subscriptionData.expiryDate).toLocaleDateString()}`
+                          : subscriptionPlan === "BUILDER" || subscriptionPlan === "PRO"
+                          ? "Active subscription"
+                          : "Verified Builder Identity"}
                       </span>
                     </div>
 
@@ -1107,15 +923,21 @@ function SettingsContent() {
                           Current Plan
                         </span>
                         <h3 className="text-xl font-serif font-bold text-zinc-900 mt-1">
-                          {subscriptionData?.plan === "PRO" || subscriptionData?.plan === "MAX"
-                            ? "Pro Tier"
-                            : "Free Community Tier"}
+                          {subscriptionError
+                            ? "Unavailable"
+                            : subscriptionPlanConfig
+                            ? subscriptionPlanConfig.name
+                            : "Unknown Plan"}
                         </h3>
                       </div>
-                      <span className="text-2xl font-bold font-mono text-zinc-900">
-                        {subscriptionData?.plan === "PRO" || subscriptionData?.plan === "MAX"
-                          ? `₹${PLANS.PRO.price.toLocaleString("en-IN")} / 4 mo`
-                          : "₹0 (Free)"}
+                      <span className={`text-2xl font-bold font-mono text-zinc-900 ${subscriptionError ? "text-rose-700" : ""}`}>
+                        {subscriptionError
+                          ? "Unavailable"
+                          : subscriptionPlanConfig
+                          ? subscriptionPlanConfig.price === 0
+                            ? `₹0 (${subscriptionPlanConfig.name})`
+                            : `₹${subscriptionPlanConfig.price.toLocaleString("en-IN")} / ${subscriptionPlanConfig.billingPeriod}`
+                          : "Unknown"}
                       </span>
                     </div>
 
@@ -1124,9 +946,20 @@ function SettingsContent() {
                         <span className="text-[10px] font-mono text-zinc-400 uppercase font-bold block">
                           Entitlement Status
                         </span>
-                        <span className="text-xs font-mono font-bold text-emerald-700 flex items-center gap-1">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          {subscriptionData?.status || "ACTIVE"}
+                        <span className={`text-xs font-mono font-bold flex items-center gap-1 ${subscriptionError || subscriptionStatus !== "ACTIVE" ? "text-rose-700" : "text-emerald-700"}`}>
+                          {subscriptionError ? (
+                            <><AlertCircle className="h-3.5 w-3.5" /> Unavailable</>
+                          ) : subscriptionStatus === "EXPIRED" ? (
+                            <><AlertCircle className="h-3.5 w-3.5" /> Expired</>
+                          ) : subscriptionStatus === "CANCELLED" ? (
+                            <><AlertCircle className="h-3.5 w-3.5" /> Cancelled</>
+                          ) : subscriptionStatus === "REFUNDED" ? (
+                            <><AlertCircle className="h-3.5 w-3.5" /> Refunded</>
+                          ) : subscriptionStatus === "ACTIVE" ? (
+                            <><CheckCircle2 className="h-3.5 w-3.5" /> Active</>
+                          ) : (
+                            <><AlertCircle className="h-3.5 w-3.5" /> Unknown</>
+                          )}
                         </span>
                       </div>
 
@@ -1136,7 +969,9 @@ function SettingsContent() {
                         </span>
                         <span className="text-xs font-mono font-bold text-teal-900 flex items-center gap-1">
                           <Zap className="h-3.5 w-3.5 text-teal-600" />
-                          {subscriptionData?.credits?.remaining ?? 100} / {subscriptionData?.credits?.total ?? 100}
+                          {subscriptionError
+                            ? "—"
+                            : `${subscriptionData?.credits?.remaining ?? PLANS.FREE.aiCreditsPerMonth} / ${subscriptionData?.credits?.total ?? PLANS.FREE.aiCreditsPerMonth}`}
                         </span>
                       </div>
 
@@ -1145,9 +980,19 @@ function SettingsContent() {
                           Billing Cycle
                         </span>
                         <span className="text-xs font-mono font-bold text-zinc-700">
-                          {subscriptionData?.expiryDate
+                          {subscriptionError
+                            ? "Unknown"
+                            : subscriptionStatus === "UNKNOWN"
+                            ? "Unknown"
+                            : subscriptionStatus === "EXPIRED"
+                            ? "Expired"
+                            : subscriptionStatus === "CANCELLED"
+                            ? "Cancelled"
+                            : subscriptionStatus === "REFUNDED"
+                            ? "Refunded"
+                            : subscriptionData?.expiryDate
                             ? `Renews ${new Date(subscriptionData.expiryDate).toLocaleDateString()}`
-                            : "Free Forever"}
+                            : subscriptionPlanConfig?.billingPeriod || "Unknown"}
                         </span>
                       </div>
                     </div>
@@ -1202,14 +1047,14 @@ function SettingsContent() {
                             setCheckoutPlan("BUILDER");
                             setShowCheckoutModal(true);
                           }}
-                          disabled={subscriptionData?.plan === "BUILDER"}
+                          disabled={subscriptionStatus === "ACTIVE" && subscriptionPlan === "BUILDER"}
                           className={`w-full py-2.5 rounded-xl font-semibold text-xs transition-all cursor-pointer ${
-                            subscriptionData?.plan === "BUILDER"
+                            subscriptionStatus === "ACTIVE" && subscriptionPlan === "BUILDER"
                               ? "bg-zinc-200 text-zinc-500 cursor-default"
                               : "bg-teal-800 hover:bg-teal-700 text-white"
                           }`}
                         >
-                          {subscriptionData?.plan === "BUILDER" ? "Current Active Plan" : `Upgrade to Builder (₹${PLANS.BUILDER.price.toLocaleString("en-IN")})`}
+                          {subscriptionStatus === "ACTIVE" && subscriptionPlan === "BUILDER" ? "Current Active Plan" : `Upgrade to Builder (₹${PLANS.BUILDER.price.toLocaleString("en-IN")})`}
                         </button>
                       </div>
 
@@ -1249,14 +1094,14 @@ function SettingsContent() {
                             setCheckoutPlan("PRO");
                             setShowCheckoutModal(true);
                           }}
-                          disabled={subscriptionData?.plan === "PRO" || subscriptionData?.plan === "MAX"}
+                          disabled={subscriptionStatus === "ACTIVE" && subscriptionPlan === "PRO"}
                           className={`w-full py-2.5 rounded-xl font-semibold text-xs transition-all cursor-pointer ${
-                            subscriptionData?.plan === "PRO" || subscriptionData?.plan === "MAX"
+                            subscriptionStatus === "ACTIVE" && subscriptionPlan === "PRO"
                               ? "bg-zinc-200 text-zinc-500 cursor-default"
                               : "bg-zinc-900 hover:bg-zinc-800 text-white"
                           }`}
                         >
-                          {subscriptionData?.plan === "PRO" || subscriptionData?.plan === "MAX" ? "Current Active Plan" : `Upgrade to Pro (₹${PLANS.PRO.price.toLocaleString("en-IN")})`}
+                          {subscriptionStatus === "ACTIVE" && subscriptionPlan === "PRO" ? "Current Active Plan" : `Upgrade to Pro (₹${PLANS.PRO.price.toLocaleString("en-IN")})`}
                         </button>
                       </div>
                     </div>
@@ -1280,7 +1125,7 @@ function SettingsContent() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-zinc-100">
-                            {subscriptionData.orders.map((o: any) => (
+                            {subscriptionData.orders.map((o: SubscriptionOrder) => (
                               <tr key={o.orderId} className="hover:bg-zinc-50/50">
                                 <td className="p-3 font-mono text-zinc-800 truncate max-w-[140px]">{o.orderId}</td>
                                 <td className="p-3 font-medium text-zinc-900">{o.plan}</td>
@@ -1449,52 +1294,6 @@ function SettingsContent() {
       </div>
 
       {/* ============================================================ */}
-      {/* AVATAR PHOTO MODAL                                           */}
-      {/* ============================================================ */}
-      {showAvatarModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-7 max-w-md w-full space-y-4 shadow-2xl">
-            <h3 className="text-base font-serif font-bold text-zinc-900">
-              Change Profile Photo
-            </h3>
-            <p className="text-xs text-zinc-500 font-sans">
-              Enter an image URL for your profile avatar.
-            </p>
-
-            <input
-              type="url"
-              value={customAvatarInput}
-              onChange={(e) => setCustomAvatarInput(e.target.value)}
-              placeholder="https://example.com/avatar.jpg"
-              className="w-full px-3.5 py-2 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-sans text-zinc-900 focus:outline-none focus:border-teal-700"
-            />
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowAvatarModal(false)}
-                className="px-4 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-xs font-semibold cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (customAvatarInput.trim()) {
-                    setProfileState({ ...profileState, avatarUrl: customAvatarInput.trim() });
-                  }
-                  setShowAvatarModal(false);
-                }}
-                className="px-4 py-2 rounded-xl bg-teal-800 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer"
-              >
-                Apply Photo
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ============================================================ */}
       {/* DELETE ACCOUNT CONFIRMATION MODAL                            */}
       {/* ============================================================ */}
       {showDeleteModal && (
@@ -1554,7 +1353,7 @@ function SettingsContent() {
         selectedPlan={checkoutPlan}
         userEmail={profileState.email || userId}
         onSuccess={() => {
-          loadData();
+          void loadData();
         }}
       />
     </div>
