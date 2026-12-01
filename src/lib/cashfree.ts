@@ -84,11 +84,13 @@ export class CashfreeClient {
   private appId: string;
   private secretKey: string;
   private env: CashfreeEnv;
+  private webhookUrl: string;
 
   constructor(env: NodeJS.ProcessEnv = process.env) {
     this.appId = env.CASHFREE_APP_ID || "";
     this.secretKey = env.CASHFREE_SECRET_KEY || "";
     this.env = getCashfreeEnv(env);
+    this.webhookUrl = (env.CASHFREE_WEBHOOK_URL || "").trim();
     if (!this.appId || !this.secretKey) {
       throw new Error("PAYMENT_UNAVAILABLE: Cashfree is not configured.");
     }
@@ -117,6 +119,22 @@ export class CashfreeClient {
     customer: { email: string; name?: string; phone?: string; customerId: string };
     note?: string;
   }): Promise<{ order_id: string; payment_session_id: string; link?: string; order_status?: string }> {
+    if (!this.webhookUrl) {
+      throw new Error(
+        "PAYMENT_UNAVAILABLE: CASHFREE_WEBHOOK_URL is required to create a Cashfree order."
+      );
+    }
+    if (this.env === "PRODUCTION" && !/^https:\/\//i.test(this.webhookUrl)) {
+      throw new Error(
+        "PAYMENT_UNAVAILABLE: CASHFREE_WEBHOOK_URL must use HTTPS in production."
+      );
+    }
+    let returnUrl: string;
+    try {
+      returnUrl = `${new URL(this.webhookUrl).origin}/payment/return?order_id={order_id}`;
+    } catch {
+      throw new Error("PAYMENT_UNAVAILABLE: CASHFREE_WEBHOOK_URL must be a valid URL.");
+    }
     const res = await fetch(`${this.baseUrl()}/orders`, {
       method: "POST",
       headers: this.headers(),
@@ -126,6 +144,10 @@ export class CashfreeClient {
         order_amount: Math.round(params.amount / 100),
         order_currency: "INR",
         order_note: params.note,
+        order_meta: {
+          notify_url: this.webhookUrl,
+          return_url: returnUrl,
+        },
         customer_details: {
           customer_id: params.customer.customerId,
           customer_email: params.customer.email,
@@ -162,6 +184,7 @@ export class CashfreeClient {
       method: "GET",
       headers: this.headers(),
       dispatcher: cashfreeAgent,
+      signal: AbortSignal.timeout(10_000),
     } as CashfreeRequestInit);
     // TEMP DIAGNOSTIC: HTTP status + sanitized payment summary (no secrets/PII).
     if (!res.ok) {
@@ -209,6 +232,70 @@ export class CashfreeClient {
       `[Cashfree-DIAG] getOrderPayments HTTP ${res.status} OK; ${payments.length} payment(s)`
     );
     return payments;
+  }
+
+  /**
+   * TEMP DIAGNOSTIC (read-only): fetch an order's high-level status via
+   * GET /orders/{order_id}. Logs only sanitized fields (no secrets/PII).
+   */
+  async getOrder(
+    orderId: string
+  ): Promise<{
+    order_id: string;
+    order_status: string;
+    order_amount?: number;
+    order_currency?: string;
+  }> {
+    const res = await fetch(`${this.baseUrl()}/orders/${encodeURIComponent(orderId)}`, {
+      method: "GET",
+      headers: this.headers(),
+      dispatcher: cashfreeAgent,
+    } as CashfreeRequestInit);
+    console.warn(`[Cashfree-DIAG] getOrder HTTP ${res.status} for order ${orderId}`);
+    if (!res.ok) {
+      throw new Error("PAYMENT_UNAVAILABLE: Cashfree order fetch failed.");
+    }
+    const data = (await res.json()) as Record<string, unknown>;
+    return {
+      order_id: String(data.order_id ?? ""),
+      order_status: String(data.order_status ?? ""),
+      order_amount: typeof data.order_amount === "number" ? data.order_amount : undefined,
+      order_currency: typeof data.order_currency === "string" ? data.order_currency : undefined,
+    };
+  }
+
+  /**
+   * TEMP DIAGNOSTIC (read-only): fetch a single payment record for an order via
+   * GET /orders/{order_id}/payments/{cf_payment_id}. Logs only sanitized fields.
+   */
+  async getSinglePayment(
+    orderId: string,
+    cfPaymentId: string
+  ): Promise<{
+    cf_payment_id: string;
+    payment_status: string;
+    payment_amount?: number;
+    payment_currency?: string;
+  }> {
+    const url = `${this.baseUrl()}/orders/${encodeURIComponent(orderId)}/payments/${encodeURIComponent(cfPaymentId)}`;
+    const res = await fetch(url, {
+      method: "GET",
+      headers: this.headers(),
+      dispatcher: cashfreeAgent,
+    } as CashfreeRequestInit);
+    console.warn(
+      `[Cashfree-DIAG] getSinglePayment HTTP ${res.status} for order ${orderId} payment ${cfPaymentId}`
+    );
+    if (!res.ok) {
+      throw new Error("PAYMENT_UNAVAILABLE: Cashfree payment fetch failed.");
+    }
+    const data = (await res.json()) as Record<string, unknown>;
+    return {
+      cf_payment_id: String(data.cf_payment_id ?? ""),
+      payment_status: String(data.payment_status ?? ""),
+      payment_amount: typeof data.payment_amount === "number" ? data.payment_amount : undefined,
+      payment_currency: typeof data.payment_currency === "string" ? data.payment_currency : undefined,
+    };
   }
 }
 

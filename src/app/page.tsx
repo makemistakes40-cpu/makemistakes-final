@@ -14,7 +14,7 @@ import Footer from "@/components/sections/Footer";
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-50 flex flex-col font-sans selection:bg-purple-500/30 selection:text-white">
+    <div className="min-h-screen bg-white text-zinc-900 flex flex-col font-sans selection:bg-purple-500/30 selection:text-white">
       {/* 1. Sticky Glass Navigation */}
       <Navbar />
 

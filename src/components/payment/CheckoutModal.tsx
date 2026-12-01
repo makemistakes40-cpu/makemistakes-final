@@ -55,7 +55,7 @@ interface CheckoutModalProps {
   onClose: () => void;
   selectedPlan: PlanTier;
   userEmail?: string;
-  onSuccess?: () => void;
+  onSuccess?: () => void | Promise<void>;
 }
 
 type CheckoutStep =
@@ -76,6 +76,14 @@ type PaymentMethodType = "UPI" | "CARD" | "NETBANKING";
 
 interface CheckoutProfile {
   [key: string]: unknown;
+}
+
+interface PaymentActivationResult {
+  plan?: string;
+  credits?: number;
+  creditsGranted?: number;
+  status?: string;
+  alreadyProcessed?: boolean;
 }
 
 // Canonical contact-number field on the user profile. Accepts common Indian
@@ -278,15 +286,24 @@ export default function CheckoutModal({
         return;
       }
 
-      setActivationResult(data);
-      setStep("SUCCESS");
-      void persistProfileFromCheckout();
-      if (onSuccess) onSuccess();
+      await completeSuccessfulPayment(data);
     } catch (err: any) {
       console.error("Verification error:", err);
       setErrorMessage(err.message || "Payment verification could not be completed.");
       setStep("FAILED");
     }
+  };
+
+  const completeSuccessfulPayment = async (result: PaymentActivationResult) => {
+    setActivationResult(result);
+    setStep("SUCCESS");
+    await persistProfileFromCheckout();
+    try {
+      await onSuccess?.();
+    } catch (error) {
+      console.error("Post-payment callback failed:", error);
+    }
+    window.location.assign("/dashboard");
   };
 
   const handleSimulatePayment = async () => {
@@ -304,10 +321,7 @@ export default function CheckoutModal({
         });
         const data = await res.json();
         if (data.alreadyProcessed) {
-          setActivationResult(data);
-          setStep("SUCCESS");
-          void persistProfileFromCheckout();
-          if (onSuccess) onSuccess();
+          await completeSuccessfulPayment(data);
           return;
         }
       } catch {
@@ -425,14 +439,11 @@ export default function CheckoutModal({
       const res = await fetch("/api/subscription/me");
       const data = await res.json();
       if (data.plan === selectedPlan && data.status === "ACTIVE") {
-        setActivationResult({
+        await completeSuccessfulPayment({
           plan: data.plan,
           creditsGranted: data.credits?.remaining,
           status: "ACTIVE",
         });
-        setStep("SUCCESS");
-        void persistProfileFromCheckout();
-        if (onSuccess) onSuccess();
       } else {
         setErrorMessage("Payment verification is still processing. Please try again in a few moments.");
       }

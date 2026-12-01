@@ -184,6 +184,7 @@ test("createOrder posts to v4 orders endpoint and returns session id", async () 
       CASHFREE_APP_ID: "app",
       CASHFREE_SECRET_KEY: "secret",
       CASHFREE_ENV: "TEST",
+      CASHFREE_WEBHOOK_URL: "https://example.com/api/payment/webhook",
     });
     const order = await cf.createOrder({
       orderId: "ord_mm_1",
@@ -197,6 +198,11 @@ test("createOrder posts to v4 orders endpoint and returns session id", async () 
     const body = JSON.parse(calls[0].opts.body);
     assert.equal(body.order_amount, 1799); // paise -> INR
     assert.equal(body.order_currency, "INR");
+    assert.equal(body.order_meta.notify_url, "https://example.com/api/payment/webhook");
+    assert.equal(
+      body.order_meta.return_url,
+      "https://example.com/payment/return?order_id={order_id}"
+    );
     // x-client-id / x-client-secret headers are set
     assert.equal(calls[0].opts.headers["x-client-id"], "app");
     assert.equal(calls[0].opts.headers["x-client-secret"], "secret");
@@ -209,7 +215,11 @@ test("createOrder throws PAYMENT_UNAVAILABLE on gateway error", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => ({ ok: false, status: 401 });
   try {
-    const cf = new CashfreeClient({ CASHFREE_APP_ID: "app", CASHFREE_SECRET_KEY: "secret" });
+    const cf = new CashfreeClient({
+      CASHFREE_APP_ID: "app",
+      CASHFREE_SECRET_KEY: "secret",
+      CASHFREE_WEBHOOK_URL: "https://example.com/api/payment/webhook",
+    });
     await assert.rejects(
       () => cf.createOrder({ orderId: "o", amount: 100, customer: { customerId: "u", email: "e@x.com" } }),
       /PAYMENT_UNAVAILABLE/
@@ -223,7 +233,11 @@ test("createOrder throws on invalid response shape", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => ({ ok: true, json: async () => ({ not_an_order: true }) });
   try {
-    const cf = new CashfreeClient({ CASHFREE_APP_ID: "app", CASHFREE_SECRET_KEY: "secret" });
+    const cf = new CashfreeClient({
+      CASHFREE_APP_ID: "app",
+      CASHFREE_SECRET_KEY: "secret",
+      CASHFREE_WEBHOOK_URL: "https://example.com/api/payment/webhook",
+    });
     await assert.rejects(
       () => cf.createOrder({ orderId: "o", amount: 100, customer: { customerId: "u", email: "e@x.com" } }),
       /PAYMENT_UNAVAILABLE/
@@ -233,22 +247,82 @@ test("createOrder throws on invalid response shape", async () => {
   }
 });
 
+test("createOrder fails clearly when CASHFREE_WEBHOOK_URL is missing", async () => {
+  const cf = new CashfreeClient({ CASHFREE_APP_ID: "app", CASHFREE_SECRET_KEY: "secret" });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ order_id: "x", payment_session_id: "y" }) });
+  try {
+    await assert.rejects(
+      () => cf.createOrder({ orderId: "o", amount: 100, customer: { customerId: "u", email: "e@x.com" } }),
+      /CASHFREE_WEBHOOK_URL is required/
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("createOrder rejects non-HTTPS webhook URL in production", async () => {
+  const cf = new CashfreeClient({
+    CASHFREE_APP_ID: "app",
+    CASHFREE_SECRET_KEY: "secret",
+    CASHFREE_ENV: "PRODUCTION",
+    CASHFREE_WEBHOOK_URL: "http://insecure.example.com/api/payment/webhook",
+  });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ order_id: "x", payment_session_id: "y" }) });
+  try {
+    await assert.rejects(
+      () => cf.createOrder({ orderId: "o", amount: 100, customer: { customerId: "u", email: "e@x.com" } }),
+      /must use HTTPS/
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("createOrder sends order_meta.notify_url in the request", async () => {
+  const cf = new CashfreeClient({
+    CASHFREE_APP_ID: "app",
+    CASHFREE_SECRET_KEY: "secret",
+    CASHFREE_ENV: "TEST",
+    CASHFREE_WEBHOOK_URL: "https://sandbox.example.com/api/payment/webhook",
+  });
+  const originalFetch = globalThis.fetch;
+  let sentBody;
+  globalThis.fetch = async (url, opts) => {
+    sentBody = JSON.parse(opts.body);
+    return { ok: true, json: async () => ({ order_id: "x", payment_session_id: "y" }) };
+  };
+  try {
+    const order = await cf.createOrder({ orderId: "o", amount: 100, customer: { customerId: "u", email: "e@x.com" } });
+    assert.equal(order.order_id, "x");
+    assert.equal(sentBody.order_meta.notify_url, "https://sandbox.example.com/api/payment/webhook");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 // --- order payment status (server-side verification) ----------------------
 
 test("getOrderPayments returns payment list; distinguishes statuses", async () => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => ({
-    ok: true,
-    json: async () => [
-      { cf_payment_id: "pay1", payment_status: "PENDING", payment_amount: 1799, payment_currency: "INR" },
-      { cf_payment_id: "pay2", payment_status: "SUCCESS", payment_amount: 1799, payment_currency: "INR" },
-    ],
-  });
+  let requestSignal;
+  globalThis.fetch = async (_url, options) => {
+    requestSignal = options.signal;
+    return {
+      ok: true,
+      json: async () => [
+        { cf_payment_id: "pay1", payment_status: "PENDING", payment_amount: 1799, payment_currency: "INR" },
+        { cf_payment_id: "pay2", payment_status: "SUCCESS", payment_amount: 1799, payment_currency: "INR" },
+      ],
+    };
+  };
   try {
     const cf = new CashfreeClient({ CASHFREE_APP_ID: "app", CASHFREE_SECRET_KEY: "secret" });
     const payments = await cf.getOrderPayments("cf_order_1");
     assert.equal(payments.length, 2);
     assert.equal(payments.find((p) => p.payment_status === "SUCCESS").cf_payment_id, "pay2");
+    assert.ok(requestSignal instanceof AbortSignal);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -318,6 +392,98 @@ test("getOrderPayments throws PAYMENT_UNVERIFIED on network/HTTP failure", async
   try {
     const cf = new CashfreeClient({ CASHFREE_APP_ID: "app", CASHFREE_SECRET_KEY: "secret" });
     await assert.rejects(() => cf.getOrderPayments("cf_order_fail"), /PAYMENT_UNVERIFIED/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("getOrder returns sanitized order status (read-only diagnostic)", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => ({
+      order_id: "ord_1",
+      order_status: "PAID",
+      order_amount: 1499,
+      order_currency: "INR",
+    }),
+  });
+  try {
+    const cf = new CashfreeClient({ CASHFREE_APP_ID: "app", CASHFREE_SECRET_KEY: "secret" });
+    const order = await cf.getOrder("ord_1");
+    assert.equal(order.order_status, "PAID");
+    assert.equal(order.order_amount, 1499);
+    assert.equal(order.order_currency, "INR");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("getOrder throws on HTTP error (read-only diagnostic)", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false, status: 404 });
+  try {
+    const cf = new CashfreeClient({ CASHFREE_APP_ID: "app", CASHFREE_SECRET_KEY: "secret" });
+    await assert.rejects(() => cf.getOrder("ord_x"), /PAYMENT_UNAVAILABLE/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("getOrder tolerates malformed response (missing fields)", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({}) });
+  try {
+    const cf = new CashfreeClient({ CASHFREE_APP_ID: "app", CASHFREE_SECRET_KEY: "secret" });
+    const order = await cf.getOrder("ord_1");
+    assert.equal(order.order_status, "");
+    assert.equal(order.order_amount, undefined);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("getSinglePayment returns sanitized payment (read-only diagnostic)", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => ({
+      cf_payment_id: "1479890124581345280",
+      payment_status: "SUCCESS",
+      payment_amount: 1499,
+      payment_currency: "INR",
+    }),
+  });
+  try {
+    const cf = new CashfreeClient({ CASHFREE_APP_ID: "app", CASHFREE_SECRET_KEY: "secret" });
+    const payment = await cf.getSinglePayment("ord_1", "1479890124581345280");
+    assert.equal(payment.payment_status, "SUCCESS");
+    assert.equal(payment.cf_payment_id, "1479890124581345280");
+    assert.equal(payment.payment_amount, 1499);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("getSinglePayment throws on HTTP error (read-only diagnostic)", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false, status: 404 });
+  try {
+    const cf = new CashfreeClient({ CASHFREE_APP_ID: "app", CASHFREE_SECRET_KEY: "secret" });
+    await assert.rejects(() => cf.getSinglePayment("ord_x", "pay_x"), /PAYMENT_UNAVAILABLE/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("getSinglePayment tolerates malformed response (missing fields)", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({}) });
+  try {
+    const cf = new CashfreeClient({ CASHFREE_APP_ID: "app", CASHFREE_SECRET_KEY: "secret" });
+    const payment = await cf.getSinglePayment("ord_1", "pay_1");
+    assert.equal(payment.payment_status, "");
+    assert.equal(payment.payment_amount, undefined);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -595,7 +761,7 @@ test("final plans: FREE ₹0 lifetime, BUILDER ₹499/30 days, PRO ₹1,499/4 mo
   assert.equal(builder.amountInPaise, 49900);
   assert.equal(builder.billingPeriod, "30 days");
   assert.equal(builder.dailyAllocation, 950);
-  assert.equal(builder.aiCreditsPerMonth, 28500);
+  assert.equal(builder.aiCreditsPerMonth, 30000);
 
   // PRO (renamed from Max Founder): ₹1,499, 4 calendar months, 1,900/57,000
   assert.equal(pro.id, "PRO");
@@ -656,6 +822,7 @@ test("createOrder uses server-authoritative PRO amount (₹1,499 = 149,900 paise
     process.env.CASHFREE_APP_ID = "app";
     process.env.CASHFREE_SECRET_KEY = "secret";
     process.env.CASHFREE_ENV = "TEST";
+    process.env.CASHFREE_WEBHOOK_URL = "https://example.com/api/payment/webhook";
     const order = await PaymentService.createOrder({
       session: { userId: "u1" },
       planId: "PRO",
@@ -665,7 +832,7 @@ test("createOrder uses server-authoritative PRO amount (₹1,499 = 149,900 paise
     assert.equal(order.currency, "INR");
     assert.equal(order.gateway, "CASHFREE");
   } finally {
-    for (const k of ["CASHFREE_APP_ID", "CASHFREE_SECRET_KEY", "CASHFREE_ENV"]) {
+    for (const k of ["CASHFREE_APP_ID", "CASHFREE_SECRET_KEY", "CASHFREE_ENV", "CASHFREE_WEBHOOK_URL"]) {
       delete process.env[k];
     }
     globalThis.fetch = originalFetch;
@@ -701,6 +868,7 @@ test("createOrder uses server-authoritative BUILDER amount (₹499 = 49,900 pais
     process.env.CASHFREE_APP_ID = "app";
     process.env.CASHFREE_SECRET_KEY = "secret";
     process.env.CASHFREE_ENV = "TEST";
+    process.env.CASHFREE_WEBHOOK_URL = "https://example.com/api/payment/webhook";
     const order = await PaymentService.createOrder({
       session: { userId: "u1" },
       planId: "BUILDER",
@@ -710,7 +878,7 @@ test("createOrder uses server-authoritative BUILDER amount (₹499 = 49,900 pais
     assert.equal(order.currency, "INR");
     assert.equal(order.gateway, "CASHFREE");
   } finally {
-    for (const k of ["CASHFREE_APP_ID", "CASHFREE_SECRET_KEY", "CASHFREE_ENV"]) {
+    for (const k of ["CASHFREE_APP_ID", "CASHFREE_SECRET_KEY", "CASHFREE_ENV", "CASHFREE_WEBHOOK_URL"]) {
       delete process.env[k];
     }
     globalThis.fetch = originalFetch;

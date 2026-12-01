@@ -126,10 +126,9 @@ function PlanContent() {
     setCheckoutOpen(true);
   };
 
-  const handlePaymentSuccess = async () => {
+  const handlePaymentSuccess = () => {
     setLoadingDestination(true);
-    const dest = await getNextDestination();
-    router.push(dest);
+    router.replace("/dashboard");
   };
 
   return (
@@ -293,7 +292,7 @@ function PlanContent() {
             <ArrowRight className="w-3.5 h-3.5 text-zinc-400" />
           </button>
           <span className="text-[11px] text-zinc-400 font-sans block mt-1.5">
-            Includes 100 AI credits & access to all 8 Product Journey phases.
+            Includes 5,600 one-time AI credits & access to all 8 Product Journey phases.
           </span>
         </div>
       </div>
