@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import CheckoutModal from "@/components/payment/CheckoutModal";
 import { PLANS } from "@/lib/plans";
-import { getOnboardingProfile, UserOnboardingProfile } from "@/lib/onboardingStore";
+import { getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
 import { getJourneyUserId } from "@/lib/journeyUser";
 
 type SettingsCategory =

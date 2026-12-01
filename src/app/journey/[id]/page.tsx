@@ -15,7 +15,7 @@ import {
   LayoutDashboard,
   Lock,
 } from "lucide-react";
-import { getOnboardingProfile, UserOnboardingProfile } from "@/lib/onboardingStore";
+import { getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
 import { getJourneyUserId } from "@/lib/journeyUser";
 import { clearProblemJourneyData } from "@/lib/productJourney/journeyStore";
 import type { ProblemData } from "@/lib/problemContent";
@@ -93,11 +93,19 @@ export default function GenericProblemJourneyPage() {
   } | null>(null);
 
   useEffect(() => {
-    const activeProf = getOnboardingProfile();
-    setProfile(activeProf);
-    if (!activeProf?.onboardingCompleted) {
-      router.push("/onboarding");
-    }
+    let cancelled = false;
+    (async () => {
+      const activeProf = getOnboardingProfile();
+      setProfile(activeProf);
+      const access = await resolveDashboardAccess();
+      if (cancelled) return;
+      if (!access.allowed) {
+        router.push("/onboarding");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   // One-time localStorage cleanup: remove ALL old v1 storage keys.

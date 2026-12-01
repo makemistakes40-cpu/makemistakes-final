@@ -21,7 +21,7 @@ import {
   Circle,
   Package2,
 } from "lucide-react";
-import { getOnboardingProfile, UserOnboardingProfile } from "@/lib/onboardingStore";
+import { getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
 import { getJourneyUserId } from "@/lib/journeyUser";
 import {
   getOrInitJourneyProgress,
@@ -44,16 +44,24 @@ export default function JourneyRoadmapPage() {
   const product = MAKEMISTAKES_PRODUCT;
 
   useEffect(() => {
-    const activeProf = getOnboardingProfile();
-    setProfile(activeProf);
-    if (!activeProf?.onboardingCompleted) {
-      router.push("/onboarding");
-      return;
-    }
-    const p = getOrInitJourneyProgress(product);
-    setProgress(p);
-    // Auto-expand the active phase
-    setExpandedPhases(new Set([p.currentPhaseId]));
+    let cancelled = false;
+    (async () => {
+      const activeProf = getOnboardingProfile();
+      setProfile(activeProf);
+      const access = await resolveDashboardAccess();
+      if (cancelled) return;
+      if (!access.allowed) {
+        router.push("/onboarding");
+        return;
+      }
+      const p = getOrInitJourneyProgress(product);
+      setProgress(p);
+      // Auto-expand the active phase
+      setExpandedPhases(new Set([p.currentPhaseId]));
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   const navItems = [

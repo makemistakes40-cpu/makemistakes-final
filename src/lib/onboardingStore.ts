@@ -270,6 +270,48 @@ export async function syncUserOnboardingWithBackend(userEmail?: string): Promise
   return false;
 }
 
+export interface DashboardAccessResult {
+  allowed: boolean;
+  isPaid: boolean;
+  onboardingCompleted: boolean;
+}
+
+/**
+ * Resolves whether the current student may access the dashboard.
+ *
+ * - Active paid subscriptions always get access regardless of any localStorage
+ *   onboarding flag -- paid users must never be forced through onboarding.
+ * - Free users are allowed only when onboarding is complete; completion is
+ *   checked against backend state via syncUserOnboardingWithBackend, not
+ *   localStorage alone.
+ */
+export async function resolveDashboardAccess(
+  userEmail?: string
+): Promise<DashboardAccessResult> {
+  // 1. Server-authoritative, persisted subscription status.
+  let isPaid = false;
+  try {
+    const res = await fetch("/api/subscription/me", { credentials: "include" });
+    if (res.ok) {
+      const data = await res.json();
+      // isPaid is computed server-side as: plan !== FREE && status === ACTIVE.
+      if (data && data.isPaid === true) {
+        isPaid = true;
+      }
+    }
+  } catch (e) {
+    console.warn("resolveDashboardAccess: could not read subscription status", e);
+  }
+
+  if (isPaid) {
+    return { allowed: true, isPaid: true, onboardingCompleted: false };
+  }
+
+  // 2. Free user: completion must be persisted (backend-synced), not just local.
+  const completed = await syncUserOnboardingWithBackend(userEmail);
+  return { allowed: completed, isPaid: false, onboardingCompleted: completed };
+}
+
 export function completeOnboardingSteps(profile: Partial<UserOnboardingProfile>): UserOnboardingProfile {
   return saveOnboardingProfile({
     ...profile,

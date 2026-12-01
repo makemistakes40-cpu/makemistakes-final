@@ -24,7 +24,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
-import { getOnboardingProfile, UserOnboardingProfile } from "@/lib/onboardingStore";
+import { getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
 import { getJourneyUserId } from "@/lib/journeyUser";
 import {
   saveProblemsToCache,
@@ -498,15 +498,23 @@ export default function ProductsPage() {
     totalCount,
   ]);
 
-  // Initial Onboarding Route Guard & Initial Load / Filter Reset
+  // Initial Onboarding Route Guard & Initial Load / Filter Reset (server-authoritative)
   useEffect(() => {
-    const activeProf = getOnboardingProfile();
-    setProfile(activeProf);
-    if (!activeProf?.onboardingCompleted) {
-      router.push("/onboarding");
-      return;
-    }
-    loadInitialProducts();
+    let cancelled = false;
+    (async () => {
+      const activeProf = getOnboardingProfile();
+      setProfile(activeProf);
+      const access = await resolveDashboardAccess();
+      if (cancelled) return;
+      if (!access.allowed) {
+        router.push("/onboarding");
+        return;
+      }
+      loadInitialProducts();
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [router, loadInitialProducts]);
 
   // Sidebar Items

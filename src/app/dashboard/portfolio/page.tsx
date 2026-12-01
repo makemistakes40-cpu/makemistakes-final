@@ -25,7 +25,7 @@ import {
   Activity,
   Code2,
 } from "lucide-react";
-import { getOnboardingProfile, UserOnboardingProfile } from "@/lib/onboardingStore";
+import { getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
 import { getJourneyUserId } from "@/lib/journeyUser";
 
 interface ProjectCardData {
@@ -137,15 +137,23 @@ export default function PortfolioPage() {
     return promise;
   }, []);
 
-  // Onboarding route guard & Initial Data Load
+  // Onboarding route guard & Initial Data Load (server-authoritative)
   useEffect(() => {
-    const activeProf = getOnboardingProfile();
-    setProfile(activeProf);
-    if (!activeProf?.onboardingCompleted) {
-      router.push("/onboarding");
-      return;
-    }
-    fetchPortfolioData();
+    let cancelled = false;
+    (async () => {
+      const activeProf = getOnboardingProfile();
+      setProfile(activeProf);
+      const access = await resolveDashboardAccess();
+      if (cancelled) return;
+      if (!access.allowed) {
+        router.push("/onboarding");
+        return;
+      }
+      fetchPortfolioData();
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [router, fetchPortfolioData]);
 
   const navItems = [
