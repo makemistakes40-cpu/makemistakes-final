@@ -28,6 +28,9 @@ export function VerifyEmailContent() {
 
   const [targetPath, setTargetPath] = useState<string>("/philosophy");
 
+  const resolveIntent = () =>
+    searchParams.get("intent") === "login" ? "login" : "signup";
+
   const fetchOTP = async (targetEmail: string, isResend = false) => {
     if (!targetEmail || !/\S+@\S+\.\S+/.test(targetEmail)) {
       setEditingEmail(true);
@@ -42,7 +45,7 @@ export function VerifyEmailContent() {
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: targetEmail, redirectTo: targetPath }),
+        body: JSON.stringify({ email: targetEmail, redirectTo: targetPath, intent: resolveIntent() }),
       });
 
       const data = await res.json();
@@ -77,7 +80,7 @@ export function VerifyEmailContent() {
       const res = await fetch("/api/auth/verify-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: targetEmail, otp: otpCode, redirectTo: destination }),
+        body: JSON.stringify({ email: targetEmail, otp: otpCode, redirectTo: destination, intent: resolveIntent() }),
       });
 
       const data = await res.json();
@@ -199,7 +202,7 @@ export function VerifyEmailContent() {
       const res = await fetch("/api/auth/verify-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, otp: fullOtp, redirectTo: "/philosophy" }),
+        body: JSON.stringify({ email, otp: fullOtp, redirectTo: "/philosophy", intent: resolveIntent() }),
       });
 
       const data = await res.json();

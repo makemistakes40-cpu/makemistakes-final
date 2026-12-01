@@ -5,7 +5,7 @@ import { publicOtpError } from "@/lib/security/otpSecurity";
 
 export async function POST(req: Request) {
   try {
-    const { email, otp, redirectTo } = await req.json();
+    const { email, otp, redirectTo, intent } = await req.json();
 
     if (!email || !otp) {
       return applyNoStoreHeaders(
@@ -20,7 +20,44 @@ export async function POST(req: Request) {
 
     if (result.verified) {
       const { resolveOrCreateUser, signSessionToken, SESSION_COOKIE_NAME, SESSION_EXPIRY_MS } = await import("@/lib/authSession");
-      const user = await resolveOrCreateUser(email);
+      const { prisma } = await import("@backend/lib/prisma");
+
+      const loginIntent = intent === "login" ? "login" : intent === "signup" ? "signup" : null;
+      if (!loginIntent) {
+        return applyNoStoreHeaders(
+          NextResponse.json(
+            {
+              success: false,
+              verified: false,
+              message: "Invalid verification intent.",
+            },
+            { status: 400 }
+          )
+        );
+      }
+      let user;
+      if (loginIntent === "login") {
+        const existingUser = await prisma.user.findUnique({
+          where: { email },
+          select: { id: true, email: true, role: true },
+        });
+        if (!existingUser) {
+          return applyNoStoreHeaders(
+            NextResponse.json(
+              {
+                success: false,
+                verified: false,
+                message: "No account found with this email. Please sign up first.",
+              },
+              { status: 404 }
+            )
+          );
+        }
+        user = existingUser;
+      } else {
+        user = await resolveOrCreateUser(email);
+      }
+
       const token = signSessionToken({ userId: user.id, email: user.email, role: user.role });
 
       const response = NextResponse.json({

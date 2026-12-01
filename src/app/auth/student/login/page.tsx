@@ -46,7 +46,7 @@ export default function StudentLogin() {
         localStorage.setItem("redirect_to", "/auth/plan");
       }
       setTimeout(() => {
-        router.push(`/auth/verify?email=${encodeURIComponent(formData.email)}&role=student&redirectTo=/auth/plan`);
+        router.push(`/auth/verify?email=${encodeURIComponent(formData.email)}&role=student&intent=login&redirectTo=/auth/plan`);
       }, 1200);
     }, 1200);
   };

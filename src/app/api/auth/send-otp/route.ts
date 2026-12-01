@@ -5,7 +5,7 @@ import { otpSuccessPayload, publicOtpError } from "@/lib/security/otpSecurity";
 
 export async function POST(req: Request) {
   try {
-    const { email, redirectTo } = await req.json();
+    const { email, redirectTo, intent } = await req.json();
 
     if (typeof email !== "string" || !email.trim()) {
       return applyNoStoreHeaders(
@@ -16,7 +16,8 @@ export async function POST(req: Request) {
       );
     }
 
-    const result = await OTPService.sendOTP(email, redirectTo);
+    const loginIntent = intent === "signup" ? "signup" : "login";
+    const result = await OTPService.sendOTP(email, redirectTo, loginIntent);
 
     return applyNoStoreHeaders(
       NextResponse.json(

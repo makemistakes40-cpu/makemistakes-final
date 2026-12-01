@@ -32,12 +32,25 @@ export class OTPService {
    */
   public static async sendOTP(
     emailInput: string,
-    redirectTo?: string
+    redirectTo?: string,
+    intent: "login" | "signup" = "signup"
   ): Promise<{ success: boolean; message: string; previewUrl?: string; devOtp?: string }> {
     const email = typeof emailInput === "string" ? emailInput.trim().toLowerCase() : "";
 
     if (!this.isValidEmail(email)) {
       throw new Error("Invalid email format.");
+    }
+
+    if (intent === "login") {
+      const existingAccount = await prisma.user.findUnique({
+        where: { email },
+        select: { id: true },
+      });
+      if (!existingAccount) {
+        throw new Error(
+          "ACCOUNT_NOT_FOUND: No account found with this email. Please sign up first."
+        );
+      }
     }
 
     const now = new Date();
@@ -145,9 +158,10 @@ export class OTPService {
    */
   public static async resendOTP(
     emailInput: string,
-    redirectTo?: string
+    redirectTo?: string,
+    intent: "login" | "signup" = "signup"
   ): Promise<{ success: boolean; message: string; previewUrl?: string; devOtp?: string }> {
-    return this.sendOTP(emailInput, redirectTo);
+    return this.sendOTP(emailInput, redirectTo, intent);
   }
 
   /**
