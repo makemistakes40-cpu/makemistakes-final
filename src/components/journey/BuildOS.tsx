@@ -1514,9 +1514,37 @@ export default function BuildOS({ problemId, productName: propName, problemData,
   const handleValidateStep = async () => {
     if (dirty && !(await saveFile())) return;
 
+    const missionFiles: Record<string, string> = { [activePath]: content };
+    const existingTreeFiles = new Set(flattenFiles(tree));
+    const extraMissionFiles = (activeMission.files || []).filter((filePath) => filePath !== activePath);
+    if (extraMissionFiles.length > 0) {
+      await Promise.all(
+        extraMissionFiles.map(async (filePath) => {
+          if (unsavedChangesRef.current[filePath] !== undefined) {
+            missionFiles[filePath] = unsavedChangesRef.current[filePath];
+            return;
+          }
+          if (!existingTreeFiles.has(filePath)) return;
+          try {
+            const fileRes = await fetch(
+              `/api/buildos/files?userId=${encodeURIComponent(userId)}&problemId=${encodeURIComponent(problemId)}&path=${encodeURIComponent(filePath)}`
+            );
+            if (fileRes.ok) {
+              const fileData = await fileRes.json();
+              if (typeof fileData?.content === "string") {
+                missionFiles[filePath] = fileData.content;
+              }
+            }
+          } catch {
+            /* ignore; server-side task_completed checks saved workspace files */
+          }
+        })
+      );
+    }
+
     let check = validateMissionCode({
       mission: activeMission,
-      files: { [activePath]: content },
+      files: missionFiles,
       hasRun: runtimeState === "RUNNING" || Boolean(previewHtml),
     });
 

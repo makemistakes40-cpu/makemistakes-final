@@ -7,6 +7,7 @@ import { buildBuildOsPreviewHtml } from "@/lib/buildos/previewRuntime";
 import { setWorkspaceStatus } from "@/lib/buildos/workspaceService";
 import { validateWorkspaceDependencies } from "@/lib/buildos/validator";
 import { runWorkspaceValidation, summarizeValidation } from "@/lib/buildos/validation";
+import type { BuildLevel } from "@/lib/buildos/levels";
 import { getAuthenticatedIdentity } from "@/lib/security/sessionIdentity";
 import { requireOwnedWorkspace } from "@/lib/security/workspaceOwnership";
 import { recordNovaActivity } from "@/lib/nova/activity";
@@ -71,8 +72,18 @@ export async function POST(req: Request) {
       ...(clientFiles || {}),
     };
 
+    let workspaceLevel: BuildLevel = "Beginner";
+    try {
+      const pkg = JSON.parse(files["package.json"] || "{}");
+      const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+      if (deps.axios || deps["react-hook-form"] || deps.xlsx) workspaceLevel = "Advanced";
+      else if (deps.zod || deps.zustand || deps["@tanstack/react-query"]) workspaceLevel = "Intermediate";
+    } catch {
+      workspaceLevel = "Beginner";
+    }
+
     // PART 7 — PRE-RUN VALIDATION GATE
-    const validation = validateWorkspaceDependencies(files, "Beginner");
+    const validation = validateWorkspaceDependencies(files, workspaceLevel);
 
     // Structured, bounded validation pipeline (static checks only; no student
     // code is executed server-side). Toolchain checks are reported as
@@ -82,7 +93,7 @@ export async function POST(req: Request) {
       problemId,
       executionId: String(runId),
       files,
-      level: "Beginner",
+      level: workspaceLevel,
     });
 
     const validationActivityDetails = {

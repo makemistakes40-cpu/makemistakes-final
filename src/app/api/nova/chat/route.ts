@@ -750,6 +750,15 @@ export async function POST(req: Request) {
             const data = await res.json();
             responseText = data?.choices?.[0]?.message?.content || "";
             if (responseText) {
+              const finishReason = data?.choices?.[0]?.finish_reason;
+              if (finishReason === "length") {
+                const fenceCount = (responseText.match(/```/g) || []).length;
+                if (fenceCount % 2 === 1) {
+                  responseText += "\n```\n\n*(Note: Nova reached the output length limit before finishing this code block. Ask Nova to generate just the remaining section or split into smaller components before applying.)*";
+                } else {
+                  responseText += "\n\n*(Note: Nova reached the output length limit. Ask Nova to continue if any section is incomplete.)*";
+                }
+              }
               responseMode = "llm";
               responseProvider = provider.provider;
               lastModelName = provider.model;

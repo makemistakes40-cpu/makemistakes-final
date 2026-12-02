@@ -102,38 +102,50 @@ function findWorkspaceFile(
  */
 function parseImportsAndExports(content: string) {
   const imports: Array<{ path: string; named: string[]; defaultImport: string | null }> = [];
-  const defaultExport = /export\s+default\s+/g.test(content);
+  const defaultExport = /(?:^|\n)[ \t]*export\s+default\b/.test(content);
   const namedExports = new Set<string>();
 
-  // Extract named exports
-  const exportFuncMatches = content.matchAll(/export\s+(?:function|const|let|var|class)\s+([a-zA-Z0-9_$]+)/g);
-  for (const match of exportFuncMatches) {
+  // Extract named exports: export [async] function/const/let/var/class/interface/type/enum
+  const exportDeclMatches = content.matchAll(
+    /(?:^|\n)[ \t]*export\s+(?:async\s+)?(?:function|const|let|var|class|interface|type|enum)\s+([a-zA-Z0-9_$]+)/g
+  );
+  for (const match of exportDeclMatches) {
     namedExports.add(match[1]);
   }
 
-  // Extract named export lists: export { foo, bar };
-  const exportListMatches = content.matchAll(/export\s+\{([^}]+)\}/g);
+  // Extract named export lists: export { foo, bar as baz };
+  const exportListMatches = content.matchAll(/(?:^|\n)[ \t]*export\s+(?:type\s+)?\{([^}]+)\}/g);
   for (const match of exportListMatches) {
     match[1].split(",").forEach((s) => {
-      const item = s.trim().split(/\s+as\s+/)[0].trim();
-      if (item) namedExports.add(item);
+      const cleaned = s.replace(/\btype\s+/g, "").trim();
+      if (!cleaned) return;
+      const parts = cleaned.split(/\s+as\s+/);
+      const exported = (parts[1] || parts[0]).trim();
+      if (exported) namedExports.add(exported);
     });
   }
 
-  // Extract import statements
-  // e.g. import { Navbar } from "./Navbar"; or import Navbar from "./Navbar";
-  const importRegex = /import\s+(?:type\s+)?(?:([\w$]+)\s*,?\s*)?(?:\{([^}]+)\})?\s*from\s*["']([^"']+)["']/g;
+  // Strip comments before scanning imports so commented-out imports aren't flagged
+  const withoutComments = content
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^[ \t]*\/\/.*$/gm, "");
+
+  // Extract import statements (default, named, namespace, or combined)
+  const importRegex =
+    /(?:^|\n)[ \t]*import\s+(?:type\s+)?(?:(\*\s+as\s+[\w$]+|[\w$]+)\s*,?\s*)?(?:\{([^}]+)\})?\s*from\s*["']([^"']+)["']/g;
   let match: RegExpExecArray | null;
 
-  while ((match = importRegex.exec(content)) !== null) {
-    const defaultImport = match[1] ? match[1].trim() : null;
+  while ((match = importRegex.exec(withoutComments)) !== null) {
+    const rawDefaultOrNs = match[1] ? match[1].trim() : null;
+    const defaultImport =
+      rawDefaultOrNs && !rawDefaultOrNs.startsWith("*") ? rawDefaultOrNs : null;
     const namedRaw = match[2] ? match[2] : "";
     const importPath = match[3];
 
     const named = namedRaw
       ? namedRaw
           .split(",")
-          .map((s) => s.trim().split(/\s+as\s+/)[0].trim())
+          .map((s) => s.replace(/\btype\s+/g, "").trim().split(/\s+as\s+/)[0].trim())
           .filter(Boolean)
       : [];
 
