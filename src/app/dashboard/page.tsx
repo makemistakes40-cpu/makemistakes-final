@@ -17,7 +17,6 @@ import {
   Lock,
   Unlock,
   RefreshCw,
-  Sparkles,
   BookOpen,
   Filter,
   X,
@@ -636,7 +635,7 @@ export default function BuildOSPage() {
               <Terminal className="h-4 w-4 text-white" />
             </div>
             <div className="leading-tight">
-              <span className="font-bold text-base block text-zinc-900 tracking-tight">BuildOS</span>
+              <span className="font-bold text-base block text-zinc-900 tracking-tight">MakeMistakes</span>
               <span className="text-[10px] font-mono text-teal-700 block font-semibold -mt-0.5">
                 MakeMistakes OS v6.0
               </span>
@@ -706,20 +705,8 @@ export default function BuildOSPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-mono font-medium text-teal-800 bg-teal-50 border border-teal-100 px-3 py-1 rounded-full">
-              <Sparkles className="h-3.5 w-3.5 text-teal-600" />
-              {products.length} Problems Available
-            </span>
-
             {/* Notifications bell (alert preferences) */}
             <NotificationBell prefs={prefs} onToggle={handleToggleNotificationPref} />
-
-            <a
-              href="/onboarding?reset=true"
-              className="text-xs font-mono text-zinc-500 hover:text-zinc-900 transition-colors"
-            >
-              Reset Onboarding ↺
-            </a>
           </div>
         </header>
 
@@ -732,10 +719,6 @@ export default function BuildOSPage() {
             
             <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div className="space-y-2 max-w-2xl">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-500/20 border border-teal-400/30 text-teal-200 font-mono text-[11px] font-semibold">
-                  <Terminal className="h-3.5 w-3.5" />
-                  MakeMistakes OS • Product Library
-                </span>
                 <h2 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-white leading-tight">
                   Welcome to your Builder Workspace.
                 </h2>
