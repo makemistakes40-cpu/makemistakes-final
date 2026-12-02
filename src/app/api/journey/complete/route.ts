@@ -7,6 +7,8 @@ import {
 } from "@/lib/problemId";
 import { applyNoStoreHeaders } from "@/lib/cacheHeaders";
 import { getAuthenticatedIdentity } from "@/lib/security/sessionIdentity";
+import { verifyProductCompletion } from "@/lib/leaderboard/completionVerification";
+import { LEAD_POINT_VERIFICATION_REASON } from "@/lib/leaderboard/eligibility";
 
 export async function POST(req: Request) {
   try {
@@ -49,17 +51,86 @@ export async function POST(req: Request) {
     const userId = journey.userId;
 
 
-    // Mark current problem completed for THIS user only
+    const now = new Date();
+    // Start timestamp = when the journey was first created (server-side).
+    const startedAt =
+      journey.createdAt instanceof Date && !Number.isNaN(journey.createdAt.getTime())
+        ? journey.createdAt
+        : journey.startedAt instanceof Date && !Number.isNaN(journey.startedAt.getTime())
+          ? journey.startedAt
+          : null;
+    const durationMs = startedAt
+      ? Math.max(0, now.getTime() - startedAt.getTime())
+      : null;
+
+    const previousCompletion = await completionsCollection.findOne(
+      { userId, problemId: currentId },
+      { projection: { verified: 1, verificationReason: 1 } }
+    );
+    const hasServerProof =
+      previousCompletion?.verified === true &&
+      previousCompletion.verificationReason === LEAD_POINT_VERIFICATION_REASON;
+
+    // Lead Point counts only deployments confirmed by Vercel using the
+    // server-stored OAuth token; journey phase fields alone are client-editable.
+    const verification = hasServerProof
+      ? { verified: true, reason: LEAD_POINT_VERIFICATION_REASON }
+      : await verifyProductCompletion(journey.phases, startedAt);
+
+    // Mark current problem completed for THIS user only. Idempotent: the
+    // unique (userId, problemId) key prevents duplicates. Preserve the first
+    // verified completion timestamp and duration across retries.
+    const alreadyServerVerifiedExpression = {
+      $and: [
+        { $eq: ["$verified", true] },
+        { $eq: ["$verificationReason", LEAD_POINT_VERIFICATION_REASON] },
+      ],
+    };
     await completionsCollection.updateOne(
       { userId, problemId: currentId },
-      {
-        $set: {
-          userId,
-          problemId: currentId,
-          status: "completed",
-          completedAt: new Date(),
+      [
+        {
+          $set: {
+            userId,
+            problemId: currentId,
+            status: "completed",
+            verified: {
+              $or: [
+                alreadyServerVerifiedExpression,
+                { $literal: verification.verified },
+              ],
+            },
+            verificationReason: {
+              $cond: [
+                alreadyServerVerifiedExpression,
+                "$verificationReason",
+                { $literal: verification.reason },
+              ],
+            },
+            completedAt: {
+              $cond: [
+                alreadyServerVerifiedExpression,
+                "$completedAt",
+                { $literal: now },
+              ],
+            },
+            startedAt: {
+              $cond: [
+                alreadyServerVerifiedExpression,
+                "$startedAt",
+                { $literal: startedAt },
+              ],
+            },
+            durationMs: {
+              $cond: [
+                alreadyServerVerifiedExpression,
+                "$durationMs",
+                { $literal: durationMs },
+              ],
+            },
+          },
         },
-      },
+      ],
       { upsert: true }
     );
 
@@ -153,6 +224,7 @@ export async function POST(req: Request) {
         completedProblem: {
           problemId: currentId,
           title: completedProblem ? completedProblem.title : "Product Challenge",
+          verified: verification.verified,
         },
         nextProblem: nextProblemData,
         journeyComplete: !nextProblemDoc,

@@ -76,6 +76,12 @@ export const JUSTIFIED_INDEXES: IndexDefinition[] = [
     reason: "Supports newest/oldest deterministic pagination sorts in /api/products without in-memory SORT.",
   },
   {
+    collection: "problems",
+    spec: { problemId: 1 },
+    options: { name: "idx_problems_problemId_leadpoint", background: true },
+    reason: "Supports canonical problem lookups by problemId when validating and ranking Lead Point completions.",
+  },
+  {
     collection: "user_journeys",
     spec: { userId: 1, status: 1, updatedAt: -1, lastActivityAt: -1 },
     options: { name: "idx_userId_status_updatedAt_lastActivityAt", background: true },
@@ -127,6 +133,12 @@ export const JUSTIFIED_INDEXES: IndexDefinition[] = [
       partialFilterExpression: { isCurrent: { $eq: true } },
     },
     reason: "Enforces exactly ONE current pricing document (preserving full versioned history) and enables instant resolution of the active pricing rules.",
+  },
+  {
+    collection: "problem_completions",
+    spec: { verified: 1, status: 1, completedAt: -1 },
+    options: { name: "idx_problem_completions_verified_status_completedAt", background: true },
+    reason: "Lead Point leaderboard: filters verified completions and (for the monthly window) scans a bounded completedAt range without a collection scan.",
   },
   {
     collection: "nova_pricing_config",

@@ -26,6 +26,7 @@ import {
   Layers,
   ChevronLeft,
   ChevronRight,
+  Trophy,
 } from "lucide-react";
 import { getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
 import { getJourneyUserId } from "@/lib/journeyUser";
@@ -607,6 +608,7 @@ export default function BuildOSPage() {
     { id: "journey",   label: "Product Journey",  icon: MapIcon,         href: "/dashboard/journey" },
     { id: "products",  label: "Products",          icon: Globe,           href: "/dashboard/products" },
     { id: "portfolio", label: "Portfolio",         icon: ShieldCheck,     href: "/dashboard/portfolio" },
+    { id: "leaderboard", label: "Lead Point",        icon: Trophy,           href: "/dashboard/leaderboard" },
     { id: "settings",  label: "Settings",          icon: Settings,        href: "/dashboard/settings" },
   ];
 

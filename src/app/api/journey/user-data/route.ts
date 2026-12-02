@@ -345,6 +345,10 @@ export async function POST(req: Request) {
         "githubRepoUrl",
         "isPushed",
         "pushedAt",
+        "vercelAccessToken",
+        "vercelUsername",
+        "vercelAvatarUrl",
+        "vercelConnectedAt",
       ];
       for (const field of protectedDeployFields) {
         delete safeDeployData[field];
