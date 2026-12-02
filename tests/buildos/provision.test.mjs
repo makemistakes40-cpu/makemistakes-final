@@ -107,6 +107,40 @@ test("verifyWorkspacePackages reports failure when a required dependency is abse
   assert.ok(result.missing.some((m) => m.includes("three")));
 });
 
+test("verifyWorkspacePackages reports ready when core runtime packages are installed without optional 3D runtime packages", (t) => {
+  const root = makeTempDir(t, "buildos-verify-core-");
+  makeCompleteWorkspace(root);
+  fs.rmSync(path.join(root, "node_modules", "three"), { recursive: true, force: true });
+  fs.rmSync(path.join(root, "node_modules", "@react-three"), { recursive: true, force: true });
+
+  const result = verifyWorkspacePackages(root, "Beginner");
+
+  assert.equal(result.ok, true);
+  assert.equal(result.checks.next, true);
+  assert.equal(result.checks.react, true);
+  assert.equal(result.checks.typescript, true);
+  assert.equal(result.checks.three, false);
+  assert.equal(result.missing.length, 0);
+});
+
+test("verifyWorkspacePackages reports ready for browser-sandbox marker workspaces", (t) => {
+  const root = makeTempDir(t, "buildos-verify-sandbox-");
+  makeCompleteWorkspace(root);
+  fs.rmSync(path.join(root, "node_modules"), { recursive: true, force: true });
+  fs.mkdirSync(path.join(root, "node_modules"), { recursive: true });
+  fs.writeFileSync(
+    path.join(root, "node_modules", ".buildos-sandbox.json"),
+    JSON.stringify({ mode: "browser-sandbox", level: "Beginner" })
+  );
+
+  const result = verifyWorkspacePackages(root, "Beginner");
+
+  assert.equal(result.ok, true);
+  assert.equal(result.checks.next, true);
+  assert.equal(result.checks.react, true);
+  assert.equal(result.checks.typescript, true);
+});
+
 test("verifyWorkspacePackages reports failure when node_modules is missing", (t) => {
   const root = makeTempDir(t, "buildos-verify-nonm-");
   makeCompleteWorkspace(root);

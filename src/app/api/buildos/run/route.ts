@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import fs from "fs";
+import path from "path";
 import { workspaceDir } from "@/lib/buildos/paths";
-import { readAllEditableFiles, writeWorkspaceTextFile } from "@/lib/buildos/files";
+import { copyTemplateToWorkspace, readAllEditableFiles, writeWorkspaceTextFile } from "@/lib/buildos/files";
 import { buildBuildOsPreviewHtml } from "@/lib/buildos/previewRuntime";
 import { setWorkspaceStatus } from "@/lib/buildos/workspaceService";
 import { validateWorkspaceDependencies } from "@/lib/buildos/validator";
@@ -47,6 +49,9 @@ export async function POST(req: Request) {
       }
     }
     const root = workspaceDir(userId, problemId);
+    if (!fs.existsSync(path.join(root, "package.json"))) {
+      copyTemplateToWorkspace(root);
+    }
 
     // If client supplied latest in-memory workspace files, write them to disk first
     if (clientFiles) {

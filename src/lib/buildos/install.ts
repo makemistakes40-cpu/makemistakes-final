@@ -7,7 +7,10 @@ import {
   buildosCacheRoot,
   templateDir,
 } from "./levels";
-import { ensureDir } from "./paths";
+import { IS_READONLY_FS, ensureDir } from "./paths";
+
+const CORE_RUNTIME_DEPS = ["next", "react", "react-dom"] as const;
+const SANDBOX_MARKER = ".buildos-sandbox.json";
 
 export type EnvCheck = {
   node: boolean;
@@ -85,13 +88,14 @@ export function verifyWorkspacePackages(
   }
 
   const hasNm = fs.existsSync(nm);
-  const installedOk = (name: string) => !hasNm || moduleInstalled(nm, name);
+  const hasSandboxMarker = hasNm && fs.existsSync(path.join(nm, SANDBOX_MARKER));
+  const installedOk = (name: string) => !hasNm || hasSandboxMarker || moduleInstalled(nm, name);
 
   const checks: EnvCheck = {
     node: true,
     next: Boolean(deps.next) && installedOk("next"),
     react: Boolean(deps.react) && installedOk("react"),
-    typescript: Boolean(deps.typescript) && installedOk("typescript"),
+    typescript: Boolean(deps.typescript) && (IS_READONLY_FS || installedOk("typescript")),
     ui:
       Boolean(deps["framer-motion"] && deps["lucide-react"] && deps.tailwindcss) &&
       installedOk("framer-motion") &&
@@ -127,12 +131,18 @@ export function verifyWorkspacePackages(
           installedOk("xlsx"),
   };
 
-  if (hasNm) {
-    for (const name of approved.dependencies) {
+  if (!hasNm) {
+    missing.push("node_modules");
+  } else if (!hasSandboxMarker) {
+    // Only require core host framework packages in node_modules; template-only
+    // client packages (e.g. three, @react-three/fiber, @react-three/drei) run
+    // in the browser sandbox preview runtime and are checked via package.json.
+    for (const name of CORE_RUNTIME_DEPS) {
       if (!moduleInstalled(nm, name)) missing.push(`installed:${name}`);
     }
-  } else {
-    missing.push("node_modules");
+    if (!IS_READONLY_FS && !moduleInstalled(nm, "typescript")) {
+      missing.push("installed:typescript");
+    }
   }
 
   const installMissing = missing.filter(
@@ -251,6 +261,22 @@ function linkNodeModules(cacheNm: string, workspaceRoot: string, logs: string[])
   }
 }
 
+function provisionBrowserSandboxMarker(
+  workspaceRoot: string,
+  level: BuildLevel,
+  logs: string[]
+): boolean {
+  const nm = path.join(workspaceRoot, "node_modules");
+  ensureDir(nm);
+  fs.writeFileSync(
+    path.join(nm, SANDBOX_MARKER),
+    JSON.stringify({ mode: "browser-sandbox", level, provisionedAt: new Date().toISOString() }, null, 2),
+    "utf8"
+  );
+  logs.push("Provisioned BuildOS browser sandbox runtime");
+  return true;
+}
+
 /**
  * Install approved packages for the given level inside the isolated workspace.
  * Never installs into the main MakeMistakes application root.
@@ -269,20 +295,38 @@ export async function installWorkspaceDependencies(
   try {
     ensureDir(workspaceRoot);
     const parentNm = path.join(process.cwd(), "node_modules");
-    const parentHasNext =
-      fs.existsSync(parentNm) && fs.existsSync(path.join(parentNm, "next"));
+    const parentHasCore = CORE_RUNTIME_DEPS.every((pkg) =>
+      fs.existsSync(path.join(parentNm, ...pkg.split("/")))
+    );
 
     let linked = false;
-    if (parentHasNext) {
+    if (parentHasCore) {
       linked = linkNodeModules(parentNm, workspaceRoot, logs);
-    } else {
-      // Provision from the shared cache. A cache failure here is fatal
-      // because there is no parent node_modules to fall back on.
-      try {
-        const cacheNm = await ensureSharedPackageCache(level, logs);
-        linked = linkNodeModules(cacheNm, workspaceRoot, logs);
-      } catch (err: any) {
-        throw new Error(`Dependency provisioning failed: ${err.message}`);
+      if (!linked) {
+        // Windows/OneDrive environments can reject NTFS junctions with EPERM;
+        // parent node_modules already has core packages and previews run in
+        // the browser sandbox (`previewRuntime.ts`), so initialize the marker.
+        linked = provisionBrowserSandboxMarker(workspaceRoot, level, logs);
+      }
+    }
+
+    if (!linked) {
+      if (IS_READONLY_FS) {
+        // Hosted serverless environments execute previews inside the browser
+        // sandbox (`previewRuntime.ts`) and cannot run a full npm install in /tmp.
+        linked = provisionBrowserSandboxMarker(workspaceRoot, level, logs);
+      } else {
+        // Provision from the shared cache. A cache failure here is fatal
+        // because there is no parent node_modules to fall back on.
+        try {
+          const cacheNm = await ensureSharedPackageCache(level, logs);
+          linked = linkNodeModules(cacheNm, workspaceRoot, logs);
+          if (!linked) {
+            linked = provisionBrowserSandboxMarker(workspaceRoot, level, logs);
+          }
+        } catch (err: any) {
+          throw new Error(`Dependency provisioning failed: ${err.message}`);
+        }
       }
     }
 

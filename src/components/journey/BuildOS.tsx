@@ -419,6 +419,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
   const [showBlueprint, setShowBlueprint] = useState(false);
 
   const [phase, setPhase] = useState<"booting" | "ready" | "error">("booting");
+  const [initError, setInitError] = useState<string | null>(null);
   const [logs, setLogs] = useState<string[]>(["Preparing BuildOS workspace..."]);
   const [tree, setTree] = useState<FileNode[]>([]);
   const [activePath, setActivePath] = useState("app/page.tsx");
@@ -1192,17 +1193,18 @@ export default function BuildOS({ problemId, productName: propName, problemData,
     return () => window.removeEventListener("message", handlePreviewMessage);
   }, [problemId, pushLog, workspace.missions]);
 
-  const ensure = useCallback(async () => {
+  const ensure = useCallback(async (forceReinstall = false) => {
     setPhase("booting");
+    setInitError(null);
     setLogs(["Installing development environment..."]);
     try {
       const res = await fetch("/api/buildos/workspace", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, problemId }),
+        body: JSON.stringify({ userId, problemId, forceReinstall }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Workspace failed");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Workspace failed (${res.status})`);
 
       setTree(data.tree || []);
       for (const l of data.logs || []) {
@@ -1211,8 +1213,10 @@ export default function BuildOS({ problemId, productName: propName, problemData,
       }
 
       if (!data.environmentReady) {
+        const reason = data.workspace?.lastError || "Environment provisioning failed";
+        setInitError(reason);
         setPhase("error");
-        pushLog(data.workspace?.lastError || "Environment provisioning failed");
+        pushLog(reason);
         onReadyChange?.(false);
         return;
       }
@@ -1294,8 +1298,10 @@ export default function BuildOS({ problemId, productName: propName, problemData,
 
       // STRICT REQUIREMENT: DO NOT CALL runProject() AUTOMATICALLY!
     } catch (err: any) {
+      const message = err?.message || String(err);
+      setInitError(message);
       setPhase("error");
-      pushLog(err.message || String(err));
+      pushLog(message);
       onReadyChange?.(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1776,7 +1782,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
   };
 
   useEffect(() => {
-    const startTimer = window.setTimeout(ensure, 0);
+    const startTimer = window.setTimeout(() => void ensure(false), 0);
     return () => {
       window.clearTimeout(startTimer);
       fetch("/api/buildos/lifecycle", {
@@ -2007,9 +2013,12 @@ export default function BuildOS({ problemId, productName: propName, problemData,
         <div className="flex-1 flex flex-col items-center justify-center gap-3 p-8 bg-[#101310]">
           <AlertTriangle className="h-8 w-8 text-amber-400" />
           <p className="text-sm text-zinc-200">BuildOS Workspace Initialization Failed</p>
+          {initError && (
+            <p className="max-w-md text-center text-xs text-zinc-400">{initError}</p>
+          )}
           <button
             type="button"
-            onClick={ensure}
+            onClick={() => void ensure(true)}
             className="rounded-lg bg-green-700 px-4 py-2 text-xs font-semibold text-white hover:bg-green-600"
           >
             Retry Workspace Setup

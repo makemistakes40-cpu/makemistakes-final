@@ -275,7 +275,14 @@ async function _ensureWorkspaceInternal(
     }
   }
 
-  const verify = verifyWorkspacePackages(root);
+  let verify = verifyWorkspacePackages(root);
+  if (!needsInstall && !verify.ok) {
+    provisionLogs.push("Repairing BuildOS workspace environment...");
+    const repair = await installWorkspaceDependencies(root, verify.level);
+    provisionLogs.push(...repair.logs.slice(-20));
+    verify = verifyWorkspacePackages(root, verify.level);
+  }
+
   const readyStatus = verify.ok ? "ready" : "error";
   const readyErr = verify.ok ? null : verify.message;
   const ready =
@@ -291,6 +298,17 @@ async function _ensureWorkspaceInternal(
           },
           meta
         );
+
+  if (!verify.ok) {
+    return {
+      workspace: ready,
+      root,
+      tree: listWorkspaceTree(root),
+      checks: verify.checks,
+      provisionLogs,
+      created,
+    };
+  }
 
   provisionLogs.push("✓ Node.js ready");
   provisionLogs.push("✓ Next.js ready");

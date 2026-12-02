@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
+import fs from "fs";
+import path from "path";
 import { workspaceDir } from "@/lib/buildos/paths";
 import {
+  copyTemplateToWorkspace,
   createWorkspaceFile,
   createWorkspaceFolder,
   deleteWorkspaceFile,
@@ -25,6 +28,12 @@ function bad(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status });
 }
 
+function ensureWorkspaceFilesPresent(root: string) {
+  if (!fs.existsSync(path.join(root, "package.json"))) {
+    copyTemplateToWorkspace(root);
+  }
+}
+
 /** GET — list tree or read one file */
 export async function GET(req: Request) {
   try {
@@ -38,6 +47,7 @@ export async function GET(req: Request) {
 
     const { userId } = await requireOwnedWorkspace(identity, problemId);
     const root = workspaceDir(userId, problemId);
+    ensureWorkspaceFilesPresent(root);
 
     if (filePath) {
       let content = readWorkspaceTextFile(root, filePath);
@@ -99,6 +109,7 @@ export async function PUT(req: Request) {
 
     const { userId } = await requireOwnedWorkspace(identity, problemId);
     const root = workspaceDir(userId, problemId);
+    ensureWorkspaceFilesPresent(root);
     if (body.source === "nova_approved") {
       const db = await getDb();
       if (await hasNovaImplementationPlan(db, userId, problemId)) {
@@ -169,6 +180,7 @@ export async function POST(req: Request) {
 
     const { userId } = await requireOwnedWorkspace(identity, problemId);
     const root = workspaceDir(userId, problemId);
+    ensureWorkspaceFilesPresent(root);
 
     if (isFolder) {
       createWorkspaceFolder(root, filePath);
@@ -219,6 +231,7 @@ export async function PATCH(req: Request) {
 
     const { userId } = await requireOwnedWorkspace(identity, problemId);
     const root = workspaceDir(userId, problemId);
+    ensureWorkspaceFilesPresent(root);
 
     renameWorkspaceFile(root, oldPath, newPath);
     await upsertWorkspaceMeta({ userId, problemId, status: "ready" });
@@ -254,6 +267,7 @@ export async function DELETE(req: Request) {
 
     const { userId } = await requireOwnedWorkspace(identity, problemId);
     const root = workspaceDir(userId, problemId);
+    ensureWorkspaceFilesPresent(root);
     deleteWorkspaceFile(root, filePath);
     await upsertWorkspaceMeta({ userId, problemId, status: "ready" });
     await recordNovaActivity({
