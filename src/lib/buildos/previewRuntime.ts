@@ -222,7 +222,7 @@ class PreviewErrorBoundary extends React.Component {
 }
 
 try {
-  const App = window.__BUILDOS_PAGE_APP__
+  const ResolvedApp = window.__BUILDOS_PAGE_APP__
     || (typeof Page !== "undefined" ? Page : null)
     || (typeof window.Page !== "undefined" ? window.Page : null)
     || (typeof App !== "undefined" ? App : null)
@@ -233,13 +233,13 @@ try {
     || (typeof AppShell !== "undefined" ? AppShell : null)
     || (typeof CreateInvoicePage !== "undefined" ? CreateInvoicePage : null)
     || (typeof HomePage !== "undefined" ? HomePage : null);
-    
-  if (!App) {
+
+  if (!ResolvedApp) {
     throw new Error("No exported React component found in app/page.tsx");
   }
-  
-  const root = ReactDOM.createRoot(document.getElementById("root"));
-  root.render(React.createElement(PreviewErrorBoundary, null, React.createElement(App)));
+
+  const mountRoot = ReactDOM.createRoot(document.getElementById("root"));
+  mountRoot.render(React.createElement(PreviewErrorBoundary, null, React.createElement(ResolvedApp)));
 } catch (err) {
   const errMsg = err && err.message ? err.message : String(err);
   const errName = err && err.name ? err.name : "Error";
