@@ -173,3 +173,33 @@ test("paid student ignores free-tier single-problem entitlement", async () => {
   assert.equal(isPaid, true);
   assert.equal(freeAccessible.size, 0);
 });
+
+test("email sessionUserId resolves Prisma user id before ObjectId queries", async () => {
+  const seenIds = [];
+  setPrismaMock({
+    subscription: {
+      findUnique: async ({ where }) => {
+        seenIds.push(where.userId);
+        return null;
+      },
+    },
+    user: {
+      findUnique: async ({ where }) => {
+        if (where.email === "student@example.com") {
+          return { id: "507f1f77bcf86cd799439011" };
+        }
+        seenIds.push(where.id);
+        return { entitledProblemId: "P000001" };
+      },
+      updateMany: async () => ({ count: 0 }),
+    },
+  });
+  const db = makeDb([]);
+  const { freeAccessible } = await resolveProblemAccess({
+    db,
+    userIds: ["student@example.com"],
+    sessionUserId: "student@example.com",
+  });
+  assert.deepEqual([...freeAccessible], ["P000001"]);
+  assert.deepEqual(seenIds, ["507f1f77bcf86cd799439011", "507f1f77bcf86cd799439011"]);
+});

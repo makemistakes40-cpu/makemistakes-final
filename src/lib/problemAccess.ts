@@ -25,12 +25,39 @@ export interface ProblemAccessState {
  *   grandfathered unfinished journey they already had, or P000001. Starting any
  *   other problem requires an upgrade.
  */
+async function normalizePrismaUserId(
+  sessionUserId: string | null,
+  userIds: string[]
+): Promise<string | null> {
+  const trimmed = sessionUserId?.trim() || null;
+  if (trimmed && !trimmed.includes("@")) {
+    return trimmed;
+  }
+
+  const emailCandidate =
+    (trimmed && trimmed.includes("@") ? trimmed : userIds.find((id) => id.includes("@")))
+      ?.trim()
+      .toLowerCase() || null;
+  if (!emailCandidate) return null;
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { email: emailCandidate },
+      select: { id: true },
+    });
+    return user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function resolveProblemAccess(input: {
   db: Db;
   userIds: string[];
   sessionUserId: string | null;
 }): Promise<ProblemAccessState> {
-  const { db, userIds, sessionUserId } = input;
+  const { db, userIds } = input;
+  const sessionUserId = await normalizePrismaUserId(input.sessionUserId, userIds);
 
   let plan = "FREE";
   let status = "ACTIVE";

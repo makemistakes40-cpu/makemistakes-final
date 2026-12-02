@@ -50,7 +50,7 @@ export async function POST(req: Request) {
     const access = await resolveProblemAccess({
       db,
       userIds: identity.userIds,
-      sessionUserId: identity.primaryUserId || null,
+      sessionUserId: identity.session.userId?.trim() || null,
     });
     if (!access.isPaid && !access.freeAccessible.has(problemId)) {
       return bad(
