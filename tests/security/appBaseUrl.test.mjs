@@ -93,12 +93,34 @@ test("resolveAppBaseUrl supports localhost in local dev", () => {
       APP_URL: undefined,
       VERCEL_PROJECT_PRODUCTION_URL: undefined,
       VERCEL_URL: undefined,
+      VERCEL: undefined,
+      NODE_ENV: "development",
     },
     () => {
       const req = new Request("http://localhost:3000/api/github/connect", {
         headers: { host: "localhost:3000" },
       });
       assert.equal(resolveAppBaseUrl(req), "http://localhost:3000");
+    }
+  );
+});
+
+test("resolveAppBaseUrl never falls back to localhost in production/Vercel runtimes", () => {
+  withEnv(
+    {
+      NEXT_PUBLIC_APP_URL: undefined,
+      APP_URL: undefined,
+      VERCEL_PROJECT_PRODUCTION_URL: undefined,
+      VERCEL_URL: undefined,
+      VERCEL: "1",
+      NODE_ENV: "production",
+    },
+    () => {
+      const proxiedReq = new Request("http://localhost:3000/api/github/connect", {
+        headers: { host: "localhost:3000" },
+      });
+      assert.equal(resolveAppBaseUrl(proxiedReq), "https://makemistakes.in");
+      assert.equal(resolveAppBaseUrl(), "https://makemistakes.in");
     }
   );
 });
