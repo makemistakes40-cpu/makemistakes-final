@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { OTPService } from "@backend/services/otp.service";
 import { applyNoStoreHeaders } from "@/lib/cacheHeaders";
 import { otpSuccessPayload, publicOtpError } from "@/lib/security/otpSecurity";
+import { resolveAppBaseUrl } from "@/lib/security/appBaseUrl";
 
 export async function POST(req: Request) {
   try {
@@ -17,7 +18,7 @@ export async function POST(req: Request) {
     }
 
     const loginIntent = intent === "signup" ? "signup" : "login";
-    const result = await OTPService.sendOTP(email, redirectTo, loginIntent);
+    const result = await OTPService.sendOTP(email, redirectTo, loginIntent, resolveAppBaseUrl(req));
 
     return applyNoStoreHeaders(
       NextResponse.json(

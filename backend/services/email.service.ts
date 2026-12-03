@@ -5,6 +5,7 @@ import { getOrCreateTransporter } from "../../src/lib/emailTransporter";
 import { EmailTemplates } from "../templates/emailTemplates";
 import { canUseDevelopmentEmailPreview } from "../../src/lib/security/otpSecurity";
 import { getSmtpCredentials } from "../../src/lib/security/emailConfiguration";
+import { resolveAppBaseUrl } from "../../src/lib/security/appBaseUrl";
 
 interface SmtpAccount {
   user: string;
@@ -66,9 +67,10 @@ export class EmailService {
   public static async sendVerificationOTP(
     email: string,
     otp: string,
-    redirectTo?: string
+    redirectTo?: string,
+    baseUrl?: string
   ): Promise<{ success: boolean; previewUrl?: string }> {
-    const appBaseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "http://localhost:3000";
+    const appBaseUrl = (baseUrl || "").trim().replace(/\/+$/, "") || resolveAppBaseUrl();
     let redirectUrl = `${appBaseUrl}/auth/verify?email=${encodeURIComponent(email)}&otp=${encodeURIComponent(otp)}`;
     if (redirectTo) {
       redirectUrl += `&redirectTo=${encodeURIComponent(redirectTo)}`;

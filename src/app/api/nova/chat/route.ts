@@ -19,6 +19,7 @@ import { releaseReservation, reserveCredits, settleReservation } from "@/lib/nov
 import { reconcileAndGetWallet } from "@/lib/nova/allocationEngine";
 import { getEffectivePricingConfig } from "@/lib/nova/pricingConfig";
 import { routeModelForTier } from "@/lib/nova/modelRouter";
+import { resolveAppBaseUrl } from "@/lib/security/appBaseUrl";
 
 export const runtime = "nodejs";
 
@@ -726,7 +727,7 @@ export async function POST(req: Request) {
             Authorization: `Bearer ${provider.apiKey}`,
           };
           if (provider.provider === "openrouter") {
-            headers["HTTP-Referer"] = process.env.OPENROUTER_SITE_URL || "http://localhost:3000";
+            headers["HTTP-Referer"] = process.env.OPENROUTER_SITE_URL || resolveAppBaseUrl(req);
             headers["X-Title"] = process.env.OPENROUTER_APP_NAME || "MakeMistakes BuildOS Nova";
           }
 

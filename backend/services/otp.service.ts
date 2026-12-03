@@ -33,7 +33,8 @@ export class OTPService {
   public static async sendOTP(
     emailInput: string,
     redirectTo?: string,
-    intent: "login" | "signup" = "signup"
+    intent: "login" | "signup" = "signup",
+    appBaseUrl?: string
   ): Promise<{ success: boolean; message: string; previewUrl?: string; devOtp?: string }> {
     const email = typeof emailInput === "string" ? emailInput.trim().toLowerCase() : "";
 
@@ -129,7 +130,7 @@ export class OTPService {
 
     let mailResult: { success: boolean; previewUrl?: string };
     try {
-      mailResult = await EmailService.sendVerificationOTP(email, plainOTP, redirectTo);
+      mailResult = await EmailService.sendVerificationOTP(email, plainOTP, redirectTo, appBaseUrl);
     } catch {
       const invalidated = await invalidateOtpAfterDeliveryFailure(
         () =>
@@ -159,9 +160,10 @@ export class OTPService {
   public static async resendOTP(
     emailInput: string,
     redirectTo?: string,
-    intent: "login" | "signup" = "signup"
+    intent: "login" | "signup" = "signup",
+    appBaseUrl?: string
   ): Promise<{ success: boolean; message: string; previewUrl?: string; devOtp?: string }> {
-    return this.sendOTP(emailInput, redirectTo, intent);
+    return this.sendOTP(emailInput, redirectTo, intent, appBaseUrl);
   }
 
   /**

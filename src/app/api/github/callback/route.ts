@@ -19,8 +19,27 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const code = searchParams.get("code");
   const rawState = searchParams.get("state");
+  const oauthError = searchParams.get("error");
 
   const appBaseUrl = resolveAppBaseUrl(req);
+  if (oauthError) {
+    if (rawState && rawState.length <= 200 && process.env.DATABASE_URL) {
+      try {
+        const db = await getDb();
+        const cancelledState = await consumeGithubOAuthState(db, rawState, identity);
+        if (cancelledState?.problemId) {
+          return NextResponse.redirect(
+            `${appBaseUrl}/journey/${encodeURIComponent(cancelledState.problemId)}?step=7&githubError=${encodeURIComponent(oauthError)}`
+          );
+        }
+      } catch {
+        /* fall through to settings redirect */
+      }
+    }
+    return NextResponse.redirect(
+      `${appBaseUrl}/dashboard/settings?githubError=${encodeURIComponent(oauthError)}`
+    );
+  }
   if (!code || !rawState || rawState.length > 200) {
     return NextResponse.json({ error: "Invalid GitHub OAuth callback" }, { status: 400 });
   }

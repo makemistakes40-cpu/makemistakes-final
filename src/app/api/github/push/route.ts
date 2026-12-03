@@ -3,6 +3,7 @@ import { getDb } from "@/lib/mongodb";
 import fs from "fs";
 import path from "path";
 import { workspaceDir } from "@/lib/buildos/paths";
+import { copyTemplateToWorkspace } from "@/lib/buildos/files";
 import { getAuthenticatedIdentity } from "@/lib/security/sessionIdentity";
 import { requireOwnedWorkspace } from "@/lib/security/workspaceOwnership";
 import {
@@ -98,6 +99,13 @@ export async function POST(req: Request) {
 
     // 2. Fetch BuildOS Workspace Files
     const workspaceRoot = workspaceDir(ownedWorkspace.userId, cleanProblemId);
+    if (!fs.existsSync(path.join(workspaceRoot, "package.json"))) {
+      try {
+        copyTemplateToWorkspace(workspaceRoot);
+      } catch (tplErr) {
+        console.warn("[GitHub Push] Could not restore workspace template:", tplErr);
+      }
+    }
     const filesToPush: { path: string; content: string }[] = [];
 
     if (fs.existsSync(workspaceRoot)) {
@@ -114,7 +122,7 @@ export async function POST(req: Request) {
                   scanDir(fullPath, relPath);
                 }
               } else if (stat.isFile()) {
-                if (!entryName.startsWith(".env")) {
+                if (!entryName.startsWith(".env") && entryName !== ".buildos-meta.json") {
                   const content = fs.readFileSync(fullPath, "utf8");
                   filesToPush.push({ path: relPath, content: sanitizeCode(content) });
                 }
@@ -139,6 +147,7 @@ export async function POST(req: Request) {
     }
 
     // 3. Push Files to GitHub via Repository Contents API
+    let pushedCount = 0;
     for (const f of filesToPush) {
       try {
         const getFileUrl = `https://api.github.com/repos/${username}/${cleanRepoName}/contents/${f.path}`;
@@ -147,7 +156,7 @@ export async function POST(req: Request) {
         });
         const existingData = existingRes.ok ? await existingRes.json() : null;
 
-        await fetch(getFileUrl, {
+        const putRes = await fetch(getFileUrl, {
           method: "PUT",
           headers: {
             Authorization: `Bearer ${token}`,
@@ -161,9 +170,21 @@ export async function POST(req: Request) {
             sha: existingData?.sha,
           }),
         });
+        if (putRes.ok) {
+          pushedCount += 1;
+        } else {
+          console.warn(`[GitHub Push Warning] PUT ${f.path} returned ${putRes.status}`);
+        }
       } catch (fileErr) {
         console.warn(`[GitHub Push Warning] Failed to push ${f.path}:`, fileErr);
       }
+    }
+
+    if (pushedCount === 0) {
+      return NextResponse.json(
+        { error: "Unable to upload workspace files to GitHub. Reconnect your GitHub account and retry." },
+        { status: 502 }
+      );
     }
 
     // 4. Update MongoDB Record with Repo URL and status
