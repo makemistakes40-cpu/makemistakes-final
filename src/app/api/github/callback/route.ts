@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/mongodb";
 import { getAuthenticatedIdentity } from "@/lib/security/sessionIdentity";
+import { resolveAppBaseUrl } from "@/lib/security/appBaseUrl";
 import {
   consumeGithubOAuthState,
   encryptGithubAccessToken,
@@ -19,7 +20,7 @@ export async function GET(req: Request) {
   const code = searchParams.get("code");
   const rawState = searchParams.get("state");
 
-  const appBaseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "http://localhost:3000";
+  const appBaseUrl = resolveAppBaseUrl(req);
   if (!code || !rawState || rawState.length > 200) {
     return NextResponse.json({ error: "Invalid GitHub OAuth callback" }, { status: 400 });
   }
@@ -62,6 +63,7 @@ export async function GET(req: Request) {
         client_id: clientId,
         client_secret: clientSecret,
         code,
+        redirect_uri: `${appBaseUrl}/api/github/callback`,
       }),
     });
 

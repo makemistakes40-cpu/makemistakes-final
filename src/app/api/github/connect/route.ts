@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/mongodb";
 import { getAuthenticatedIdentity } from "@/lib/security/sessionIdentity";
+import { resolveAppBaseUrl } from "@/lib/security/appBaseUrl";
 import {
   createGithubOAuthState,
   validateGithubTokenEncryptionConfiguration,
@@ -36,7 +37,7 @@ export async function GET(req: Request) {
   }
 
   try {
-    const appBaseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "http://localhost:3000";
+    const appBaseUrl = resolveAppBaseUrl(req);
     const redirectUri = `${appBaseUrl}/api/github/callback`;
     const db = await getDb();
     const journey = await db.collection("user_journeys").findOne({
