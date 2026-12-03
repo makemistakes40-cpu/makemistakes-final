@@ -9,6 +9,7 @@ import {
   Globe,
   ShieldCheck,
   Settings,
+  CreditCard,
   Terminal,
   ArrowRight,
   Bell,
@@ -609,6 +610,7 @@ export default function BuildOSPage() {
     { id: "products",  label: "Products",          icon: Globe,           href: "/dashboard/products" },
     { id: "portfolio", label: "Portfolio",         icon: ShieldCheck,     href: "/dashboard/portfolio" },
     { id: "leaderboard", label: "Lead Point",        icon: Trophy,           href: "/dashboard/leaderboard" },
+    { id: "billing",   label: "Billing",          icon: CreditCard,      href: "/dashboard/billing" },
     { id: "settings",  label: "Settings",          icon: Settings,        href: "/dashboard/settings" },
   ];
 

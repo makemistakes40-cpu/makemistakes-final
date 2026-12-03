@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Users,
   Settings,
+  CreditCard,
   Terminal,
   ArrowRight,
   Search,
@@ -523,6 +524,7 @@ export default function ProductsPage() {
     { id: "journey",   label: "Product Journey",  icon: MapIcon,         href: "/dashboard/journey" },
     { id: "products",  label: "Products",          icon: Globe,           href: "/dashboard/products" },
     { id: "portfolio", label: "Portfolio",         icon: ShieldCheck,     href: "/dashboard/portfolio" },
+    { id: "billing",  label: "Billing",          icon: CreditCard,      href: "/dashboard/billing" },
     { id: "settings",  label: "Settings",          icon: Settings,        href: "/dashboard/settings" },
   ];
 
