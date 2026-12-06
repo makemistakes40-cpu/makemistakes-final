@@ -1,5 +1,6 @@
 import { validateWorkspaceDependencies, type WorkspaceValidationError } from "./validator";
 import type { BuildLevel } from "./levels";
+import { redactSecrets } from "@/lib/security/secretRedaction";
 
 /**
  * Structured validation model for BuildOS.
@@ -115,13 +116,7 @@ type StaticCheckDefinition = {
 
 /** Applied to every message/output/note before it is exposed to Nova or persisted. */
 export function redactValidationSecrets(value: string): string {
-  return value
-    .replace(/mongodb(?:\+srv)?:\/\/[^\s/@:]+(?::[^\s/@]*)?@[^\s/]+(?:\/[^\s]*)?/gi, "[REDACTED DATABASE URI]")
-    .replace(/\bAKIA[0-9A-Z]{16}\b/g, "[REDACTED AWS KEY]")
-    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[REDACTED PRIVATE KEY]")
-    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [REDACTED]")
-    .replace(/((?:api[_-]?key|secret|password|passwd|token|access[_-]?token|client[_-]?secret)\s*[:=]\s*["']?)[^\s"',;}]+/gi, "$1[REDACTED]")
-    .replace(/\b(sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,})\b/g, "[REDACTED CREDENTIAL]");
+  return redactSecrets(value);
 }
 
 function truncate(value: string, max: number): string {

@@ -169,6 +169,12 @@ ${ownershipInstructions}
 ${modeInstructions[mode] || modeInstructions.UNDERSTAND}
 When proposing code, use existing patterns visible in the selected files, avoid unrelated changes, and leave approval to the student.
 
+BUILDOS WORKSPACE & RUNNABLE CODE RULES
+- BuildOS runs an in-browser React + TypeScript + Tailwind preview rooted at \`app/page.tsx\` (\`export default function Page()\`).
+- Never reference non-existent local imports (such as \`../domain/user.entity\` or \`@/lib/...\`) unless those files already exist in the workspace or you provide each referenced file with its own \`// FILE: relative/path\` fenced code block in Build mode.
+- In UNDERSTAND mode, keep snippets aligned with the student's current frontend task and clearly mark any conceptual non-UI snippet as conceptual-only (never to replace \`app/page.tsx\`).
+- Never emit \`[REDACTED]\` placeholders inside code blocks.
+
 SERVER-RETRIEVED PROJECT CONTEXT
 ${ctx.serverProjectContext}
 
@@ -437,6 +443,10 @@ Always include the file path at the top of code blocks:
 // FILE: app/components/Navbar.tsx
 ...
 \`\`\`
+
+Workspace & Preview rules:
+- BuildOS executes React + TypeScript + Tailwind UI code in an in-browser preview rooted at \`app/page.tsx\`.
+- Never invent missing local imports (like \`../domain/user.entity\`) without creating every referenced file, and never output \`[REDACTED]\` inside code snippets.
 
 For student implementation steps in Guided mode, use TODO markers:
 \`\`\`tsx

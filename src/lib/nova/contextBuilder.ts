@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/mongodb";
+import { redactSecrets } from "@/lib/security/secretRedaction";
 import { deriveBuildWorkspace, type BuildMission } from "@/lib/buildWorkspace";
 import type { ProblemData } from "@/lib/problemContent";
 import type { AuthenticatedIdentity } from "@/lib/security/sessionIdentity";
@@ -87,19 +88,6 @@ function detectRequestMode(question: string, mentorMode: string): RequestMode {
 function safeText(value: unknown, limit = 1_200): string {
   if (typeof value !== "string") return "";
   return redactSecrets(value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, limit));
-}
-
-function redactSecrets(value: string): string {
-  return value
-    .replace(/mongodb(?:\+srv)?:\/\/[^\s/@:]+(?::[^\s/@]*)?@[^\s/]+(?:\/[^\s]*)?/gi, "[REDACTED DATABASE URI]")
-    .replace(/\bAKIA[0-9A-Z]{16}\b/g, "[REDACTED AWS KEY]")
-    .replace(/\bAIza[0-9A-Za-z_-]{30,}\b/g, "[REDACTED API KEY]")
-    .replace(/\b(?:sk|pk)_(?:live|test)_[A-Za-z0-9]{10,}\b/g, "[REDACTED PAYMENT KEY]")
-    .replace(/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, "[REDACTED TOKEN]")
-    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[REDACTED PRIVATE KEY]")
-    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [REDACTED]")
-    .replace(/((?:api[_-]?key|secret|password|passwd|token|access[_-]?token|client[_-]?secret)\s*[:=]\s*["']?)[^\s"',;}]+/gi, "$1[REDACTED]")
-    .replace(/\b(sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,})\b/g, "[REDACTED CREDENTIAL]");
 }
 
 function isSafeContextPath(filePath: string): boolean {

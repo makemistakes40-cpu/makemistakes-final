@@ -1,4 +1,5 @@
 import path from "node:path";
+import { redactSecrets } from "@/lib/security/secretRedaction";
 
 export type WorkspaceTopics =
   | "authentication"
@@ -250,14 +251,5 @@ export function limitWorkspaceContext(context: string, maxChars: number): string
 }
 
 export function redactWorkspaceSecrets(value: string): string {
-  return value
-    .replace(/mongodb(?:\+srv)?:\/\/[^\s/@:]+(?::[^\s/@]*)?@[^\s/]+(?:\/[^\s]*)?/gi, "[REDACTED DATABASE URI]")
-    .replace(/\bAKIA[0-9A-Z]{16}\b/g, "[REDACTED AWS KEY]")
-    .replace(/\bAIza[0-9A-Za-z_-]{30,}\b/g, "[REDACTED API KEY]")
-    .replace(/\b(?:sk|pk)_(?:live|test)_[A-Za-z0-9]{10,}\b/g, "[REDACTED PAYMENT KEY]")
-    .replace(/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, "[REDACTED TOKEN]")
-    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[REDACTED PRIVATE KEY]")
-    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, "******")
-    .replace(/((?:api[_-]?key|secret|password|passwd|token|access[_-]?token|client[_-]?secret)\s*[:=]\s*["']?)[^\s"',;}]+/gi, "$1[REDACTED]")
-    .replace(/\b(sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,})\b/g, "[REDACTED CREDENTIAL]");
+  return redactSecrets(value, { bearerReplacement: "******" });
 }

@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Db } from "mongodb";
+import { redactSecrets } from "@/lib/security/secretRedaction";
 
 const LEARNING_RECORDS = "nova_learning_records";
 const MAX_CONCEPTS = 60;
@@ -69,13 +70,7 @@ function projectKey(userId: string, problemId: string): string {
 
 function boundedText(value: unknown, limit = MAX_TEXT): string {
   if (typeof value !== "string") return "";
-  return value
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
-    .replace(/mongodb(?:\+srv)?:\/\/[^\s/@:]+(?::[^\s/@]*)?@[^\s/]+(?:\/[^\s]*)?/gi, "[REDACTED DATABASE URI]")
-    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[REDACTED PRIVATE KEY]")
-    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [REDACTED]")
-    .replace(/((?:api[_-]?key|secret|password|passwd|token|access[_-]?token|client[_-]?secret)\s*[:=]\s*["']?)[^\s"',;}]+/gi, "$1[REDACTED]")
-    .replace(/\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,})\b/g, "[REDACTED CREDENTIAL]")
+  return redactSecrets(value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ""))
     .trim()
     .slice(0, limit);
 }

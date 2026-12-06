@@ -231,9 +231,9 @@ function extractSiblingExports(source: string): { code: string; exportedNames: A
     return "";
   });
 
-  // `export default async function Name` / `export default function Name` / `export async function Name` / `export function Name` / `export class Name`
+  // `export default [abstract] function|class Name` / `export [async|abstract] function|class Name`
   code = code.replace(
-    /^([ \t]*)export\s+(?:default\s+)?((?:async\s+)?function|class)\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm,
+    /^([ \t]*)export\s+(?:default\s+)?((?:async\s+)?function|(?:abstract\s+)?class)\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm,
     (_m, indent: string, kind: string, name: string) => {
       exportedNames.push({ local: name, exported: name });
       return `${indent}${kind} ${name}`;
@@ -263,7 +263,7 @@ function stripModuleSyntax(source: string, isPage = false): string {
 
   if (isPage) {
     const matchDefaultFn = cleaned.match(/(?:^|;)[ \t]*export\s+default\s+(?:async\s+)?function\s+([a-zA-Z0-9_$]+)/m);
-    const matchDefaultClass = cleaned.match(/(?:^|;)[ \t]*export\s+default\s+class\s+([a-zA-Z0-9_$]+)/m);
+    const matchDefaultClass = cleaned.match(/(?:^|;)[ \t]*export\s+default\s+(?:abstract\s+)?class\s+([a-zA-Z0-9_$]+)/m);
     const matchNamedFn = cleaned.match(/(?:^|;)[ \t]*export\s+(?:async\s+)?function\s+([a-zA-Z0-9_$]+)/m);
     const matchConst = cleaned.match(/(?:^|;)[ \t]*export\s+(?:const|let|var)\s+([a-zA-Z0-9_$]+)\s*(?::[^=]+)?=/m);
     const matchDefaultIdentifier = cleaned.match(/(?:^|;)[ \t]*export\s+default\s+([a-zA-Z0-9_$]+)\s*;?[ \t]*$/m);
@@ -295,7 +295,7 @@ function stripModuleSyntax(source: string, isPage = false): string {
 
     // Clean any remaining named exports in page file
     cleaned = cleaned
-      .replace(/(^|;)[ \t]*export\s+(?=(?:async\s+)?function\b|const\b|let\b|var\b|class\b)/gm, "$1 ")
+      .replace(/(^|;)[ \t]*export\s+(?=(?:async\s+)?function\b|const\b|let\b|var\b|(?:abstract\s+)?class\b)/gm, "$1 ")
       .replace(/(^|;)[ \t]*export\s*\{[^}]*\};?[ \t]*$/gm, "$1");
 
     return cleaned;
@@ -319,12 +319,20 @@ export function buildBuildOsPreviewHtml(
   const page = f["app/page.tsx"] || f["page.tsx"] || "";
   const css = f["app/globals.css"] || f["globals.css"] || "";
 
-  // Collect ONLY React UI component files (.tsx, .jsx or components/*.ts)
+  // Collect workspace source modules (.tsx, .jsx, .ts, .js), ordering non-UI utility/domain
+  // modules before .tsx/.jsx components and app/ components before root duplicates.
   let extraCode = "";
   const seenBaseNames = new Set<string>();
 
-  // Sort entries so app/ components take precedence over root duplicates
+  const isNonUiModule = (p: string) => {
+    const lower = p.toLowerCase();
+    return lower.endsWith(".ts") || lower.endsWith(".js");
+  };
+
   const entries = Object.entries(f).sort(([a], [b]) => {
+    const aNonUi = isNonUiModule(a);
+    const bNonUi = isNonUiModule(b);
+    if (aNonUi !== bNonUi) return aNonUi ? -1 : 1;
     if (a.startsWith("app/") && !b.startsWith("app/")) return -1;
     if (!a.startsWith("app/") && b.startsWith("app/")) return 1;
     return a.localeCompare(b);
@@ -337,20 +345,27 @@ export function buildBuildOsPreviewHtml(
 
   for (const [filePath, content] of entries) {
     const lower = filePath.toLowerCase();
-    const isUIComponent =
+    const isExcludedConfigOrTest =
+      lower.endsWith(".d.ts") ||
+      lower.endsWith("layout.tsx") ||
+      lower.endsWith("globals.css") ||
+      lower.startsWith("app/api/") ||
+      lower.startsWith("node_modules/") ||
+      lower.startsWith(".next/") ||
+      /(?:^|\/)(?:next|postcss|tailwind|eslint|jest|vitest|playwright)\.config\.[a-z]+$/i.test(lower) ||
+      /(?:^|\/)tsconfig[^/]*\.json$/i.test(lower) ||
+      /\.(?:test|spec)\.[cm]?[jt]sx?$/i.test(lower);
+
+    const isSourceModule =
       (lower.endsWith(".tsx") ||
         lower.endsWith(".jsx") ||
-        ((lower.startsWith("components/") || lower.startsWith("app/")) &&
-          (lower.endsWith(".ts") || lower.endsWith(".js")))) &&
-      !lower.endsWith(".d.ts") &&
-      !lower.endsWith("layout.tsx") &&
-      !lower.endsWith("globals.css") &&
-      !lower.endsWith("next.config.ts") &&
-      !lower.endsWith("postcss.config.mjs") &&
+        lower.endsWith(".ts") ||
+        lower.endsWith(".js")) &&
+      !isExcludedConfigOrTest &&
       filePath !== "app/page.tsx" &&
       filePath !== "page.tsx";
 
-    if (isUIComponent) {
+    if (isSourceModule) {
       const baseName = filePath.split("/").pop() || filePath;
       if (seenBaseNames.has(baseName)) {
         continue; // Skip duplicate component declarations
@@ -527,7 +542,9 @@ try {
     || (typeof HomePage !== "undefined" ? HomePage : null);
 
   if (!ResolvedApp) {
-    throw new Error("No exported React component found in app/page.tsx");
+    throw new Error(
+      "No exported React component found in app/page.tsx. Export a default component like 'export default function Page() { return (...); }' (keep non-UI classes or helper logic in a separate .ts file)."
+    );
   }
 
   const mountRoot = ReactDOM.createRoot(document.getElementById("root"));

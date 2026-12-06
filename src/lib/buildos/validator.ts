@@ -5,7 +5,8 @@ export type ValidationErrorType =
   | "MISSING_LOCAL_FILE"
   | "PATH_CASING_MISMATCH"
   | "EXPORT_IMPORT_MISMATCH"
-  | "MISSING_PACKAGE";
+  | "MISSING_PACKAGE"
+  | "UNRESOLVED_PLACEHOLDER";
 
 export interface WorkspaceValidationError {
   type: ValidationErrorType;
@@ -22,7 +23,30 @@ export interface WorkspaceValidationResult {
 }
 
 /** Supported extensions for local imports */
-const LOCAL_EXTENSIONS = [".tsx", ".ts", ".jsx", ".js", "/index.tsx", "/index.ts", "/index.jsx", "/index.js"];
+const LOCAL_EXTENSIONS = [
+  ".tsx",
+  ".ts",
+  ".jsx",
+  ".js",
+  ".json",
+  "/index.tsx",
+  "/index.ts",
+  "/index.jsx",
+  "/index.js",
+];
+
+const KNOWN_IMPORT_EXTENSIONS =
+  /\.(?:tsx?|jsx?|mjs|cjs|css|scss|sass|less|json|svg|png|jpe?g|webp|gif|md|mdx)$/i;
+
+function suggestMissingFilePath(resolvedPath: string): string {
+  if (KNOWN_IMPORT_EXTENSIONS.test(resolvedPath)) {
+    return resolvedPath;
+  }
+  const isNonUiModule =
+    /^(?:(?:app|src)\/)?(?:lib|utils|helpers|services|domain|models|types|hooks|store|context|data)\b/i.test(resolvedPath) ||
+    /\.(?:entity|service|repo|repository|store|schema|types|utils|helper|hook|model|dto|controller|module)$/i.test(resolvedPath);
+  return `${resolvedPath}${isNonUiModule ? ".ts" : ".tsx"}`;
+}
 
 /**
  * Normalizes relative import paths based on current file location.
@@ -59,11 +83,14 @@ function findWorkspaceFile(
 ): { found: boolean; exactMatch: string | null; casingMismatch: boolean } {
   const fileKeys = Object.keys(workspaceFiles);
 
-  const candidatePaths = [
-    resolvedPath,
-    resolvedPath.replace(/^app\//, ""),
-    resolvedPath.startsWith("app/") ? resolvedPath : `app/${resolvedPath}`,
-  ];
+  const candidatePaths = Array.from(
+    new Set([
+      resolvedPath,
+      resolvedPath.replace(/^(?:app|src)\//, ""),
+      resolvedPath.startsWith("app/") ? resolvedPath : `app/${resolvedPath}`,
+      resolvedPath.startsWith("src/") ? resolvedPath : `src/${resolvedPath}`,
+    ])
+  );
 
   // 1. Direct exact match across candidates
   for (const basePath of candidatePaths) {
@@ -105,9 +132,9 @@ function parseImportsAndExports(content: string) {
   const defaultExport = /(?:^|\n)[ \t]*export\s+default\b/.test(content);
   const namedExports = new Set<string>();
 
-  // Extract named exports: export [async] function/const/let/var/class/interface/type/enum
+  // Extract named exports: export [async|abstract] function/const/let/var/class/interface/type/enum
   const exportDeclMatches = content.matchAll(
-    /(?:^|\n)[ \t]*export\s+(?:async\s+)?(?:function|const|let|var|class|interface|type|enum)\s+([a-zA-Z0-9_$]+)/g
+    /(?:^|\n)[ \t]*export\s+(?:(?:async|abstract)\s+)?(?:function|const|let|var|class|interface|type|enum)\s+([a-zA-Z0-9_$]+)/g
   );
   for (const match of exportDeclMatches) {
     namedExports.add(match[1]);
@@ -204,6 +231,23 @@ export function validateWorkspaceDependencies(
     const content = workspaceFiles[currentFile];
     if (content === undefined) continue;
 
+    // Detect corrupted unquoted `[REDACTED]` tokens in TypeScript/JavaScript source files
+    // (e.g. `password: [REDACTED]` or `const x = [REDACTED]`).
+    if (/\.(?:tsx?|jsx?)$/i.test(currentFile)) {
+      const withoutStrings = content
+        .replace(/"(?:\\.|[^"\\])*"/g, '""')
+        .replace(/'(?:\\.|[^'\\])*'/g, "''")
+        .replace(/`(?:\\.|[^`\\])*`/g, "``");
+      if (/[:=][ \t]*\[REDACTED\](?![A-Za-z0-9_])/.test(withoutStrings)) {
+        errors.push({
+          type: "UNRESOLVED_PLACEHOLDER",
+          message: `Invalid placeholder "[REDACTED]" in ${currentFile} breaks TypeScript/JavaScript compilation.`,
+          file: currentFile,
+          suggestedAction: `Replace [REDACTED] in ${currentFile} with a valid TypeScript type (such as "string") or expression.`,
+        });
+      }
+    }
+
     const { imports } = parseImportsAndExports(content);
 
     for (const imp of imports) {
@@ -220,7 +264,7 @@ export function validateWorkspaceDependencies(
             message: `Missing local import "${imp.path}" referenced in ${currentFile}`,
             file: currentFile,
             importPath: imp.path,
-            suggestedAction: `Create ${resolvedPath}.tsx in your BuildOS workspace.`,
+            suggestedAction: `Create ${suggestMissingFilePath(resolvedPath)} in your BuildOS workspace or remove the unused import.`,
           });
         } else if (matchResult.casingMismatch && matchResult.exactMatch) {
           // Part 3 — Case-Sensitive Path Validation

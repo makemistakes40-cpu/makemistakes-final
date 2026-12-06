@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/mongodb";
+import { redactSecrets } from "@/lib/security/secretRedaction";
 import { hasUnresolvedTaskFailure, projectActivityScope } from "./projectProgress";
 
 export type NovaActivityType =
@@ -34,12 +35,7 @@ function sanitizeActivityValue(value: unknown, depth = 0): unknown {
   if (depth > 4) return undefined;
   if (value instanceof Date) return value;
   if (typeof value === "string") {
-    return value
-      .slice(0, 1_000)
-      .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[REDACTED PRIVATE KEY]")
-      .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [REDACTED]")
-      .replace(/((?:api[_-]?key|secret|password|passwd|token|access[_-]?token|client[_-]?secret)\s*[:=]\s*["']?)[^\s"',;}]+/gi, "$1[REDACTED]")
-      .replace(/\b(sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,})\b/g, "[REDACTED CREDENTIAL]");
+    return redactSecrets(value.slice(0, 1_000));
   }
   if (typeof value === "number" || typeof value === "boolean" || value === null) return value;
   if (Array.isArray(value)) return value.slice(0, 20).map((item) => sanitizeActivityValue(item, depth + 1));
