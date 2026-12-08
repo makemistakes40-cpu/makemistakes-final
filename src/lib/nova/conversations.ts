@@ -4,6 +4,9 @@ import { redactSecrets } from "@/lib/security/secretRedaction";
 import type {
   ImplementationStepStatus,
   NovaImplementationPlan,
+  NovaImplementationStep,
+  NovaStepEvidence,
+  NovaStepValidation,
 } from "./implementationPlan";
 
 const CONVERSATIONS = "nova_conversations";
@@ -28,6 +31,7 @@ type ConversationDocument = Document & {
   technicalMemory: string[];
   messageCount: number;
   implementationPlan?: NovaImplementationPlan;
+  buildOSWelcome?: string;
   activeClaims?: string[];
   createdAt: Date;
   updatedAt: Date;
@@ -49,6 +53,7 @@ export type NovaConversation = {
   technicalMemory: string;
   messages: NovaConversationMessage[];
   implementationPlan: NovaImplementationPlan | null;
+  buildOSWelcome: string | null;
 };
 
 function projectKey(userId: string, problemId: string): string {
@@ -147,7 +152,29 @@ export async function getOrCreateNovaConversation(
     technicalMemory: formatMemory(conversation.technicalMemory || []),
     messages: trimRecentMessages(messages),
     implementationPlan: conversation.implementationPlan || null,
+    buildOSWelcome: conversation.buildOSWelcome || null,
   };
+}
+
+export async function saveNovaBuildOSWelcome(
+  db: Db,
+  userId: string,
+  problemId: string,
+  conversationId: string,
+  welcome: string
+): Promise<string> {
+  const collection = db.collection<ConversationDocument>(CONVERSATIONS);
+  const scope = { _id: projectKey(userId, problemId), userId, problemId, conversationId };
+  await collection.updateOne(
+    { ...scope, buildOSWelcome: { $exists: false } },
+    { $set: { buildOSWelcome: sanitizeNovaMessage(welcome), updatedAt: new Date() } }
+  );
+  const conversation = await collection.findOne(scope);
+  if (!conversation) throw Object.assign(new Error("Conversation not found"), { status: 404 });
+  if (!conversation.buildOSWelcome) {
+    throw Object.assign(new Error("Could not persist Nova's initial BuildOS welcome"), { status: 500 });
+  }
+  return conversation.buildOSWelcome;
 }
 
 export async function saveNovaImplementationPlan(
@@ -174,7 +201,8 @@ export async function updateNovaImplementationStep(
   stepId: string,
   status: ImplementationStepStatus,
   proposalId?: string,
-  proposalContent?: string
+  proposalContent?: string,
+  validation?: NovaStepValidation
 ): Promise<NovaImplementationPlan> {
   const collection = db.collection<ConversationDocument>(CONVERSATIONS);
   const scope = { _id: projectKey(userId, problemId), userId, problemId, conversationId };
@@ -213,6 +241,11 @@ export async function updateNovaImplementationStep(
     if (!["executing", "approved", "validation_failed"].includes(step.status)) {
       throw Object.assign(new Error("The implementation step has not been executed"), { status: 409 });
     }
+    // Only server-generated PASSED evidence may complete a step; NEEDS_REVIEW and
+    // FAILED outcomes must never count as completed.
+    if (validation && validation.outcome !== "PASSED") {
+      throw Object.assign(new Error("Completion requires passing server-side validation"), { status: 409 });
+    }
   }
 
   const dependenciesComplete = step.dependsOn.every((dependencyId) =>
@@ -223,6 +256,10 @@ export async function updateNovaImplementationStep(
   }
 
   step.status = status;
+  if (validation) {
+    // Server-side validation record. Only ever set by the server validation path.
+    step.validation = validation;
+  }
   const nextStep = status === "completed"
     ? plan.steps.find((candidate) =>
         candidate.status !== "completed" &&
@@ -241,6 +278,55 @@ export async function updateNovaImplementationStep(
     throw Object.assign(new Error("Conversation not found"), { status: 404 });
   }
   return plan;
+}
+
+/**
+ * Persists server-reviewed evidence against a single implementation step. The
+ * review status is set by the server and never derived from the raw evidence
+ * value (a commit SHA or URL alone can never mark a step approved).
+ */
+export async function persistNovaStepEvidence(
+  db: Db,
+  userId: string,
+  problemId: string,
+  conversationId: string,
+  stepId: string,
+  evidence: NovaStepEvidence
+): Promise<NovaImplementationPlan> {
+  const collection = db.collection<ConversationDocument>(CONVERSATIONS);
+  const scope = { _id: projectKey(userId, problemId), userId, problemId, conversationId };
+  const conversation = await collection.findOne(scope);
+  const plan = conversation?.implementationPlan;
+  if (!plan) throw Object.assign(new Error("No saved implementation plan exists"), { status: 404 });
+
+  const step = plan.steps.find((item) => item.id === stepId);
+  if (!step) throw Object.assign(new Error("Implementation step not found"), { status: 404 });
+
+  step.evidence = evidence;
+  plan.updatedAt = new Date().toISOString();
+  const result = await collection.updateOne(scope, {
+    $set: { implementationPlan: plan, updatedAt: new Date() },
+  });
+  if (!result.matchedCount) {
+    throw Object.assign(new Error("Conversation not found"), { status: 404 });
+  }
+  return plan;
+}
+
+export async function getNovaImplementationStep(
+  db: Db,
+  userId: string,
+  problemId: string,
+  conversationId: string,
+  stepId: string
+): Promise<NovaImplementationStep | null> {
+  const conversation = await db.collection<ConversationDocument>(CONVERSATIONS).findOne({
+    _id: projectKey(userId, problemId),
+    userId,
+    problemId,
+    conversationId,
+  });
+  return conversation?.implementationPlan?.steps.find((item) => item.id === stepId) || null;
 }
 
 export async function matchesNovaImplementationProposal(

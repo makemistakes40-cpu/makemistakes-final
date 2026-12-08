@@ -1,9 +1,10 @@
 "use client";
 
-import { Check, Copy, Loader2, RotateCcw, X } from "lucide-react";
+import { Check, ChevronDown, Copy, Loader2, RotateCcw, X } from "lucide-react";
 import { useState } from "react";
 import { highlightCode } from "@/components/journey/buildos/NovaConversation";
-import type { NovaImplementationPlan } from "@/lib/nova/implementationPlan";
+import type { NovaImplementationPlan, NovaImplementationStep } from "@/lib/nova/implementationPlan";
+import { getMissionStatus, getProductPhase, PRODUCT_PHASES } from "@/components/journey/buildos/roadmap";
 
 export type NovaMode = "PLAN" | "BUILD" | "UNDERSTAND" | "DEBUG" | "VERIFY";
 export type ProposalStatus = "pending" | "applied" | "rejected";
@@ -167,16 +168,16 @@ export function CodeProposal({
   };
 
   return (
-    <section className="overflow-hidden rounded-md border border-[#31543A] bg-[#101310]" aria-label={`Code proposal for ${filePath}`}>
-      <header className="flex items-center justify-between gap-2 border-b border-[#252D27] px-3 py-2">
+    <section className="overflow-hidden rounded-md border border-emerald-200 bg-white" aria-label={`Code proposal for ${filePath}`}>
+      <header className="flex items-center justify-between gap-2 border-b border-zinc-200 px-3 py-2">
         <div className="min-w-0">
-          <p className="truncate font-mono text-[11px] font-semibold text-[#D1D5DB]">{filePath}</p>
-          <p className="mt-1 text-[10px] text-[#9CA3AF]">
+          <p className="truncate font-mono text-[11px] font-semibold text-zinc-800">{filePath}</p>
+          <p className="mt-1 text-[10px] text-zinc-500">
             {baseError ? "Comparison unavailable" : baseContent === undefined ? "Loading current file…" : baseContent === null ? "New file" : "Change proposal"}
             {comparisonAvailable && (
               <span className="ml-2">
-                <span className="text-[#86EFAC]">+{added}</span>
-                <span className="ml-1 text-[#FCA5A5]">−{removed}</span>
+                <span className="text-emerald-700">+{added}</span>
+                <span className="ml-1 text-rose-700">−{removed}</span>
               </span>
             )}
           </p>
@@ -193,36 +194,36 @@ export function CodeProposal({
           </button>
           <span className={`rounded px-1.5 py-1 text-[9px] font-semibold uppercase tracking-wide ${
             status === "applied"
-              ? "bg-[#17351F] text-[#86EFAC]"
+              ? "bg-emerald-100 text-emerald-800"
               : status === "rejected"
-              ? "bg-[#2A1B1B] text-[#FCA5A5]"
-              : "bg-[#222820] text-[#D1D5DB]"
+              ? "bg-rose-100 text-rose-800"
+              : "bg-zinc-100 text-zinc-700"
           }`}>
             {status === "applied" ? "Applied" : status === "rejected" ? "Rejected" : "Awaiting review"}
           </span>
         </div>
       </header>
 
-      <div className="max-h-64 overflow-auto bg-[#090B0A] py-1 font-mono text-[10px] leading-5">
+      <div className="max-h-64 overflow-auto bg-zinc-50 py-1 font-mono text-[10px] leading-5">
         {baseContent === undefined && !baseError ? (
-          <div className="flex items-center gap-2 px-3 py-4 text-[#9CA3AF]">
+          <div className="flex items-center gap-2 px-3 py-4 text-zinc-500">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             Loading current file for comparison…
           </div>
         ) : baseError ? (
-          <div className="p-3 text-[10px] text-amber-200">
+          <div className="p-3 text-[10px] text-amber-800">
             {baseError}
-            <pre className="mt-2 whitespace-pre-wrap text-[#D1D5DB]">{code}</pre>
+            <pre className="mt-2 whitespace-pre-wrap text-zinc-700">{code}</pre>
           </div>
         ) : diff.map((line, index) => (
           <div
             key={`${index}-${line.kind}`}
             className={`flex min-h-5 whitespace-pre ${
               line.kind === "added"
-                ? "bg-[#142319] text-[#BBF7D0]"
+                ? "bg-emerald-50 text-emerald-900"
                 : line.kind === "removed"
-                ? "bg-[#2A1B1B] text-[#FECACA]"
-                : "text-[#9CA3AF]"
+                ? "bg-rose-50 text-rose-900"
+                : "text-zinc-600"
             }`}
           >
             <span className="w-7 shrink-0 select-none pr-2 text-right opacity-70">
@@ -233,14 +234,14 @@ export function CodeProposal({
         ))}
       </div>
 
-      <footer className="flex flex-wrap items-center gap-2 border-t border-[#252D27] p-2">
+      <footer className="flex flex-wrap items-center gap-2 border-t border-zinc-200 p-2">
         {status === "applied" ? (
-          <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium text-[#86EFAC]">
+          <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium text-emerald-800">
             <Check className="h-3.5 w-3.5" />
             Applied to the workspace
           </div>
         ) : status === "rejected" ? (
-          <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium text-[#FCA5A5]">
+          <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium text-rose-800">
             <X className="h-3.5 w-3.5" />
             Rejected — workspace unchanged
           </div>
@@ -250,7 +251,7 @@ export function CodeProposal({
               type="button"
               onClick={onApply}
               disabled={applying || baseContent === undefined || Boolean(baseError)}
-              className="inline-flex items-center gap-1.5 rounded bg-[#22C55E] px-2.5 py-1.5 text-[11px] font-semibold text-[#071109] transition-colors hover:bg-[#16A34A] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {applying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
               {applying ? "Applying…" : "Apply changes"}
@@ -259,7 +260,7 @@ export function CodeProposal({
               type="button"
               onClick={onReject}
               disabled={applying}
-              className="inline-flex items-center gap-1.5 rounded border border-[#39423B] px-2.5 py-1.5 text-[11px] text-[#D1D5DB] hover:bg-[#1B211D] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded border border-zinc-300 px-2.5 py-1.5 text-[11px] text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
             >
               <X className="h-3.5 w-3.5" />
               Reject
@@ -268,7 +269,7 @@ export function CodeProposal({
               type="button"
               onClick={onRequestRevision}
               disabled={applying}
-              className="inline-flex items-center gap-1.5 rounded px-2 py-1.5 text-[11px] text-[#9CA3AF] hover:bg-[#1B211D] hover:text-[#F3F4F6] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded px-2 py-1.5 text-[11px] text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 disabled:opacity-50"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Request revision
@@ -317,4 +318,156 @@ function buildDiff(oldLines: string[], nextLines: string[], hasBase: boolean): D
   while (i < n) result.push({ kind: "removed", text: oldLines[i++] });
   while (j < m) result.push({ kind: "added", text: nextLines[j++] });
   return result;
+}
+
+export function NovaImplementationRoadmap({
+  plan,
+  onSelectStep,
+  selectedStepId,
+}: {
+  plan: NovaImplementationPlan | null;
+  onSelectStep: (step: NovaImplementationStep) => void;
+  selectedStepId?: string;
+  onAskNova?: (step: NovaImplementationStep) => void;
+}) {
+  const [expandedPhases, setExpandedPhases] = useState<Record<string, boolean>>({});
+  const steps = plan?.steps || [];
+  const currentStep = steps.find((step) => step.id === plan?.currentStepId);
+  const currentPhase = getProductPhase(currentStep?.phase);
+  const phaseGroups = PRODUCT_PHASES.map((phase) => ({
+    ...phase,
+    steps: steps
+      .map((step, index) => ({ step, index }))
+      .filter(({ step }) => getProductPhase(step.phase)?.id === phase.id),
+  }));
+  const unassignedSteps = steps
+    .map((step, index) => ({ step, index }))
+    .filter(({ step }) => !getProductPhase(step.phase));
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
+        {phaseGroups.map(({ id, name, steps: phaseSteps }, phaseIndex) => {
+          const phaseCompleted = phaseSteps.filter(({ step }) => step.status === "completed").length;
+          const phaseRoles = Array.from(new Set(phaseSteps.map(({ step }) => step.role).filter(Boolean))) as string[];
+          const isPhaseOpen = expandedPhases[id] ?? currentPhase?.id === id;
+          const percentage = phaseSteps.length
+            ? Math.round((phaseCompleted / phaseSteps.length) * 100)
+            : null;
+          const phaseMissionRows = phaseSteps.map(({ step, index }) => {
+            const status = plan ? getMissionStatus(plan, step) : "upcoming";
+            const isSelected = step.id === selectedStepId;
+            const statusStyles: Record<typeof status, string> = {
+              completed: "text-emerald-700",
+              current: "text-emerald-800",
+              upcoming: "text-zinc-500",
+              blocked: "text-amber-700",
+            };
+            const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
+            return (
+              <li key={step.id}>
+                <button
+                  type="button"
+                  onClick={() => onSelectStep(step)}
+                  aria-current={isSelected ? "step" : undefined}
+                  className={`group flex w-full items-start gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors ${
+                    isSelected
+                      ? "bg-emerald-50 text-zinc-900 ring-1 ring-inset ring-emerald-200"
+                      : "text-zinc-700 hover:bg-zinc-50"
+                  }`}
+                >
+                  <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[9px] font-bold ${
+                    status === "completed"
+                      ? "border-emerald-600 bg-emerald-600 text-white"
+                      : status === "current"
+                      ? "border-emerald-600 text-emerald-700"
+                      : status === "blocked"
+                      ? "border-amber-500 text-amber-700"
+                      : "border-zinc-300 text-zinc-500"
+                  }`}>
+                    {status === "completed" ? <Check className="h-2.5 w-2.5" /> : status === "blocked" ? "!" : index + 1}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block text-[11px] font-medium leading-snug ${isSelected ? "text-emerald-900" : "text-zinc-800"}`}>
+                      {step.title}
+                    </span>
+                    <span className={`mt-1 block text-[9px] ${statusStyles[status]}`}>
+                      {statusLabel}{step.role ? ` · ${step.role}` : ""}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          });
+
+          return (
+            <section key={id} className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
+              <button
+                type="button"
+                onClick={() => setExpandedPhases((previous) => ({ ...previous, [id]: !isPhaseOpen }))}
+                aria-expanded={isPhaseOpen}
+                className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-zinc-50"
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-zinc-100 text-[10px] font-semibold text-zinc-600">
+                  {phaseIndex + 1}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[11px] font-semibold text-zinc-900">{name}</span>
+                  <span className="mt-0.5 block text-[9px] text-zinc-500">
+                    {percentage === null
+                      ? "No missions in the saved plan"
+                      : `${phaseCompleted}/${phaseSteps.length} missions · ${percentage}%`}
+                  </span>
+                </span>
+                <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-zinc-500 transition-transform ${isPhaseOpen ? "rotate-180" : ""}`} />
+              </button>
+              {isPhaseOpen && (
+                <div className="border-t border-zinc-200 px-2 py-2">
+                  {phaseRoles.length > 0 && (
+                    <p className="mb-1.5 px-2.5 text-[9px] leading-relaxed text-zinc-600">
+                      Responsibilities: {phaseRoles.join(" · ")}
+                    </p>
+                  )}
+                  {phaseMissionRows.length > 0 ? (
+                    <ol className="space-y-0.5">{phaseMissionRows}</ol>
+                  ) : (
+                    <p className="px-2.5 py-2 text-[10px] text-zinc-500">
+                      {plan ? "No missions have been assigned to this phase." : "No saved mission data is available yet."}
+                    </p>
+                  )}
+                </div>
+              )}
+            </section>
+          );
+        })}
+        {unassignedSteps.length > 0 && (
+          <section className="overflow-hidden rounded-lg border border-amber-200 bg-amber-50">
+            <div className="px-3 py-2.5 text-[11px] font-semibold text-amber-900">Other missions</div>
+            <ol className="space-y-0.5 border-t border-amber-200 px-2 py-2">
+              {unassignedSteps.map(({ step, index }) => {
+                const status = plan ? getMissionStatus(plan, step) : "upcoming";
+                return (
+                  <li key={step.id}>
+                    <button
+                      type="button"
+                      onClick={() => onSelectStep(step)}
+                      aria-current={step.id === selectedStepId ? "step" : undefined}
+                      className={`w-full rounded-md px-2.5 py-2 text-left ${
+                        step.id === selectedStepId ? "bg-amber-100 text-amber-950" : "text-zinc-700 hover:bg-amber-100/70"
+                      }`}
+                    >
+                      <span className="block text-[11px]">{index + 1}. {step.title}</span>
+                      <span className="mt-1 block text-[9px] text-zinc-600">
+                        {status.charAt(0).toUpperCase() + status.slice(1)}{step.role ? ` · ${step.role}` : ""}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        )}
+      </div>
+    </div>
+  );
 }

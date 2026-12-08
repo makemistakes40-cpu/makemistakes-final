@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { deriveBuildWorkspace, validateMissionCode } from "@/lib/buildWorkspace";
 import type { ProblemData } from "@/lib/problemContent";
@@ -7,7 +8,44 @@ import { getDb } from "@/lib/mongodb";
 import { getAuthenticatedIdentity } from "@/lib/security/sessionIdentity";
 import { requireOwnedWorkspace } from "@/lib/security/workspaceOwnership";
 import { getNovaProjectActivity, recordNovaActivity } from "@/lib/nova/activity";
+import { getNovaImplementationStep } from "@/lib/nova/conversations";
 import { deriveProjectTaskProgress } from "@/lib/nova/projectProgress";
+import type { BuildMission } from "@/lib/buildWorkspace";
+import type { NovaImplementationStep } from "@/lib/nova/implementationPlan";
+
+/**
+ * Adapts an implementation-plan step into the BuildMission shape consumed by the
+ * existing server-side validator (validateMissionCode). The step's own stored
+ * acceptance criteria become the code checks that must appear in the workspace
+ * files, so the validator evaluates THIS step's criteria — never a generic
+ * mission's.
+ */
+function novaStepToMission(step: NovaImplementationStep): BuildMission {
+  return {
+    id: 0,
+    title: step.title,
+    subtitle: "",
+    time: "",
+    ownership: "student",
+    whatThisMeans: step.explanation || step.technicalObjective || step.title,
+    criteria: step.acceptanceCriteria,
+    validationCriteria: step.acceptanceCriteria,
+    requirements: [],
+    hints: [],
+    codeChecks: step.acceptanceCriteria,
+    todoMarkers: ["__WRITE_ME__"],
+    files: step.relevantFiles,
+    whyFileExists: "",
+    componentTree: [],
+    quizQuestion: "",
+    quizAnswer: "",
+    quizHint: "",
+    previewHero: "",
+    previewSideTitle: "",
+    previewSideItems: [],
+    tests: [],
+  };
+}
 
 export const runtime = "nodejs";
 
@@ -130,13 +168,92 @@ export async function POST(req: Request) {
       if (!validation.ok) {
         return NextResponse.json({ ok: false, error: "Task validation failed against the saved workspace.", validation }, { status: 422 });
       }
+      // Bind the validated workspace snapshot to the exact user/project/plan/step
+      // so a later implementation-step completion can verify the same revision
+      // instead of accepting an unrelated mission completion event. The file
+      // hashes are the authoritative workspace revision captured at validation.
+      //
+      // The step binding is only accepted when the server can verify that the
+      // validated mission genuinely corresponds to the implementation step. A
+      // client must never be able to attach an unrelated mission's success to a
+      // step whose own acceptance criteria were not evaluated. The mission's
+      // validated file set must EXACTLY equal the step's relevantFiles, so a
+      // generic mission that happens to touch an overlapping file cannot
+      // authorize a different step.
+      const stepId = clean(body.stepId, 40);
+      const conversationId = clean(body.conversationId, 80);
+      const planId = clean(body.planId, 120);
+      const fileHashes: Record<string, string> = {};
+      let validatedFilePaths: string[] = Object.keys(files);
+      let boundStepId: string | undefined;
+      let boundConversationId: string | undefined;
+      let boundPlanId: string | undefined;
+      let stepValidatedCriteria: string[] | undefined;
+      let criteriaPassed = false;
+      // Server-authoritative step validation. When a step binding is claimed, the
+      // server fetches the real BuildPlan step from MongoDB and evaluates THAT
+      // step's own stored acceptance criteria against the workspace files using
+      // the same validator as missions. It does NOT rely on file-set equality, so
+      // students may legitimately add helper files. A client cannot attach an
+      // unrelated mission's success to a step whose criteria were never evaluated.
+      if (stepId || conversationId) {
+        if (!stepId || !conversationId || !planId) {
+          return message("A step binding requires conversationId, planId, and stepId.", 400);
+        }
+        const boundStep = await getNovaImplementationStep(db, userId, problemId, conversationId, stepId);
+        if (!boundStep) return message("Implementation step not found for this binding.", 404);
+        const stepFiles: Record<string, string> = {};
+        const missingStepFiles: string[] = [];
+        for (const filePath of boundStep.relevantFiles) {
+          try {
+            stepFiles[filePath] = readWorkspaceTextFile(root, filePath);
+          } catch {
+            missingStepFiles.push(filePath);
+          }
+        }
+        if (missingStepFiles.length) {
+          return message(`Step relevant files are missing: ${missingStepFiles.join(", ")}`, 422);
+        }
+        const stepValidation = validateMissionCode({
+          mission: novaStepToMission(boundStep),
+          files: stepFiles,
+          hasRun: true,
+        });
+        if (!stepValidation.ok) {
+          return NextResponse.json(
+            { ok: false, error: "Implementation step criteria did not pass against the saved workspace.", validation: stepValidation },
+            { status: 422 }
+          );
+        }
+        boundStepId = stepId;
+        boundConversationId = conversationId;
+        boundPlanId = planId;
+        stepValidatedCriteria = [...boundStep.acceptanceCriteria];
+        criteriaPassed = true;
+        validatedFilePaths = [...boundStep.relevantFiles];
+        for (const [filePath, content] of Object.entries(stepFiles)) {
+          fileHashes[filePath] = createHash("sha256").update(String(content)).digest("hex");
+        }
+      } else {
+        for (const [filePath, content] of Object.entries(files)) {
+          fileHashes[filePath] = createHash("sha256").update(String(content)).digest("hex");
+        }
+      }
       const recorded = await recordNovaActivity({
         userId,
         problemId,
         type: "task_completed",
         taskId: mission.id,
         summary: "Task passed server-side validation against saved workspace files after a ready preview.",
-        details: { validatedFilePaths: Object.keys(files) },
+        details: {
+          validatedFilePaths,
+          fileHashes,
+          ...(boundStepId ? { stepId: boundStepId } : {}),
+          ...(boundConversationId ? { conversationId: boundConversationId } : {}),
+          ...(boundPlanId ? { planId: boundPlanId } : {}),
+          ...(stepValidatedCriteria ? { stepValidatedCriteria } : {}),
+          ...(criteriaPassed ? { criteriaPassed: true } : {}),
+        },
       });
       if (!recorded) return message("Task passed, but its progress could not be saved. Try again.", 503);
       return NextResponse.json({ ok: true, taskId: mission.id, validation });

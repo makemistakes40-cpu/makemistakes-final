@@ -11,8 +11,20 @@ import {
   workspaceDir,
   workspaceKey,
 } from "./paths";
-import { copyTemplateToWorkspace, listWorkspaceTree } from "./files";
+import { copyTemplateToWorkspace, listWorkspaceTree, readAllEditableFiles } from "./files";
 import { installWorkspaceDependencies, verifyWorkspacePackages, type EnvCheck } from "./install";
+import {
+  loadDurableFiles,
+  migrateWorkspaceToDurable,
+  hydrateWorkspaceFromFiles,
+} from "./persistence";
+
+export type WorkspacePersistenceState =
+  | "new"
+  | "unmigrated"
+  | "persisted"
+  | "unrecoverable"
+  | "deleted";
 
 export type BuildWorkspaceDoc = {
   workspaceId: string;
@@ -21,6 +33,7 @@ export type BuildWorkspaceDoc = {
   key: string;
   template: typeof TEMPLATE_ID;
   status: WorkspaceStatus;
+  persistenceState?: WorkspacePersistenceState;
   envChecks?: EnvCheck;
   lastError?: string | null;
   createdAt: Date;
@@ -96,6 +109,7 @@ export async function upsertWorkspaceMeta(
     key: doc.key || existing?.key || workspaceKey(doc.userId, doc.problemId),
     template: TEMPLATE_ID,
     status: doc.status || existing?.status || "created",
+    persistenceState: doc.persistenceState ?? existing?.persistenceState,
     envChecks: doc.envChecks ?? existing?.envChecks,
     lastError: doc.lastError !== undefined ? doc.lastError : existing?.lastError ?? null,
     createdAt: existing?.createdAt || now,
@@ -168,26 +182,50 @@ async function _ensureWorkspaceInternal(
   let created = false;
 
   let meta = await getWorkspaceMeta(userId, problemId);
+
+  // Durably load any previously-persisted student files.
+  let durableFiles: Record<string, string> = {};
+  let durableAvailable = true;
+  try {
+    durableFiles = await loadDurableFiles(userId, problemId);
+  } catch {
+    durableAvailable = false;
+  }
+  const hasDurable = durableAvailable && Object.keys(durableFiles).length > 0;
+
   const hasPackage = fs.existsSync(path.join(root, "package.json"));
 
   if (!hasPackage) {
-    created = true;
-    provisionLogs.push("Creating isolated Beginner workspace from template...");
-    if (fs.existsSync(root)) {
-      fs.rmSync(root, { recursive: true, force: true });
+    if (hasDurable) {
+      // Restore from durable storage — never template over saved student work.
+      hydrateWorkspaceFromFiles(root, durableFiles);
+      provisionLogs.push("Restored workspace from durable storage.");
+    } else if (meta?.persistenceState === "persisted") {
+      // Durable files were expected but are missing; do not silently recreate.
+      throw new Error(
+        "Workspace could not be restored from durable storage. Please retry."
+      );
+    } else {
+      // Genuinely new workspace — initialize from template.
+      created = true;
+      provisionLogs.push("Creating isolated Beginner workspace from template...");
+      if (fs.existsSync(root)) {
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+      copyTemplateToWorkspace(root);
+      meta = await upsertWorkspaceMeta(
+        {
+          userId,
+          problemId,
+          key,
+          workspaceId: meta?.workspaceId,
+          status: "created",
+          persistenceState: "new",
+          lastError: null,
+        },
+        meta
+      );
     }
-    copyTemplateToWorkspace(root);
-    meta = await upsertWorkspaceMeta(
-      {
-        userId,
-        problemId,
-        key,
-        workspaceId: meta?.workspaceId,
-        status: "created",
-        lastError: null,
-      },
-      meta
-    );
   } else if (!meta) {
     meta = await upsertWorkspaceMeta(
       {
@@ -195,9 +233,32 @@ async function _ensureWorkspaceInternal(
         problemId,
         key,
         status: "created",
+        persistenceState: "unmigrated",
       },
       null
     );
+  }
+
+  // Safe, idempotent, verified migration for workspaces not yet persisted.
+  if (
+    meta?.persistenceState !== "persisted" &&
+    fs.existsSync(path.join(root, "package.json"))
+  ) {
+    try {
+      const localAll = readAllEditableFiles(root);
+      await migrateWorkspaceToDurable(userId, problemId, localAll);
+      meta = await upsertWorkspaceMeta(
+        { userId, problemId, persistenceState: "persisted", lastError: null },
+        meta
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      meta = await upsertWorkspaceMeta(
+        { userId, problemId, persistenceState: "unmigrated" },
+        meta
+      );
+      provisionLogs.push(`Could not persist workspace: ${msg}`);
+    }
   }
 
   // Sanitize any existing app/page.tsx containing legacy scaffold placeholders
@@ -238,9 +299,9 @@ async function _ensureWorkspaceInternal(
   const needsInstall =
     options?.forceReinstall ||
     !fs.existsSync(path.join(root, "node_modules")) ||
-    meta.status === "error" ||
-    meta.status === "created" ||
-    meta.status === "installing";
+    meta?.status === "error" ||
+    meta?.status === "created" ||
+    meta?.status === "installing";
 
   if (needsInstall) {
     await upsertWorkspaceMeta(
@@ -286,7 +347,7 @@ async function _ensureWorkspaceInternal(
   const readyStatus = verify.ok ? "ready" : "error";
   const readyErr = verify.ok ? null : verify.message;
   const ready =
-    meta.status === "ready" && !needsInstall && verify.ok
+    meta?.status === "ready" && !needsInstall && verify.ok
       ? meta
       : await upsertWorkspaceMeta(
           {

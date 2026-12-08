@@ -1,0 +1,373 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Briefcase,
+  CheckCircle2,
+  Circle,
+  ClipboardCheck,
+  FileText,
+  Lightbulb,
+  ListOrdered,
+  Loader2,
+  Package,
+  Target,
+  Upload,
+  Wrench,
+} from "lucide-react";
+import type {
+  NovaImplementationPlan,
+  NovaImplementationStep,
+  NovaStepEvidence,
+  NovaStepEvidenceType,
+  NovaStepReviewStatus,
+} from "@/lib/nova/implementationPlan";
+import { getMissionStatus, getProductPhase, PRODUCT_PHASES } from "@/components/journey/buildos/roadmap";
+
+export interface NovaMissionWorkspaceProps {
+  plan: NovaImplementationPlan;
+  step: NovaImplementationStep;
+  stepIndex: number;
+  progressLabel: string;
+  evidence?: NovaStepEvidence;
+  onSubmit: (stepId: string, evidence: { type: NovaStepEvidenceType; value: string }) => void;
+  onReview: (stepId: string) => void;
+  reviewBusy?: boolean;
+  busy: boolean;
+  submissionError?: string | null;
+  reviewStatus?: NovaStepReviewStatus | "not_submitted";
+}
+
+const EVIDENCE_TYPES: Array<{ id: NovaStepEvidenceType; label: string; placeholder: string }> = [
+  { id: "github", label: "GitHub commit", placeholder: "Commit SHA (7–40 hexadecimal characters)" },
+  { id: "url", label: "Deployment URL", placeholder: "https://your-project.example" },
+  { id: "notes", label: "Evidence notes", placeholder: "Describe the evidence you are submitting" },
+];
+
+function ReviewBadge({ status }: { status: NovaStepReviewStatus | "not_submitted" }) {
+  const config: Record<
+    NovaStepReviewStatus | "not_submitted",
+    { label: string; className: string; Icon: typeof Circle }
+  > = {
+    not_submitted: { label: "Not submitted", className: "border-zinc-300 text-zinc-600", Icon: Circle },
+    submitted: { label: "Submitted · awaiting verification", className: "border-sky-200 text-sky-800", Icon: Circle },
+    under_review: { label: "Under review", className: "border-amber-200 text-amber-800", Icon: Loader2 },
+    approved: { label: "Approved", className: "border-emerald-200 text-emerald-800", Icon: CheckCircle2 },
+    changes_required: { label: "Changes required", className: "border-rose-200 text-rose-800", Icon: AlertTriangle },
+    more_evidence: { label: "More evidence needed", className: "border-amber-200 text-amber-800", Icon: AlertTriangle },
+    unable_to_verify: { label: "Unable to verify", className: "border-rose-200 text-rose-800", Icon: AlertTriangle },
+  };
+  const { label, className, Icon } = config[status];
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium ${className}`}>
+      <Icon className={`h-3 w-3 ${status === "under_review" ? "animate-spin" : ""}`} />
+      {label}
+    </span>
+  );
+}
+
+function MissionSection({
+  icon: Icon,
+  title,
+  children,
+}: {
+  icon: typeof Target;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="border-b border-zinc-200 py-5 last:border-b-0">
+      <h3 className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+        <Icon className="h-3.5 w-3.5 text-emerald-600" />
+        {title}
+      </h3>
+      <div className="text-[13px] leading-6 text-zinc-700">{children}</div>
+    </section>
+  );
+}
+
+function missionStatusLabel(plan: NovaImplementationPlan, step: NovaImplementationStep): string {
+  const status = getMissionStatus(plan, step);
+  return status.charAt(0).toUpperCase() + status.slice(1);
+}
+
+export default function NovaMissionWorkspace({
+  plan,
+  step,
+  stepIndex,
+  progressLabel,
+  evidence,
+  onSubmit,
+  onReview,
+  reviewBusy,
+  busy,
+  submissionError,
+}: NovaMissionWorkspaceProps) {
+  const [evidenceTypesByStep, setEvidenceTypesByStep] = useState<Record<string, NovaStepEvidenceType>>({});
+  const [draftsByStep, setDraftsByStep] = useState<
+    Record<string, Partial<Record<NovaStepEvidenceType, string>>>
+  >({});
+  const evidenceType = evidenceTypesByStep[step.id] || evidence?.type || "github";
+  const stepDrafts = draftsByStep[step.id] || {};
+  const values: Record<NovaStepEvidenceType, string> = {
+    github: stepDrafts.github ?? (evidence?.type === "github" ? evidence.value : ""),
+    url: stepDrafts.url ?? (evidence?.type === "url" ? evidence.value : ""),
+    notes: stepDrafts.notes ?? (evidence?.type === "notes" ? evidence.value : ""),
+  };
+  const phase = getProductPhase(step.phase);
+  const phaseNumber = phase ? PRODUCT_PHASES.findIndex((candidate) => candidate.id === phase.id) + 1 : null;
+  const missionStatus = getMissionStatus(plan, step);
+  const phaseName = phase?.name || step.phase || "Phase not assigned";
+  const statusStyles: Record<typeof missionStatus, string> = {
+    completed: "border-emerald-200 bg-emerald-50 text-emerald-800",
+    current: "border-emerald-200 bg-emerald-50 text-emerald-800",
+    upcoming: "border-zinc-200 bg-zinc-50 text-zinc-600",
+    blocked: "border-amber-200 bg-amber-50 text-amber-800",
+  };
+  const statusLabel = missionStatusLabel(plan, step);
+  const pendingDependencies = step.dependsOn.filter((dependencyId) =>
+    !plan.steps.some((dependency) => dependency.id === dependencyId && dependency.status === "completed")
+  );
+
+  const selectedEvidenceType = EVIDENCE_TYPES.find((type) => type.id === evidenceType) || EVIDENCE_TYPES[0];
+  const evidenceValue = values[evidenceType].trim();
+  const canSubmit = Boolean(evidenceValue) && !busy;
+
+  return (
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-y-auto bg-white">
+      <header className="border-b border-zinc-200 bg-white px-5 py-5 sm:px-7">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[10px] font-medium text-zinc-700">
+            {phaseNumber ? `Phase ${phaseNumber}` : "Phase unassigned"} · {phaseName}
+          </span>
+          {step.role && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-medium text-emerald-800">
+              <Briefcase className="h-3 w-3" />
+              {step.role}
+            </span>
+          )}
+          <span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${statusStyles[missionStatus]}`}>
+            {statusLabel}
+          </span>
+          <span className="ml-auto text-[10px] tabular-nums text-zinc-500">
+            Mission {stepIndex + 1} of {plan.steps.length} · {progressLabel} complete
+          </span>
+        </div>
+        <div className="mt-4 max-w-3xl">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-700">Mission workspace</p>
+          <h1 className="mt-1.5 text-xl font-semibold leading-snug tracking-tight text-zinc-900 sm:text-2xl">{step.title}</h1>
+          {step.technicalObjective && (
+            <p className="mt-2 max-w-2xl text-[13px] leading-6 text-zinc-700">{step.technicalObjective}</p>
+          )}
+        </div>
+      </header>
+
+      <div className="mx-auto w-full max-w-4xl px-5 pb-10 sm:px-7">
+        {pendingDependencies.length > 0 && step.status !== "completed" && (
+          <div className="mt-5 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-[12px] leading-5 text-amber-900">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <p>
+              This mission is blocked until {pendingDependencies
+                .map((dependencyId) => plan.steps.find((candidate) => candidate.id === dependencyId)?.title || dependencyId)
+                .join(", ")} {pendingDependencies.length === 1 ? "is" : "are"} complete.
+            </p>
+          </div>
+        )}
+
+        <MissionSection icon={Target} title="Mission objective">
+          {step.technicalObjective || "The saved plan does not specify an objective for this mission."}
+        </MissionSection>
+
+        <MissionSection icon={Lightbulb} title="Why this matters">
+          {step.explanation || "The saved plan does not include additional context for this mission."}
+        </MissionSection>
+
+        <MissionSection icon={Briefcase} title="Your responsibilities">
+          {step.role
+            ? `As the ${step.role}, you are responsible for completing this mission, meeting its acceptance criteria, and providing evidence of the work.`
+            : "The saved plan does not assign a professional role. You are responsible for completing the objective and providing evidence of the work."}
+        </MissionSection>
+
+        <MissionSection icon={ListOrdered} title="Execution guide">
+          {step.proposedChanges.length > 0 ? (
+            <ol className="list-decimal space-y-2 pl-5 marker:font-semibold marker:text-emerald-600">
+              {step.proposedChanges.map((instruction, index) => <li key={`${step.id}-guide-${index}`}>{instruction}</li>)}
+            </ol>
+          ) : step.validationMethod ? (
+            <p>{step.validationMethod}</p>
+          ) : (
+            <p className="text-zinc-500">The saved plan does not include an execution guide yet.</p>
+          )}
+        </MissionSection>
+
+        <MissionSection icon={Wrench} title="Tools and resources">
+          {step.relevantFiles.length > 0 ? (
+            <ul className="flex flex-wrap gap-2">
+              {step.relevantFiles.map((file) => (
+                <li key={file} className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-mono text-[11px] text-emerald-800">
+                  <FileText className="h-3 w-3 text-zinc-500" />
+                  {file}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-zinc-500">No tools or project files were specified in the saved plan.</p>
+          )}
+        </MissionSection>
+
+        <MissionSection icon={ArrowUpRight} title="Expected outcome">
+          {step.deliverables?.length ? (
+            <p>This mission is expected to produce: {step.deliverables.join("; ")}.</p>
+          ) : (
+            <p className="text-zinc-500">The saved plan does not specify a mission-specific expected outcome.</p>
+          )}
+        </MissionSection>
+
+        <MissionSection icon={ClipboardCheck} title="Acceptance criteria">
+          {step.acceptanceCriteria.length > 0 ? (
+            <ul className="space-y-2.5">
+              {step.acceptanceCriteria.map((criterion, index) => (
+                <li key={`${step.id}-criterion-${index}`} className="flex items-start gap-2.5">
+                  <Circle className="mt-1 h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                  <span>{criterion}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-zinc-500">No acceptance criteria were supplied in the saved plan.</p>
+          )}
+        </MissionSection>
+
+        <MissionSection icon={Package} title="Deliverables">
+          {step.deliverables?.length ? (
+            <ul className="space-y-2">
+              {step.deliverables.map((deliverable, index) => (
+                <li key={`${step.id}-deliverable-${index}`} className="flex items-start gap-2.5">
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" />
+                  <span>{deliverable}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-zinc-500">No deliverables were specified in the saved plan.</p>
+          )}
+        </MissionSection>
+
+        <section className="py-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-700">
+              <Upload className="h-3.5 w-3.5 text-emerald-600" />
+              Submit your work
+            </h2>
+            <ReviewBadge status={evidence?.reviewStatus || "not_submitted"} />
+          </div>
+          <p className="mt-2 text-[12px] leading-5 text-zinc-600">
+            Submit one evidence item for this mission. Evidence is recorded as submitted; it is not an approval by itself.
+          </p>
+
+          <div className="mt-4 flex flex-wrap gap-1.5" role="tablist" aria-label="Submission evidence type">
+            {EVIDENCE_TYPES.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={evidenceType === id}
+                onClick={() => setEvidenceTypesByStep((previous) => ({ ...previous, [step.id]: id }))}
+                className={`rounded-md px-3 py-2 text-[11px] font-medium transition-colors ${
+                  evidenceType === id
+                    ? "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200"
+                    : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {evidenceType === "notes" ? (
+            <textarea
+              value={values.notes}
+              maxLength={2000}
+              onChange={(event) => setDraftsByStep((previous) => ({
+                ...previous,
+                [step.id]: { ...previous[step.id], notes: event.target.value },
+              }))}
+              aria-label={selectedEvidenceType.label}
+              placeholder={selectedEvidenceType.placeholder}
+              rows={3}
+              className="mt-3 w-full resize-y rounded-md border border-zinc-300 bg-white px-3 py-2.5 text-[12px] leading-5 text-zinc-800 outline-none placeholder:text-zinc-400 focus:border-emerald-500"
+            />
+          ) : (
+            <input
+              value={values[evidenceType]}
+              onChange={(event) => setDraftsByStep((previous) => ({
+                ...previous,
+                [step.id]: { ...previous[step.id], [evidenceType]: event.target.value },
+              }))}
+              aria-label={selectedEvidenceType.label}
+              placeholder={selectedEvidenceType.placeholder}
+              type={evidenceType === "url" ? "url" : "text"}
+              className="mt-3 w-full rounded-md border border-zinc-300 bg-white px-3 py-2.5 font-mono text-[12px] text-zinc-800 outline-none placeholder:text-zinc-400 focus:border-emerald-500"
+            />
+          )}
+
+          <button
+            type="button"
+            onClick={() => onSubmit(step.id, { type: evidenceType, value: evidenceValue })}
+            disabled={!canSubmit}
+            className="mt-3 inline-flex items-center gap-2 rounded-md bg-emerald-600 px-4 py-2.5 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+            {busy ? "Submitting evidence…" : evidence ? "Update submission" : "Submit evidence"}
+          </button>
+
+          {submissionError && (
+            <p role="alert" className="mt-3 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] leading-5 text-rose-800">
+              {submissionError}
+            </p>
+          )}
+
+          {evidence && (
+            <div className="mt-4 border-l-2 border-emerald-700/70 pl-3">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                Submitted <time dateTime={evidence.submittedAt}>{evidence.submittedAt}</time>
+              </p>
+              <p className="mt-1 break-words font-mono text-[11px] text-zinc-800">{evidence.value}</p>
+              {evidence.feedback && <p className="mt-2 text-[11px] leading-5 text-zinc-600">{evidence.feedback}</p>}
+              {evidence.reviewStatus !== "approved" && evidence.reviewStatus !== "under_review" && (
+                <button
+                  type="button"
+                  onClick={() => onReview(step.id)}
+                  disabled={reviewBusy}
+                  className="mt-3 inline-flex items-center gap-2 rounded-md border border-emerald-600 px-3.5 py-2 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {reviewBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ClipboardCheck className="h-3.5 w-3.5" />}
+                  {reviewBusy ? "Reviewing evidence…" : "Request review"}
+                </button>
+              )}
+            </div>
+          )}
+
+          {step.validation && (
+            <div className="mt-4 rounded-md border border-zinc-200 bg-zinc-50 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-600">Latest server validation</p>
+                <span className={step.validation.outcome === "PASSED" ? "text-[10px] font-semibold text-emerald-700" : "text-[10px] font-semibold text-amber-800"}>
+                  {step.validation.outcome.replace("_", " ")}
+                </span>
+              </div>
+              <p className="mt-1.5 text-[11px] leading-5 text-zinc-700">{step.validation.summary}</p>
+              {step.validation.failedChecks.length > 0 && (
+                <ul className="mt-2 space-y-1 text-[11px] text-rose-700">
+                  {step.validation.failedChecks.map((failure, index) => <li key={`failed-${index}`}>• {failure}</li>)}
+                </ul>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

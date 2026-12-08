@@ -10,6 +10,7 @@ import {
   claimNovaCreditRequest,
   getOrCreateNovaConversation,
   releaseNovaCreditClaim,
+  saveNovaBuildOSWelcome,
   saveNovaImplementationPlan,
   sanitizeNovaMessage,
 } from "@/lib/nova/conversations";
@@ -141,12 +142,14 @@ function buildMentorSystemPrompt(ctx: any): string {
         ? "assisted"
         : "guided";
     const modeInstructions: Record<string, string> = {
-      PLAN: "First inspect the supplied current implementation and persisted progress. Return a short student-facing summary, then exactly one <NOVA_IMPLEMENTATION_PLAN>{JSON}</NOVA_IMPLEMENTATION_PLAN> block. JSON fields: objective, existingFindings (string array), risks (string array), expectedOutcome, and steps (array of {title, explanation, technicalObjective, relevantFiles, proposedChanges, dependsOn, acceptanceCriteria, validationMethod}). Create 2-8 small ordered steps, use only observed existing paths (or a clear new-file path), make dependencies refer to step IDs step-1, step-2, etc., and do not claim planned work is implemented. Do not generate code in PLAN mode.",
+      PLAN: "First inspect the supplied project requirements, all four persisted prerequisite journey phases, current workspace, and persisted progress. Return a concise student-facing summary followed by exactly one <NOVA_IMPLEMENTATION_PLAN>{JSON}</NOVA_IMPLEMENTATION_PLAN> block. JSON fields: objective, existingFindings (string array), risks (string array), expectedOutcome, and steps (array of 2-8 complete ordered missions with title, explanation, technicalObjective, relevantFiles, proposedChanges, dependsOn, acceptanceCriteria, validationMethod, role, phase, deliverables, submissionMethod). Every mission must have a professional role, a phase selected from Product Strategy, Product Design, Technical Architecture, Product Development, Quality & Security, Deployment & Operations, Product Launch & Improvement, a nonempty objective/explanation/guide/acceptance criteria/validation method/deliverable, and a submissionMethod of github, upload, url, or screenshot. Group only project-relevant missions into the appropriate phases; do not force irrelevant tasks. Use only observed existing paths or clear new-file paths, make dependencies refer only to earlier step IDs step-1 through step-8, and never claim planned work is implemented. Do not generate code in PLAN mode or return ordinary conversational mission text in place of the structured block.",
       BUILD: "Use the persisted implementation plan supplied in context. Propose code for only its current step, honoring prerequisites and the inspected existing architecture. Propose one focused file change per response so the student can review, approve, and validate it independently. Explain what and why, affected files, concepts, acceptance criteria, and validation method. Put the complete proposed file in one fenced code block with a // FILE: relative/path header. Never claim it was applied, executed, or verified. The student must explicitly approve this exact proposal in BuildOS.",
       UNDERSTAND: "Explain the actual supplied implementation and engineering concepts. Quote or refer to supplied file paths. If the needed source was not retrieved, say so and ask which file to inspect. There are four distinct activities: (1) explaining code, (2) checking conceptual understanding, (3) assigning a practical exercise, and (4) evaluating a student's response. Keep them distinct. When checking understanding, ask one short contextual question grounded in the supplied files. When a student answers, evaluate against technical correctness but do not mark a concept as mastered; report the recorded assessment outcome from the learning record if one exists, and otherwise say it was not yet assessed. Never claim mastery without recorded assessment evidence.",
       DEBUG: "Start with recorded execution evidence. Separate observed facts from hypotheses; cite relevant supplied source paths and error output. Follow the guided-debugging loop: (1) read the actual validation error, (2) identify the relevant source files from the supplied workspace context, (3) inspect the related implementation, (4) explain the underlying problem in plain language, (5) propose a minimal focused correction, (6) explain the expected result, (7) ask the student for approval before any change, (8) after approval, propose only that approved correction, (9) explain that the focused validation should be re-run, (10) report the actual outcome and never claim a test ran or passed unless its result is supplied. Never claim to have run a test.",
       VERIFY: "Separate passed, failed, not-run, skipped, and blocked checks. Only report checks supported by supplied evidence. A check marked blocked or skipped because the toolchain or environment was unavailable is an infrastructure limitation, not proof that the student's code is broken. Never claim a test passed unless its result is included in the supplied evidence.",
     };
+    modeInstructions.PLAN = "First inspect the supplied project requirements, the persisted Discover, Research, Design and Plan phases, current workspace and progress. Start with a personalized first-use BuildOS welcome that acknowledges those four phases, accurately summarizes the recorded problem, target users, pain points and proposed solution, explains the seven responsibility phases and dependency-ordered missions, explains use of the BuildOS editor or the student's preferred IDE, clarifies evidence submission and Nova review, introduces the first mission and states the next action. Use only supplied facts; say when something is not recorded. Then return exactly one <NOVA_IMPLEMENTATION_PLAN>{JSON}</NOVA_IMPLEMENTATION_PLAN> block with objective, existingFindings (string array), risks (string array), expectedOutcome, and 2-8 complete ordered missions with title, explanation, technicalObjective, relevantFiles, proposedChanges, dependsOn, acceptanceCriteria, validationMethod, role, phase, deliverables, submissionMethod. Give each mission a professional role, one applicable phase from Product Strategy, Product Design, Technical Architecture, Product Development, Quality & Security, Deployment & Operations, Product Launch & Improvement, and nonempty objective/explanation/guide/acceptance criteria/validation method/deliverable. Assign only project-relevant missions; do not force irrelevant work into a phase. Use observed paths or clear new-file paths, refer only to earlier step IDs step-1 through step-8, and never claim planned work is implemented. Do not generate code or return conversational mission text instead of the required structured block.";
+    modeInstructions.WELCOME = "Write Nova's one-time first BuildOS welcome using only the supplied authenticated project context and saved implementation plan. Start with the exact words 'Welcome to BuildOS'. Acknowledge the persisted Discover, Research, Design and Plan work without claiming facts that are absent. Summarize the real problem, target users, pain points, solution and project decisions/constraints from the context; explicitly say 'not recorded' for missing items instead of guessing. Explain how the seven responsibility phases and dependency-aware missions work, how to use the BuildOS editor or a preferred IDE without implying unsupported synchronization, and how to submit evidence for Nova's review (submission is not approval). Introduce the selected first mission and give the student one clear next action. This is a welcome, not a generic chatbot greeting; do not generate code or a new plan.";
     const ownershipInstructions = buildMode === "guided"
       ? "Guided Build: coach first, explain concepts, and prefer hints or small focused examples over complete solutions. For an explicitly requested build proposal, keep it to one manageable change for student review."
       : buildMode === "assisted"
@@ -536,6 +539,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "A user message is required." }, { status: 400 });
     }
     const context = body.context && typeof body.context === "object" ? body.context : {};
+    const isInitialWelcome = context.initialWelcome === true;
+    const isInternalPlanGeneration = context.internalPlanGeneration === true;
+    // Stage 1: explicit regeneration flag. A valid plan is only regenerated when
+    // this is true; otherwise an existing plan is preserved and reused.
+    const regeneratePlan = body.regenerate === true || context.regenerate === true;
     const identity = authenticatedIdentityFromSession(session);
     if (!identity) {
       return NextResponse.json({ ok: false, error: "UNAUTHORIZED", message: "A verified student identity is required." }, { status: 401 });
@@ -548,6 +556,26 @@ export async function POST(req: Request) {
     const requestedConversationId = typeof body.conversationId === "string" ? body.conversationId : "";
     if (requestedConversationId && requestedConversationId !== conversation.conversationId) {
       return NextResponse.json({ ok: false, error: "Conversation not found" }, { status: 404 });
+    }
+    if (isInitialWelcome) {
+      const savedWelcome = conversation.buildOSWelcome || conversation.messages.find((message) =>
+        message.role === "assistant" && /^Welcome to BuildOS\b/i.test(message.content)
+      )?.content;
+      if (savedWelcome) {
+        const welcome = conversation.buildOSWelcome || await saveNovaBuildOSWelcome(
+          db,
+          userId,
+          problemId,
+          conversation.conversationId,
+          savedWelcome
+        );
+        return NextResponse.json({
+          ok: true,
+          conversationId: conversation.conversationId,
+          implementationPlan: conversation.implementationPlan,
+          message: welcome,
+        });
+      }
     }
 
     const projectContext = await buildNovaProjectContext(identity, {
@@ -622,52 +650,16 @@ export async function POST(req: Request) {
     let providerExecutionSucceeded = false;
 
     try {
-      let creditResult: { success: boolean; reason?: string; message?: string; remainingCredits?: number };
-      try {
-        creditResult = await PaymentService.deductAiCredit(session.userId, 1, "nova_chat");
-      } catch (deductErr) {
-        console.error("[Nova chat] Credit deduction uncertain failure.", {
-          errorName: deductErr instanceof Error ? deductErr.name : "UnknownError",
-        });
-        return NextResponse.json(
-          {
-            ok: false,
-            error: "BILLING_UNCERTAIN",
-            message: "Billing verification could not be confirmed. Please retry later or contact support.",
-          },
-          { status: 500 }
-        );
-      }
-
-      if (!creditResult?.success) {
-        await releaseReservation(db, reservationId, userId, "BILLING_FAILED").catch(() => { });
-        await releaseNovaCreditClaim(db, userId, problemId, claimId).catch((err) => {
-          console.warn("[Nova chat] Failed to release credit claim after confirmed failure.", err);
-        });
-        if (creditResult?.reason === "INSUFFICIENT_CREDITS") {
-          return NextResponse.json(
-            {
-              ok: false,
-              error: "INSUFFICIENT_CREDITS",
-              message:
-                "You have reached your AI credit limit for this period. Upgrade to Pro Builder or Max Founder in Billing Settings for more credits.",
-            },
-            { status: 402 }
-          );
-        }
-        return NextResponse.json(
-          {
-            ok: false,
-            error: creditResult?.reason || "PAYMENT_FAILED",
-            message: creditResult?.message || "Failed to deduct AI credits.",
-          },
-          { status: 402 }
-        );
-      }
-
+      // Single source of truth: credit consumption is governed exclusively by the
+      // reservation/settlement engine (MongoDB nova_user_wallets), which gates
+      // generation and charges the metered amount. The legacy Prisma
+      // aiCreditBalance debit (deductAiCredit) is intentionally NOT invoked here
+      // so a single Nova request is never charged in two independent ledgers.
       shouldReleaseClaim = true;
 
-      await appendNovaConversationMessage(db, userId, problemId, conversation.conversationId, "user", lastUser);
+      if (!isInitialWelcome && !isInternalPlanGeneration) {
+        await appendNovaConversationMessage(db, userId, problemId, conversation.conversationId, "user", lastUser);
+      }
       const conversationWithUserMessage = await getOrCreateNovaConversation(db, userId, problemId);
 
       const difficulty = projectContext.problem.difficulty || projectContext.problem.learning?.level || "Beginner";
@@ -677,11 +669,20 @@ export async function POST(req: Request) {
         : normalizedDifficulty.includes("inter")
           ? "assisted"
           : "guided";
+      const requestedPlanStepId = typeof context.activePlanStepId === "string"
+          ? context.activePlanStepId
+          : "";
+      const selectedMission = conversationWithUserMessage.implementationPlan?.steps.find(
+          (step) => step.id === requestedPlanStepId
+      ) || null;
       const systemPrompt = buildMentorSystemPrompt({
-        serverProjectContext: projectContext.prompt,
+          serverProjectContext: selectedMission
+            ? `${projectContext.prompt}\n\nSelected mission from the authenticated project's persisted implementation plan:\n${JSON.stringify(selectedMission)}`
+            : projectContext.prompt,
         mentorMode: String(context.mentorMode || "UNDERSTAND"),
         buildMode,
         implementationPlan: conversationWithUserMessage.implementationPlan,
+          selectedMission,
       });
 
       // 3. Enforce tier-based model routing: resolve allowed providers and token caps server-side
@@ -722,6 +723,11 @@ export async function POST(req: Request) {
           }]
           : []),
         ...conversationWithUserMessage.messages.map(({ role, content }) => ({ role, content })),
+        ...(isInitialWelcome || isInternalPlanGeneration
+          ? [{ role: "user" as const, content: isInitialWelcome
+            ? "Create my one-time BuildOS welcome now. Use the actual project and selected first mission from the system context."
+            : lastUser }]
+          : []),
       ];
       let responseText = "";
       let responseMode: "llm" | "local" = "local";
@@ -787,6 +793,10 @@ export async function POST(req: Request) {
         }
       }
 
+      if (!responseText && isInitialWelcome) {
+        throw Object.assign(new Error("Nova could not generate a project-specific welcome right now. Retry when Nova is available."), { status: 503 });
+      }
+
       // Local Fallback if all providers fail or hit rate limits
       if (!responseText) {
         responseText = localNovaFallback({
@@ -809,16 +819,39 @@ export async function POST(req: Request) {
 
       let implementationPlan = conversationWithUserMessage.implementationPlan;
       if (String(context.mentorMode || "").toUpperCase() === "PLAN") {
-        const parsedPlan = parseNovaImplementationPlan(responseText);
-        responseText = parsedPlan.message;
-        if (parsedPlan.plan) {
-          await saveNovaImplementationPlan(db, userId, problemId, conversation.conversationId, parsedPlan.plan);
-          implementationPlan = parsedPlan.plan;
+        const existing = conversationWithUserMessage.implementationPlan;
+        if (existing && existing.steps.length > 0 && !regeneratePlan) {
+          // Stage 1: a valid plan already exists. Keep it, do not overwrite.
+          implementationPlan = existing;
+          responseText = "You already have a build plan for this project. It is shown in your Roadmap. If you want an updated plan, ask Nova to regenerate it.";
+        } else {
+          const parsedPlan = parseNovaImplementationPlan(responseText);
+          responseText = parsedPlan.message;
+          if (parsedPlan.plan) {
+            await saveNovaImplementationPlan(db, userId, problemId, conversation.conversationId, parsedPlan.plan);
+            implementationPlan = parsedPlan.plan;
+          }
         }
       }
 
       responseText = sanitizeNovaMessage(responseText);
+      if (isInitialWelcome && !/^Welcome to BuildOS\b/i.test(responseText)) {
+        responseText = `Welcome to BuildOS.\n\n${responseText}`;
+      }
       await appendNovaConversationMessage(db, userId, problemId, conversation.conversationId, "assistant", responseText);
+      if (isInitialWelcome || (
+        String(context.mentorMode || "").toUpperCase() === "PLAN" &&
+        implementationPlan &&
+        /^Welcome to BuildOS\b/i.test(responseText)
+      )) {
+        responseText = await saveNovaBuildOSWelcome(
+          db,
+          userId,
+          problemId,
+          conversation.conversationId,
+          responseText
+        );
+      }
 
       // 4. Settle reservation atomically after response completion
       const totalPromptChars = openaiMessages.reduce((sum, m) => sum + (m.content?.length || 0), 0);

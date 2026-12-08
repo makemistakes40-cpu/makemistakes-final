@@ -4,13 +4,17 @@ import {
   appendNovaConversationMessage,
   claimNovaCreditRequest,
   findNovaConversation,
+  getNovaImplementationStep,
   getOrCreateNovaConversation,
   matchesNovaImplementationProposal,
+  persistNovaStepEvidence,
   releaseNovaCreditClaim,
+  saveNovaBuildOSWelcome,
   saveNovaImplementationPlan,
   updateNovaImplementationStep,
 } from "../../src/lib/nova/conversations.ts";
 import { parseNovaImplementationPlan } from "../../src/lib/nova/implementationPlan.ts";
+import { reviewNovaStepEvidence } from "../../src/lib/nova/review.ts";
 
 class FakeCollection {
   documents = [];
@@ -19,6 +23,9 @@ class FakeCollection {
     return Object.entries(query).every(([key, value]) => {
       const actual = document[key];
       if (value && typeof value === "object") {
+        if ("$exists" in value) {
+          return value.$exists ? actual !== undefined : actual === undefined;
+        }
         if ("$ne" in value) {
           if (Array.isArray(actual)) {
             return !actual.includes(value.$ne);
@@ -151,6 +158,34 @@ test("project conversation ID and messages persist and restore", async () => {
   assert.match(restored.technicalMemory, /use MongoDB for saved project state/);
 });
 
+test("the project welcome is persisted once and survives recent-message trimming", async () => {
+  const db = new FakeDb();
+  const conversation = await getOrCreateNovaConversation(db, "student-welcome", "P-WELCOME");
+  const firstWelcome = "Welcome to BuildOS. Your saved project is ready.";
+
+  assert.equal(
+    await saveNovaBuildOSWelcome(db, "student-welcome", "P-WELCOME", conversation.conversationId, firstWelcome),
+    firstWelcome
+  );
+  assert.equal(
+    await saveNovaBuildOSWelcome(db, "student-welcome", "P-WELCOME", conversation.conversationId, "A different greeting."),
+    firstWelcome
+  );
+  for (let index = 0; index < 15; index++) {
+    await appendNovaConversationMessage(
+      db,
+      "student-welcome",
+      "P-WELCOME",
+      conversation.conversationId,
+      index % 2 ? "assistant" : "user",
+      `Follow-up message ${index}`
+    );
+  }
+
+  const restored = await getOrCreateNovaConversation(db, "student-welcome", "P-WELCOME");
+  assert.equal(restored.buildOSWelcome, firstWelcome);
+});
+
 test("parallel first requests keep one conversation ID per project", async () => {
   const db = new FakeDb();
   const conversations = await Promise.all(
@@ -207,8 +242,33 @@ test("implementation plans parse bounded steps and ignore forward dependencies",
     JSON.stringify({
       objective: "Add authentication",
       steps: [
-        { title: "Inspect login", dependsOn: ["step-2"], relevantFiles: ["src/auth.ts", "../outside.ts"] },
-        { title: "Add provider", dependsOn: ["step-1"] },
+        {
+          title: "Inspect login",
+          explanation: "Establish the current sign-in flow.",
+          technicalObjective: "Map the login route and session handling.",
+          proposedChanges: ["Inspect the login route and session setup."],
+          dependsOn: ["step-2"],
+          acceptanceCriteria: ["The current login flow is documented."],
+          validationMethod: "Review the existing route and session behavior.",
+          role: "Software Architect",
+          phase: "Technical Architecture",
+          deliverables: ["A short login-flow map."],
+          submissionMethod: "github",
+          relevantFiles: ["src/auth.ts", "../outside.ts"],
+        },
+        {
+          title: "Add provider",
+          explanation: "Connect the chosen identity provider.",
+          technicalObjective: "Implement provider-backed sign-in.",
+          proposedChanges: ["Add the provider integration."],
+          dependsOn: ["step-1"],
+          acceptanceCriteria: ["A user can sign in through the provider."],
+          validationMethod: "Verify sign-in and session creation.",
+          role: "Backend Developer",
+          phase: "Product Development",
+          deliverables: ["The provider integration."],
+          submissionMethod: "url",
+        },
       ],
     }),
     "</NOVA_IMPLEMENTATION_PLAN>",
@@ -219,6 +279,23 @@ test("implementation plans parse bounded steps and ignore forward dependencies",
   assert.deepEqual(parsed.plan.steps[1].dependsOn, ["step-1"]);
   assert.deepEqual(parsed.plan.steps[0].relevantFiles, ["src/auth.ts"]);
   assert.doesNotMatch(parsed.message, /NOVA_IMPLEMENTATION_PLAN/);
+});
+
+test("implementation plans without canonical phase assignments are rejected", () => {
+  const parsed = parseNovaImplementationPlan([
+    "<NOVA_IMPLEMENTATION_PLAN>",
+    JSON.stringify({
+      objective: "Build a project",
+      steps: [
+        { title: "First mission", phase: "Phase 1" },
+        { title: "Second mission", phase: "Phase 2" },
+      ],
+    }),
+    "</NOVA_IMPLEMENTATION_PLAN>",
+  ].join("\n"));
+
+  assert.equal(parsed.plan, null);
+  assert.match(parsed.message, /incomplete or unassigned mission/);
 });
 
 test("implementation approval binds exact proposal, enforces order, and restores progress", async () => {
@@ -346,4 +423,331 @@ test("credit claim: claimNovaCreditRequest and releaseNovaCreditClaim manage cla
   // First claim can now be claimed again
   const reclaimed = await claimNovaCreditRequest(db, "student-claims", "P-CLAIM-1", "claim-abc");
   assert.equal(reclaimed, true);
+});
+
+test("step completion requires PASSED server evidence and persists it; NEEDS_REVIEW never completes", async () => {
+  const db = new FakeDb();
+  const conversation = await getOrCreateNovaConversation(db, "student-evid", "P-EVID-1");
+  const plan = {
+    id: "plan-evid-test",
+    objective: "Add a widget",
+    existingFindings: [],
+    risks: [],
+    expectedOutcome: "Working widget",
+    currentStepId: "step-1",
+    steps: [{
+      id: "step-1",
+      title: "Add widget",
+      explanation: "",
+      technicalObjective: "",
+      relevantFiles: ["src/Widget.tsx"],
+      proposedChanges: [],
+      dependsOn: [],
+      acceptanceCriteria: ["Widget renders"],
+      validationMethod: "Run the workspace",
+      status: "planned",
+    }],
+    updatedAt: new Date().toISOString(),
+  };
+  await saveNovaImplementationPlan(db, "student-evid", "P-EVID-1", conversation.conversationId, plan);
+  await updateNovaImplementationStep(
+    db, "student-evid", "P-EVID-1", conversation.conversationId,
+    "step-1", "awaiting_approval", "proposal-evid", "export function Widget() {}"
+  );
+  await updateNovaImplementationStep(
+    db, "student-evid", "P-EVID-1", conversation.conversationId,
+    "step-1", "approved", "proposal-evid"
+  );
+  await updateNovaImplementationStep(
+    db, "student-evid", "P-EVID-1", conversation.conversationId,
+    "step-1", "executing", "proposal-evid"
+  );
+
+  // NEEDS_REVIEW evidence must never authorize completion.
+  await assert.rejects(
+    updateNovaImplementationStep(
+      db, "student-evid", "P-EVID-1", conversation.conversationId,
+      "step-1", "completed", undefined, undefined,
+      { outcome: "NEEDS_REVIEW", checkedAt: new Date().toISOString(), summary: "", failedChecks: [], unreviewedChecks: [], passedChecks: [] }
+    ),
+    /server-side validation/
+  );
+
+  // Server-generated PASSED evidence completes the step and is persisted.
+  const passedValidation = {
+    outcome: "PASSED",
+    checkedAt: new Date().toISOString(),
+    summary: "Server-side validation passed against saved workspace files.",
+    failedChecks: [],
+    unreviewedChecks: [],
+    passedChecks: ["src/Widget.tsx"],
+  };
+  await updateNovaImplementationStep(
+    db, "student-evid", "P-EVID-1", conversation.conversationId,
+    "step-1", "completed", undefined, undefined, passedValidation
+  );
+
+  const restored = await getOrCreateNovaConversation(db, "student-evid", "P-EVID-1");
+  assert.equal(restored.implementationPlan.steps[0].status, "completed");
+  assert.equal(restored.implementationPlan.steps[0].validation.outcome, "PASSED");
+  assert.equal(restored.implementationPlan.steps[0].validation.passedChecks[0], "src/Widget.tsx");
+});
+
+test("submitted evidence persists against the exact step and is restored as Submitted (never Approved)", async () => {
+  const db = new FakeDb();
+  const conversation = await getOrCreateNovaConversation(db, "student-evid2", "P-EVID-2");
+  const plan = {
+    id: "plan-evid2",
+    objective: "Build a widget",
+    existingFindings: [],
+    risks: [],
+    expectedOutcome: "Widget",
+    currentStepId: "step-1",
+    steps: [{
+      id: "step-1",
+      title: "Build widget",
+      explanation: "",
+      technicalObjective: "",
+      relevantFiles: ["src/Widget.tsx"],
+      proposedChanges: [],
+      dependsOn: [],
+      acceptanceCriteria: ["Widget renders"],
+      validationMethod: "",
+      status: "executing",
+    }],
+    updatedAt: new Date().toISOString(),
+  };
+  await saveNovaImplementationPlan(db, "student-evid2", "P-EVID-2", conversation.conversationId, plan);
+
+  const evidence = {
+    type: "github",
+    value: "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8",
+    submittedAt: new Date().toISOString(),
+    reviewStatus: "submitted",
+    feedback: "Commit SHA recorded.",
+  };
+  await persistNovaStepEvidence(db, "student-evid2", "P-EVID-2", conversation.conversationId, "step-1", evidence);
+
+  // Evidence persists against the exact step and refresh restores it.
+  const step = await getNovaImplementationStep(db, "student-evid2", "P-EVID-2", conversation.conversationId, "step-1");
+  assert.ok(step);
+  assert.equal(step.evidence?.type, "github");
+  assert.equal(step.evidence?.value, "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8");
+  assert.equal(step.evidence?.reviewStatus, "submitted");
+  // Evidence alone must not mark the step completed.
+  assert.equal(step.status, "executing");
+});
+
+test("external-IDE evidence submission works without internal workspace files and never auto-approves", async () => {
+  const db = new FakeDb();
+  const conversation = await getOrCreateNovaConversation(db, "student-ext1", "P-EXT-1");
+  const plan = {
+    id: "plan-ext1",
+    objective: "Build a product",
+    existingFindings: [],
+    risks: [],
+    expectedOutcome: "Product",
+    currentStepId: "step-1",
+    steps: [{
+      id: "step-1",
+      title: "Define MVP",
+      explanation: "Requirements before building.",
+      technicalObjective: "Set MVP scope",
+      relevantFiles: [],
+      proposedChanges: [],
+      dependsOn: [],
+      acceptanceCriteria: ["Target user identified", "MVP features prioritized"],
+      validationMethod: "",
+      status: "executing",
+    }],
+    updatedAt: new Date().toISOString(),
+  };
+  await saveNovaImplementationPlan(db, "student-ext1", "P-EXT-1", conversation.conversationId, plan);
+
+  // No workspace files exist at all; submission still succeeds.
+  const evidence = {
+    type: "notes",
+    value: "I identified students as the target user and prioritized two MVP features.",
+    submittedAt: new Date().toISOString(),
+    reviewStatus: "submitted",
+    feedback: "Evidence recorded as submitted.",
+  };
+  await persistNovaStepEvidence(db, "student-ext1", "P-EXT-1", conversation.conversationId, "step-1", evidence);
+
+  const step = await getNovaImplementationStep(db, "student-ext1", "P-EXT-1", conversation.conversationId, "step-1");
+  assert.ok(step);
+  assert.equal(step.evidence?.reviewStatus, "submitted");
+  // Submission alone must never complete or advance the mission.
+  assert.equal(step.status, "executing");
+  const after = await getOrCreateNovaConversation(db, "student-ext1", "P-EXT-1");
+  assert.equal(after.implementationPlan.steps[0].status, "executing");
+  assert.equal(after.implementationPlan.currentStepId, "step-1");
+});
+
+test("review: insufficient evidence does not approve", async () => {
+  const evidence = {
+    type: "notes",
+    value: "I did some work on the project.",
+    submittedAt: new Date().toISOString(),
+    reviewStatus: "submitted",
+  };
+  const step = {
+    id: "step-1",
+    title: "MVP",
+    explanation: "",
+    technicalObjective: "",
+    relevantFiles: [],
+    proposedChanges: [],
+    dependsOn: [],
+    acceptanceCriteria: ["Target user identified", "MVP features prioritized"],
+    validationMethod: "",
+    status: "executing",
+  };
+  const verdict = reviewNovaStepEvidence(step, evidence);
+  assert.equal(verdict.reviewStatus, "more_evidence");
+  assert.notEqual(verdict.reviewStatus, "approved");
+});
+
+test("review: genuine review approves a mission when all acceptance criteria are addressed", async () => {
+  const evidence = {
+    type: "notes",
+    value: "Target user is students. The main problem is onboarding. MVP features are login and dashboard, prioritized as stated.",
+    submittedAt: new Date().toISOString(),
+    reviewStatus: "submitted",
+  };
+  const step = {
+    id: "step-1",
+    title: "MVP",
+    explanation: "",
+    technicalObjective: "",
+    relevantFiles: [],
+    proposedChanges: [],
+    dependsOn: [],
+    acceptanceCriteria: ["Target user identified", "MVP features prioritized"],
+    validationMethod: "",
+    status: "executing",
+  };
+  const verdict = reviewNovaStepEvidence(step, evidence);
+  assert.equal(verdict.reviewStatus, "approved");
+});
+
+test("review: genuine review can request changes when only some criteria are met", async () => {
+  const evidence = {
+    type: "notes",
+    value: "The target user is students.",
+    submittedAt: new Date().toISOString(),
+    reviewStatus: "submitted",
+  };
+  const step = {
+    id: "step-1",
+    title: "MVP",
+    explanation: "",
+    technicalObjective: "",
+    relevantFiles: [],
+    proposedChanges: [],
+    dependsOn: [],
+    acceptanceCriteria: ["Target user identified", "MVP features prioritized"],
+    validationMethod: "",
+    status: "executing",
+  };
+  const verdict = reviewNovaStepEvidence(step, evidence);
+  assert.equal(verdict.reviewStatus, "changes_required");
+  assert.ok(verdict.missingCriteria.length > 0);
+});
+
+test("review: an uninspectable GitHub SHA / URL is never approved", async () => {
+  const step = {
+    id: "step-1",
+    title: "Build",
+    explanation: "",
+    technicalObjective: "",
+    relevantFiles: [],
+    proposedChanges: [],
+    dependsOn: [],
+    acceptanceCriteria: ["App deploys"],
+    validationMethod: "",
+    status: "executing",
+  };
+  const github = {
+    type: "github",
+    value: "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8",
+    submittedAt: new Date().toISOString(),
+    reviewStatus: "submitted",
+  };
+  const url = {
+    type: "url",
+    value: "https://example-app.vercel.app",
+    submittedAt: new Date().toISOString(),
+    reviewStatus: "submitted",
+  };
+  assert.equal(reviewNovaStepEvidence(step, github).reviewStatus, "unable_to_verify");
+  assert.equal(reviewNovaStepEvidence(step, url).reviewStatus, "unable_to_verify");
+});
+
+test("only approved missions advance progress on completion", async () => {
+  const db = new FakeDb();
+  const conversation = await getOrCreateNovaConversation(db, "student-adv", "P-ADV-1");
+  const plan = {
+    id: "plan-adv",
+    objective: "Build",
+    existingFindings: [],
+    risks: [],
+    expectedOutcome: "Product",
+    currentStepId: "step-1",
+    steps: [
+      {
+        id: "step-1",
+        title: "MVP",
+        explanation: "",
+        technicalObjective: "",
+        relevantFiles: [],
+        proposedChanges: [],
+        dependsOn: [],
+        acceptanceCriteria: ["Target user identified"],
+        validationMethod: "",
+        status: "executing",
+      },
+      {
+        id: "step-2",
+        title: "Design",
+        explanation: "",
+        technicalObjective: "",
+        relevantFiles: [],
+        proposedChanges: [],
+        dependsOn: ["step-1"],
+        acceptanceCriteria: ["Wireframes mapped"],
+        validationMethod: "",
+        status: "planned",
+      },
+    ],
+    updatedAt: new Date().toISOString(),
+  };
+  await saveNovaImplementationPlan(db, "student-adv", "P-ADV-1", conversation.conversationId, plan);
+
+  // Submitting evidence does not advance progress.
+  await persistNovaStepEvidence(db, "student-adv", "P-ADV-1", conversation.conversationId, "step-1", {
+    type: "notes",
+    value: "Target user is students.",
+    submittedAt: new Date().toISOString(),
+    reviewStatus: "submitted",
+  });
+  let after = await getOrCreateNovaConversation(db, "student-adv", "P-ADV-1");
+  assert.equal(after.implementationPlan.currentStepId, "step-1");
+
+  // Approved + completed advances the roadmap to the eligible next step.
+  const validation = {
+    outcome: "PASSED",
+    checkedAt: new Date().toISOString(),
+    summary: "Approved by review.",
+    failedChecks: [],
+    unreviewedChecks: [],
+    passedChecks: ["Target user identified"],
+  };
+  await updateNovaImplementationStep(
+    db, "student-adv", "P-ADV-1", conversation.conversationId,
+    "step-1", "completed", undefined, undefined, validation
+  );
+  after = await getOrCreateNovaConversation(db, "student-adv", "P-ADV-1");
+  assert.equal(after.implementationPlan.steps[0].status, "completed");
+  assert.equal(after.implementationPlan.currentStepId, "step-2");
 });

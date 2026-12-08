@@ -232,23 +232,43 @@ function actualJourneySummary(doc: Record<string, unknown> | null): Record<strin
   const deploy = objectRecord(phases.deploy);
   const discover = objectRecord(phases.discover);
   const research = objectRecord(phases.research);
+  const designSketches = Array.isArray(design.sketches)
+    ? design.sketches.slice(0, 12).map((sketch: unknown) => {
+        const item = objectRecord(sketch);
+        return {
+          screenName: safeText(item.screenName, 160),
+          notes: safeText(item.notes, 600),
+          hasUploadedImage: Boolean(item.imageUrl),
+        };
+      })
+    : [];
   const test = objectRecord(phases.test);
   const persistedPhase = readPersistedJourneyPhase(doc);
   return {
     currentPhase: persistedPhase.step,
     currentPhaseName: persistedPhase.phase,
     status: safeText(doc.status, 80) || "in_progress",
-    discover: discover.completed ? { completed: true } : null,
+    discover: {
+      completed: Boolean(discover.completed),
+      score: typeof discover.score === "number" ? discover.score : null,
+      quizAnswers: safeProjectValue(
+        discover.quizAnswers && typeof discover.quizAnswers === "object" ? discover.quizAnswers : {}
+      ),
+    },
     research: {
       sources: safeProjectValue(Array.isArray(research.sources) ? research.sources.slice(0, 12) : []),
+      answers: safeProjectValue(research.answers && typeof research.answers === "object" ? research.answers : {}),
       checklist: safeProjectValue(Array.isArray(research.checklist) ? research.checklist.slice(0, 12) : []),
+      attachedResources: safeProjectValue(Array.isArray(research.attachedResources) ? research.attachedResources.slice(0, 12) : []),
     },
     design: {
       productGoal: safeText(design.productGoal),
       selectedUsers: safeProjectValue(Array.isArray(design.selectedUsers) ? design.selectedUsers.slice(0, 12) : []),
       customUserRole: safeText(design.customUserRole, 200),
+      userImportance: safeText(design.userImportance, 600),
       v1Features: safeProjectValue(Array.isArray(design.v1Features) ? design.v1Features.slice(0, 12) : []),
       screens: safeProjectValue(Array.isArray(design.screens) ? design.screens.slice(0, 12) : []),
+      sketches: designSketches,
       journeySteps: safeProjectValue(Array.isArray(design.journeySteps) ? design.journeySteps.slice(0, 12) : []),
       designDecisions: safeText(design.designDecisions, 600),
     },
@@ -395,9 +415,23 @@ export async function buildNovaProjectContext(
     problemTitle: safeText(problem.title, 500),
     problemDescription: safeText(problem.problemStatement, 2_000),
     category: safeText(problem.category, 120),
+    discoveryBrief: safeProjectValue(problem.relatedInformation || {}),
+    discoveryAnswers: journey?.discover || null,
+    researchFindings: journey?.research || null,
+    productDesign: journey?.design || null,
+    architecturePlan: journey?.plan || null,
     authoredBuildObjective: safeText(problem.build?.objective || workspace.buildObjective, 1_000),
-    authoredRequirements: safeProjectValue(problem.build?.tasks?.flatMap((task) => task.requirements || []).slice(0, 30) || []),
+    authoredRequirements: safeProjectValue(problem.build?.tasks?.slice(0, 30).map((task) => ({
+      id: task.id,
+      title: task.title,
+      description: task.description,
+      requirements: task.requirements,
+      validationCriteria: task.validationCriteria,
+      dependsOn: task.dependsOn,
+    })) || []),
+    validationCriteria: safeProjectValue(problem.build?.validationCriteria || []),
     constraints: safeProjectValue(problem.build?.constraints?.slice(0, 20) || workspace.constraints.slice(0, 20)),
+    projectHints: safeProjectValue(problem.build?.hints || []),
     expectedOutcome: safeText(problem.build?.expectedOutcome || workspace.expectedOutcome, 1_000),
     persistedJourney: journey,
   };

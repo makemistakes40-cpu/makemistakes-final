@@ -11,6 +11,59 @@ export type ImplementationStepStatus =
   | "blocked"
   | "rejected";
 
+export type StepValidationOutcome = "PASSED" | "FAILED" | "NEEDS_REVIEW";
+
+export interface NovaStepValidation {
+  outcome: StepValidationOutcome;
+  checkedAt: string;
+  summary: string;
+  failedChecks: string[];
+  unreviewedChecks: string[];
+  passedChecks: string[];
+}
+
+/** Evidence a student submits for a step (e.g. commit SHA, deploy URL, notes). */
+export type NovaStepEvidenceType = "github" | "url" | "notes";
+
+export type NovaStepReviewStatus =
+  | "not_submitted"
+  | "submitted"
+  | "under_review"
+  | "approved"
+  | "changes_required"
+  | "more_evidence"
+  | "unable_to_verify";
+
+export interface NovaStepEvidence {
+  type: NovaStepEvidenceType;
+  value: string;
+  submittedAt: string;
+  /** Server-side review outcome. Never set to "approved" by evidence alone. */
+  reviewStatus: NovaStepReviewStatus;
+  /** Human-readable feedback from the review path (optional until review runs). */
+  feedback?: string;
+}
+
+/** Professional roles introduced by the role-based product-development framework. */
+export const PROFESSIONAL_ROLES = [
+  "Product Manager",
+  "Business Analyst",
+  "UI/UX Designer",
+  "Software Architect",
+  "Database Engineer",
+  "Frontend Developer",
+  "Backend Developer",
+  "Mobile Developer",
+  "Integration Engineer",
+  "QA Engineer",
+  "Security Engineer",
+  "DevOps Engineer",
+  "Product Owner",
+  "Product Analyst",
+] as const;
+
+export type ProfessionalRole = (typeof PROFESSIONAL_ROLES)[number] | string;
+
 export type NovaImplementationStep = {
   id: string;
   title: string;
@@ -24,6 +77,18 @@ export type NovaImplementationStep = {
   status: ImplementationStepStatus;
   proposalId?: string;
   proposalHash?: string;
+  /** Server-side validation record. Only ever set by the server validation path. */
+  validation?: NovaStepValidation;
+  /** Professional role responsible for this task (from the role framework). */
+  role?: ProfessionalRole;
+  /** Phase heading under which this task appears (e.g. "Product Strategy"). */
+  phase?: string;
+  /** What the student must deliver (submission target). */
+  deliverables?: string[];
+  /** How the deliverable should be submitted (e.g. github, upload, url). */
+  submissionMethod?: string;
+  /** Evidence submitted by the student for this step (server-persisted). */
+  evidence?: NovaStepEvidence;
 };
 
 export type NovaImplementationPlan = {
@@ -39,6 +104,20 @@ export type NovaImplementationPlan = {
 
 const PLAN_BLOCK = /<NOVA_IMPLEMENTATION_PLAN>\s*([\s\S]*?)\s*<\/NOVA_IMPLEMENTATION_PLAN>/i;
 const SAFE_RELATIVE_PATH = /^(?!\/)(?!.*(?:^|\/)\.\.?\/)[A-Za-z0-9._@+-]+(?:\/[A-Za-z0-9._@+-]+)*$/;
+const PLAN_PHASES = new Set([
+  "product strategy",
+  "product design",
+  "technical architecture",
+  "product development",
+  "quality and security",
+  "deployment and operations",
+  "product launch and improvement",
+]);
+const SUBMISSION_METHODS = new Set(["github", "upload", "url", "screenshot"]);
+
+function normalizePlanPhase(value: string): string {
+  return value.replace(/&/g, "and").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
 
 function boundedText(value: unknown, limit: number): string {
   if (typeof value !== "string") return "";
@@ -86,25 +165,68 @@ export function parseNovaImplementationPlan(response: string): {
   }
 
   const candidate = value as Record<string, unknown>;
-  const rawSteps = Array.isArray(candidate.steps) ? candidate.steps.slice(0, 10) : [];
+  const rawSteps = Array.isArray(candidate.steps) ? candidate.steps : [];
+  if (rawSteps.length < 2 || rawSteps.length > 8) {
+    return {
+      message: response.replace(PLAN_BLOCK, "[Nova's structured plan must contain 2–8 missions.]").trim(),
+      plan: null,
+    };
+  }
+  let hasInvalidStep = false;
   const steps: NovaImplementationStep[] = rawSteps.flatMap((rawStep, index) => {
-    if (!rawStep || typeof rawStep !== "object" || Array.isArray(rawStep)) return [];
+    if (!rawStep || typeof rawStep !== "object" || Array.isArray(rawStep)) {
+      hasInvalidStep = true;
+      return [];
+    }
     const step = rawStep as Record<string, unknown>;
     const title = boundedText(step.title, 160);
-    if (!title) return [];
+    const explanation = boundedText(step.explanation, 700);
+    const technicalObjective = boundedText(step.technicalObjective, 500);
+    const proposedChanges = boundedList(step.proposedChanges, 8, 320);
+    const acceptanceCriteria = boundedList(step.acceptanceCriteria, 8, 240);
+    const validationMethod = boundedText(step.validationMethod, 400);
+    const role = boundedText(step.role, 60);
+    const phase = boundedText(step.phase, 80);
+    const deliverables = boundedList(step.deliverables, 6, 200);
+    const submissionMethod = boundedText(step.submissionMethod, 60).toLowerCase();
+    if (
+      !title ||
+      !explanation ||
+      !technicalObjective ||
+      !proposedChanges.length ||
+      !acceptanceCriteria.length ||
+      !validationMethod ||
+      !role ||
+      !PLAN_PHASES.has(normalizePlanPhase(phase)) ||
+      !deliverables.length ||
+      !SUBMISSION_METHODS.has(submissionMethod)
+    ) {
+      hasInvalidStep = true;
+      return [];
+    }
     return [{
       id: `step-${index + 1}`,
       title,
-      explanation: boundedText(step.explanation, 700),
-      technicalObjective: boundedText(step.technicalObjective, 500),
+      explanation,
+      technicalObjective,
       relevantFiles: safeFiles(step.relevantFiles),
-      proposedChanges: boundedList(step.proposedChanges, 8, 320),
+      proposedChanges,
       dependsOn: boundedList(step.dependsOn, 10, 40),
-      acceptanceCriteria: boundedList(step.acceptanceCriteria, 8, 240),
-      validationMethod: boundedText(step.validationMethod, 400),
+      acceptanceCriteria,
+      validationMethod,
+      role,
+      phase,
+      deliverables,
+      submissionMethod,
       status: "planned",
     }];
   });
+  if (hasInvalidStep || steps.length !== rawSteps.length) {
+    return {
+      message: response.replace(PLAN_BLOCK, "[Nova's structured plan contains an incomplete or unassigned mission.]").trim(),
+      plan: null,
+    };
+  }
   const stepIds = new Set(steps.map((step) => step.id));
   for (const [index, step] of steps.entries()) {
     step.dependsOn = step.dependsOn.filter((dependency) => {

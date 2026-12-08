@@ -14,11 +14,11 @@ function renderInline(text: string): ReactNode[] {
     const token = match[0];
     const content = token.slice(token.startsWith("**") ? 2 : 1, token.startsWith("**") ? -2 : -1);
     if (token.startsWith("**")) {
-      parts.push(<strong key={match.index} className="font-semibold text-zinc-100">{content}</strong>);
+      parts.push(<strong key={match.index} className="font-semibold text-zinc-900">{content}</strong>);
     } else if (token.startsWith("`")) {
-      parts.push(<code key={match.index} className="rounded bg-black/40 px-1 py-0.5 font-mono text-[0.92em] text-emerald-200">{content}</code>);
+      parts.push(<code key={match.index} className="rounded bg-emerald-50 px-1 py-0.5 font-mono text-[0.92em] text-emerald-800">{content}</code>);
     } else {
-      parts.push(<em key={match.index} className="italic text-zinc-200">{content}</em>);
+      parts.push(<em key={match.index} className="italic text-zinc-700">{content}</em>);
     }
     cursor = match.index + token.length;
   }
@@ -39,10 +39,10 @@ export function highlightCode(code: string): ReactNode[] {
     const className = token.startsWith("//") || token.startsWith("/*")
       ? "text-zinc-500 italic"
       : /^["'`]/.test(token)
-        ? "text-amber-200"
+        ? "text-amber-700"
         : /^\d/.test(token)
-          ? "text-purple-300"
-          : "text-sky-300";
+          ? "text-purple-700"
+          : "text-sky-700";
     result.push(<span key={match.index} className={className}>{token}</span>);
     cursor = match.index + token.length;
   }
@@ -65,20 +65,20 @@ function CodeBlock({ code, language }: { code: string; language: string }) {
   };
 
   return (
-    <section className="my-3 overflow-hidden rounded-md border border-zinc-700/70 bg-[#080A09]" aria-label={`${language || "Code"} block`}>
-      <header className="flex items-center justify-between border-b border-zinc-800 px-3 py-1.5">
+    <section className="my-3 overflow-hidden rounded-md border border-zinc-200 bg-white" aria-label={`${language || "Code"} block`}>
+      <header className="flex items-center justify-between border-b border-zinc-200 bg-zinc-50 px-3 py-1.5">
         <span className="text-[10px] font-medium uppercase tracking-wide text-zinc-500">{language || "Code"}</span>
         <button
           type="button"
           onClick={() => void copyCode()}
-          className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-[10px] text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline focus-visible:outline-1 focus-visible:outline-emerald-500"
+          className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-[10px] text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline focus-visible:outline-1 focus-visible:outline-emerald-500"
           aria-label={copied ? "Code copied" : "Copy code"}
         >
-          {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+          {copied ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
           {copied ? "Copied" : "Copy"}
         </button>
       </header>
-      <pre className="max-h-64 overflow-auto p-3 text-[11px] leading-5 text-zinc-200">
+      <pre className="max-h-64 overflow-auto p-3 text-[11px] leading-5 text-zinc-800">
         <code className="font-mono">{highlightCode(code)}</code>
       </pre>
     </section>
@@ -125,7 +125,7 @@ export function NovaMessageContent({
       const level = heading?.[1].length || 3;
       const Tag = level <= 2 ? "h3" : "h4";
       blocks.push(
-        <Tag key={`heading-${index}`} className="mb-1.5 mt-3 first:mt-0 text-[12px] font-semibold text-zinc-100">
+        <Tag key={`heading-${index}`} className="mb-1.5 mt-3 first:mt-0 text-[12px] font-semibold text-zinc-900">
           {renderInline(heading?.[2] || boldHeading?.[1] || labelHeading?.[1] || "")}
         </Tag>
       );
@@ -134,7 +134,7 @@ export function NovaMessageContent({
     }
 
     if (/^\s*(?:[-*_]\s*){3,}$/.test(line)) {
-      blocks.push(<hr key={`rule-${index}`} className="my-3 border-zinc-700/80" />);
+      blocks.push(<hr key={`rule-${index}`} className="my-3 border-zinc-200" />);
       index++;
       continue;
     }
@@ -153,7 +153,7 @@ export function NovaMessageContent({
       blocks.push(
         <List
           key={`list-${index}`}
-          className={`my-2 space-y-1 pl-5 text-[12px] leading-relaxed text-zinc-300 ${ordered ? "list-decimal" : "list-disc marker:text-emerald-500"}`}
+          className={`my-2 space-y-1 pl-5 text-[12px] leading-relaxed text-zinc-700 ${ordered ? "list-decimal" : "list-disc marker:text-emerald-600"}`}
         >
           {items.map((item, itemIndex) => <li key={`${index}-${itemIndex}`} className="pl-0.5">{renderInline(item)}</li>)}
         </List>
@@ -174,7 +174,7 @@ export function NovaMessageContent({
       index++;
     }
     blocks.push(
-      <p key={`paragraph-${index}`} className="my-1.5 text-[12px] leading-[1.65] text-zinc-300">
+      <p key={`paragraph-${index}`} className="my-1.5 text-[12px] leading-[1.65] text-zinc-700">
         {renderInline(paragraph.join(" "))}
       </p>
     );

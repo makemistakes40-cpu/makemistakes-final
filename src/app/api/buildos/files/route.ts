@@ -3,7 +3,6 @@ import fs from "fs";
 import path from "path";
 import { workspaceDir } from "@/lib/buildos/paths";
 import {
-  copyTemplateToWorkspace,
   createWorkspaceFile,
   createWorkspaceFolder,
   deleteWorkspaceFile,
@@ -13,6 +12,14 @@ import {
   writeWorkspaceTextFile,
 } from "@/lib/buildos/files";
 import { upsertWorkspaceMeta } from "@/lib/buildos/workspaceService";
+import {
+  loadDurableFiles,
+  hydrateWorkspaceFromFiles,
+  saveDurableFile,
+  deleteDurableFile,
+  renameDurableFile,
+  RevisionConflictError,
+} from "@/lib/buildos/persistence";
 import { getAuthenticatedIdentity } from "@/lib/security/sessionIdentity";
 import { requireOwnedWorkspace } from "@/lib/security/workspaceOwnership";
 import { recordNovaActivity } from "@/lib/nova/activity";
@@ -28,9 +35,16 @@ function bad(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status });
 }
 
-function ensureWorkspaceFilesPresent(root: string) {
-  if (!fs.existsSync(path.join(root, "package.json"))) {
-    copyTemplateToWorkspace(root);
+/**
+ * If the local workspace is missing (cold cache), hydrate it from durable
+ * storage. Never template over saved student work.
+ */
+async function hydrateLocalWorkspace(userId: string, problemId: string) {
+  const root = workspaceDir(userId, problemId);
+  if (fs.existsSync(path.join(root, "package.json"))) return;
+  const durable = await loadDurableFiles(userId, problemId);
+  if (Object.keys(durable).length > 0) {
+    hydrateWorkspaceFromFiles(root, durable);
   }
 }
 
@@ -47,7 +61,7 @@ export async function GET(req: Request) {
 
     const { userId } = await requireOwnedWorkspace(identity, problemId);
     const root = workspaceDir(userId, problemId);
-    ensureWorkspaceFilesPresent(root);
+    await hydrateLocalWorkspace(userId, problemId);
 
     if (filePath) {
       let content = readWorkspaceTextFile(root, filePath);
@@ -109,7 +123,7 @@ export async function PUT(req: Request) {
 
     const { userId } = await requireOwnedWorkspace(identity, problemId);
     const root = workspaceDir(userId, problemId);
-    ensureWorkspaceFilesPresent(root);
+    await hydrateLocalWorkspace(userId, problemId);
     if (body.source === "nova_approved") {
       const db = await getDb();
       if (await hasNovaImplementationPlan(db, userId, problemId)) {
@@ -140,6 +154,21 @@ export async function PUT(req: Request) {
       unchanged = false;
     }
     writeWorkspaceTextFile(root, filePath, content);
+    // Persist durably first — hard-fail before reporting success. Never fall
+    // back to claiming a save without a MongoDB acknowledgement.
+    const expectedRevision =
+      typeof body.expectedRevision === "number" ? body.expectedRevision : undefined;
+    try {
+      await saveDurableFile(userId, problemId, filePath, content, expectedRevision);
+    } catch (err) {
+      if (err instanceof RevisionConflictError) {
+        return NextResponse.json({ error: err.message }, { status: 409 });
+      }
+      return NextResponse.json(
+        { error: (err as Error).message },
+        { status: 500 }
+      );
+    }
     await upsertWorkspaceMeta({ userId, problemId, status: "ready" });
     if (!unchanged) {
       const source = body.source === "nova_approved" ? "proposal_approved" : "file_saved";
@@ -180,7 +209,7 @@ export async function POST(req: Request) {
 
     const { userId } = await requireOwnedWorkspace(identity, problemId);
     const root = workspaceDir(userId, problemId);
-    ensureWorkspaceFilesPresent(root);
+    await hydrateLocalWorkspace(userId, problemId);
 
     if (isFolder) {
       createWorkspaceFolder(root, filePath);
@@ -196,6 +225,14 @@ export async function POST(req: Request) {
     }
 
     createWorkspaceFile(root, filePath, content);
+    try {
+      await saveDurableFile(userId, problemId, filePath, content);
+    } catch (err) {
+      return NextResponse.json(
+        { error: (err as Error).message },
+        { status: 500 }
+      );
+    }
     await upsertWorkspaceMeta({ userId, problemId, status: "ready" });
     await recordNovaActivity({
       userId,
@@ -231,9 +268,17 @@ export async function PATCH(req: Request) {
 
     const { userId } = await requireOwnedWorkspace(identity, problemId);
     const root = workspaceDir(userId, problemId);
-    ensureWorkspaceFilesPresent(root);
+    await hydrateLocalWorkspace(userId, problemId);
 
     renameWorkspaceFile(root, oldPath, newPath);
+    try {
+      await renameDurableFile(userId, problemId, oldPath, newPath);
+    } catch (err) {
+      return NextResponse.json(
+        { error: (err as Error).message },
+        { status: 500 }
+      );
+    }
     await upsertWorkspaceMeta({ userId, problemId, status: "ready" });
     await recordNovaActivity({
       userId,
@@ -267,8 +312,16 @@ export async function DELETE(req: Request) {
 
     const { userId } = await requireOwnedWorkspace(identity, problemId);
     const root = workspaceDir(userId, problemId);
-    ensureWorkspaceFilesPresent(root);
+    await hydrateLocalWorkspace(userId, problemId);
     deleteWorkspaceFile(root, filePath);
+    try {
+      await deleteDurableFile(userId, problemId, filePath);
+    } catch (err) {
+      return NextResponse.json(
+        { error: (err as Error).message },
+        { status: 500 }
+      );
+    }
     await upsertWorkspaceMeta({ userId, problemId, status: "ready" });
     await recordNovaActivity({
       userId,
