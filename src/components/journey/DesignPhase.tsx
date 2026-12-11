@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -96,6 +96,44 @@ const EMPTY_SKETCHES: SketchItem[] = [
   { id: "sk3", screenLabel: "Screen 3", imageUrl: null },
 ];
 
+export interface PersistDesignResult {
+  ok: boolean;
+  error?: string;
+}
+
+function hasMeaningfulDesignData(dData: unknown): boolean {
+  if (!dData || typeof dData !== "object") return false;
+  const record = dData as Record<string, unknown>;
+  return Boolean(
+    (typeof record.productGoal === "string" && record.productGoal.trim().length > 0) ||
+      (Array.isArray(record.selectedUsers) && record.selectedUsers.length > 0) ||
+      (typeof record.userImportance === "string" && record.userImportance.trim().length > 0) ||
+      (Array.isArray(record.v1Features) && record.v1Features.length > 0) ||
+      (Array.isArray(record.screens) && record.screens.length > 0) ||
+      (Array.isArray(record.journeySteps) && record.journeySteps.length > 0) ||
+      (Array.isArray(record.sketches) && record.sketches.length > 0) ||
+      (typeof record.designDecisions === "string" && record.designDecisions.trim().length > 0)
+  );
+}
+
+/**
+ * Determine whether the GET /api/journey/user-data payload contains a genuinely
+ * persisted Design phase rather than a server-merged default placeholder.
+ */
+export function isServerDesignPersisted(json: unknown): boolean {
+  if (!json || typeof json !== "object") return false;
+  const record = json as Record<string, unknown>;
+  if (record.persistedPhases && typeof record.persistedPhases === "object") {
+    if (Array.isArray(record.persistedPhases)) {
+      return record.persistedPhases.includes("design");
+    }
+    return Boolean((record.persistedPhases as Record<string, unknown>).design);
+  }
+  if (record.exists === false) return false;
+  const phases = record.phases as Record<string, unknown> | undefined;
+  return hasMeaningfulDesignData(phases?.design);
+}
+
 export default function DesignPhase({
   onComplete,
   onBackToJourney,
@@ -136,6 +174,10 @@ export default function DesignPhase({
 
   // Save Progress State
   const [isSaved, setIsSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const isSavingRef = useRef(false);
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Beginner AI prompt suggestion state
   const [copiedPromptType, setCopiedPromptType] = useState<string | null>(null);
@@ -194,6 +236,11 @@ export default function DesignPhase({
     setSketches(EMPTY_SKETCHES);
     setDesignDecisions("");
     setIsSaved(false);
+    setSaveError(null);
+    if (savedTimerRef.current) {
+      clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = null;
+    }
 
     if (!pid) return;
 
@@ -205,7 +252,7 @@ export default function DesignPhase({
         if (res.ok) {
           const json = await res.json();
           const dData = json?.phases?.design;
-          if (isSubscribed && dData) {
+          if (isSubscribed && dData && isServerDesignPersisted(json)) {
             setProductGoal(dData.productGoal || "");
             setSelectedUsers(Array.isArray(dData.selectedUsers) ? dData.selectedUsers : []);
             setUserImportance(dData.userImportance || "");
@@ -221,7 +268,7 @@ export default function DesignPhase({
         console.warn("[DesignPhase] Server load warning:", err);
       }
 
-      // Fallback to local storage
+      // Fallback to local storage when no real Design phase is persisted on server
       if (storageKey) {
         try {
           const saved = localStorage.getItem(storageKey);
@@ -244,11 +291,27 @@ export default function DesignPhase({
 
     return () => {
       isSubscribed = false;
+      if (savedTimerRef.current) {
+        clearTimeout(savedTimerRef.current);
+        savedTimerRef.current = null;
+      }
     };
   }, [pid, effectiveUserId, storageKey]);
 
-  const persistData = () => {
-    if (!pid) return;
+  const persistData = async (): Promise<PersistDesignResult> => {
+    if (!pid) {
+      const message = "Missing problem ID. Unable to save your design.";
+      setSaveError(message);
+      return { ok: false, error: message };
+    }
+    if (isSavingRef.current) {
+      return { ok: false, error: "Save already in progress." };
+    }
+
+    isSavingRef.current = true;
+    setIsSaving(true);
+    setSaveError(null);
+
     const payload = {
       productGoal,
       selectedUsers,
@@ -266,22 +329,63 @@ export default function DesignPhase({
       } catch {}
     }
 
-    fetch("/api/journey/user-data", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        userId: effectiveUserId,
-        problemId: pid,
-        phase: "design",
-        data: payload,
-      }),
-    }).catch((err) => console.warn("[DesignPhase] Server save warning:", err));
+    try {
+      const res = await fetch("/api/journey/user-data", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: effectiveUserId,
+          problemId: pid,
+          phase: "design",
+          data: payload,
+        }),
+      });
+
+      const json = await res.json().catch(() => null);
+      if (!res.ok || json?.success !== true) {
+        const message =
+          (json && typeof json.error === "string" && json.error.trim()) ||
+          `Unable to save your design (HTTP ${res.status}). Your draft is saved locally — please try again.`;
+        setSaveError(message);
+        return { ok: false, error: message };
+      }
+
+      return { ok: true };
+    } catch (err) {
+      console.warn("[DesignPhase] Server save warning:", err);
+      const message =
+        "Network error while saving your design. Your draft is saved locally — please check your connection and try again.";
+      setSaveError(message);
+      return { ok: false, error: message };
+    } finally {
+      isSavingRef.current = false;
+      setIsSaving(false);
+    }
   };
 
-  const handleSaveProgress = () => {
-    persistData();
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 2500);
+  const handleSaveProgress = async () => {
+    if (isSavingRef.current) return;
+    if (savedTimerRef.current) {
+      clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = null;
+    }
+    setIsSaved(false);
+    const result = await persistData();
+    if (result.ok) {
+      setIsSaved(true);
+      savedTimerRef.current = setTimeout(() => {
+        setIsSaved(false);
+        savedTimerRef.current = null;
+      }, 2500);
+    }
+  };
+
+  const handleCompleteDesign = async () => {
+    if (!isAllValid || isSavingRef.current) return;
+    const result = await persistData();
+    if (result.ok) {
+      onComplete();
+    }
   };
 
   // Section 2: Core User Chip Toggle
@@ -437,13 +541,28 @@ export default function DesignPhase({
             <span>← Back to Journey</span>
           </Link>
 
-          <button
-            onClick={handleSaveProgress}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-mono font-semibold text-zinc-700 shadow-sm transition-all cursor-pointer"
-          >
-            <BookmarkCheck className="h-3.5 w-3.5 text-teal-700" />
-            <span>{isSaved ? "Design Saved!" : "Save Progress"}</span>
-          </button>
+          <div className="flex flex-col items-end gap-2">
+            <button
+              type="button"
+              onClick={handleSaveProgress}
+              disabled={isSaving}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border border-zinc-200 bg-white text-xs font-mono font-semibold text-zinc-700 shadow-sm transition-all ${
+                isSaving ? "opacity-60 cursor-not-allowed" : "hover:bg-zinc-50 cursor-pointer"
+              }`}
+            >
+              <BookmarkCheck className="h-3.5 w-3.5 text-teal-700" />
+              <span>{isSaving ? "Saving..." : isSaved ? "Design Saved!" : "Save Progress"}</span>
+            </button>
+            {saveError && (
+              <div
+                role="alert"
+                className="flex items-center gap-1.5 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-1.5 max-w-sm text-right"
+              >
+                <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-600" />
+                <span>{saveError}</span>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -1330,21 +1449,27 @@ export default function DesignPhase({
             </div>
           )}
 
+          {saveError && (
+            <div
+              role="alert"
+              className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 max-w-md w-full text-left flex items-start gap-2"
+            >
+              <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+              <span>{saveError}</span>
+            </div>
+          )}
+
           <button
             type="button"
-            onClick={() => {
-              if (!isAllValid) return;
-              persistData();
-              onComplete();
-            }}
-            disabled={!isAllValid}
+            onClick={handleCompleteDesign}
+            disabled={!isAllValid || isSaving}
             className={`inline-flex items-center gap-3 px-10 py-4 rounded-full font-semibold font-sans text-base transition-all shadow-md ${
-              isAllValid
+              isAllValid && !isSaving
                 ? "bg-teal-800 hover:bg-teal-700 text-white cursor-pointer hover:shadow-lg hover:scale-105"
                 : "bg-zinc-200 text-zinc-400 cursor-not-allowed border border-zinc-300 shadow-none"
             }`}
           >
-            <span>Continue to Planning →</span>
+            <span>{isSaving ? "Saving Design..." : "Continue to Planning →"}</span>
           </button>
         </footer>
       </div>

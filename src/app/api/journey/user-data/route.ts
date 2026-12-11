@@ -86,6 +86,33 @@ const DEFAULT_PHASES = {
   },
 };
 
+const PHASE_KEYS = Object.keys(DEFAULT_PHASES) as Array<keyof typeof DEFAULT_PHASES>;
+
+/**
+ * Determine which phases actually exist in the raw stored MongoDB document
+ * before DEFAULT_PHASES placeholders are merged.
+ */
+function getPersistedPhasesMap(
+  rawPhases: unknown
+): Record<keyof typeof DEFAULT_PHASES, boolean> {
+  const phases =
+    rawPhases && typeof rawPhases === "object" && !Array.isArray(rawPhases)
+      ? (rawPhases as Record<string, unknown>)
+      : {};
+
+  const map = {} as Record<keyof typeof DEFAULT_PHASES, boolean>;
+  for (const key of PHASE_KEYS) {
+    const val = phases[key];
+    map[key] =
+      Object.prototype.hasOwnProperty.call(phases, key) &&
+      val !== null &&
+      val !== undefined &&
+      typeof val === "object" &&
+      !Array.isArray(val);
+  }
+  return map;
+}
+
 /**
  * Compute the maximum unlocked phase based on completed phase data and saved progress.
  *
@@ -202,13 +229,17 @@ export async function GET(req: Request) {
           maxAllowedPhase: 1,
           status: "in_progress",
           phases: DEFAULT_PHASES,
+          persistedPhases: getPersistedPhasesMap(null),
         })
       );
     }
 
+    const rawStoredPhases = journey.phases || {};
+    const persistedPhases = getPersistedPhasesMap(rawStoredPhases);
+
     const mergedPhases = {
       ...DEFAULT_PHASES,
-      ...(journey.phases || {}),
+      ...rawStoredPhases,
     };
 
     const rawPhase = typeof journey.currentPhase === "number" && journey.currentPhase >= 1 ? journey.currentPhase : 1;
@@ -225,6 +256,7 @@ export async function GET(req: Request) {
         maxAllowedPhase,
         status: journey.status || "in_progress",
         phases: redactVercelAccessToken(redactGithubAccessToken(mergedPhases)),
+        persistedPhases,
         lastSavedAt: journey.lastSavedAt || journey.updatedAt,
         lastActivityAt: journey.lastActivityAt || journey.updatedAt,
         updatedAt: journey.updatedAt,
@@ -431,12 +463,26 @@ export async function POST(req: Request) {
       { upsert: true }
     );
 
+    const matchedCount = typeof result?.matchedCount === "number" ? result.matchedCount : 0;
+    const upsertedCount = typeof result?.upsertedCount === "number" ? result.upsertedCount : 0;
+    const didWritePersist =
+      result?.acknowledged !== false && (matchedCount > 0 || upsertedCount > 0);
+
+    if (!didWritePersist) {
+      return applyNoStoreHeaders(
+        NextResponse.json(
+          { success: false, error: "Failed to save journey data" },
+          { status: 500 }
+        )
+      );
+    }
+
     // Pre-Build Preparation: once the Plan phase is saved, kick off the
     // project-specific preparation engine (idempotent, never blocks the save,
     // never fails the journey write). BuildOS consumes the persisted prepared
     // plan; it does not generate a new roadmap on entry.
     let preparing = false;
-    if (phase === "plan" && result?.matchedCount !== 0) {
+    if (phase === "plan" && didWritePersist) {
       try {
         const { runProjectPreparation } = await import("@/lib/nova/preparation");
         const prep = await runProjectPreparation(db, targetUserId, problemId);
@@ -457,7 +503,7 @@ export async function POST(req: Request) {
         currentPhase: setFields.currentPhase || currentPhase || null,
         lastSavedAt: now,
         updatedAt: now,
-        upserted: result.upsertedCount > 0,
+        upserted: upsertedCount > 0,
         preparing,
       })
     );
