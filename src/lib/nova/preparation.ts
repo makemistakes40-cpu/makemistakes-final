@@ -228,10 +228,41 @@ export interface PreparationRecord {
   state: PreparationState;
   planVersion: string;
   error: string | null;
+  missingPrerequisites?: string[];
+  redirectStep?: number | null;
   phasesCovered: string[];
   missionCount: number;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export const PREREQUISITE_STEP_NUMBERS: Record<string, number> = {
+  Discover: 1,
+  Research: 2,
+  Design: 3,
+  Plan: 4,
+};
+
+export function resolvePrerequisiteRedirect(missing: string[]): number | null {
+  for (const phase of ["Discover", "Research", "Design", "Plan"]) {
+    if (missing.includes(phase)) return PREREQUISITE_STEP_NUMBERS[phase];
+  }
+  return null;
+}
+
+export function extractMissingPrerequisitesFromError(error?: string | null): string[] {
+  if (!error || typeof error !== "string") return [];
+  const match = /Missing saved output for prerequisite phase\(s\):\s*([^.]+)\./i.exec(error);
+  if (match) {
+    return match[1]
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => s in PREREQUISITE_STEP_NUMBERS);
+  }
+  if (/No saved journey data was found/i.test(error)) {
+    return ["Discover", "Research", "Design", "Plan"];
+  }
+  return [];
 }
 
 type JourneyPhaseData = Record<string, unknown> | null | undefined;
@@ -332,6 +363,13 @@ export async function getPreparationState(
     .collection(PREPARATION_COLLECTION)
     .findOne({ userId, problemId });
   if (!doc) return null;
+  const missingPrerequisites = Array.isArray(doc.missingPrerequisites)
+    ? (doc.missingPrerequisites as string[])
+    : extractMissingPrerequisitesFromError(doc.error ?? null);
+  const redirectStep =
+    typeof doc.redirectStep === "number"
+      ? doc.redirectStep
+      : resolvePrerequisiteRedirect(missingPrerequisites);
   return {
     userId: doc.userId,
     problemId: doc.problemId,
@@ -339,6 +377,8 @@ export async function getPreparationState(
     state: doc.state,
     planVersion: doc.planVersion || "",
     error: doc.error ?? null,
+    missingPrerequisites,
+    redirectStep,
     phasesCovered: doc.phasesCovered || [],
     missionCount: doc.missionCount || 0,
     createdAt: doc.createdAt,
@@ -576,6 +616,8 @@ async function persistPreparationRecord(
         state: record.state,
         planVersion: record.planVersion,
         error: record.error,
+        missingPrerequisites: record.missingPrerequisites ?? [],
+        redirectStep: record.redirectStep ?? null,
         phasesCovered: record.phasesCovered,
         missionCount: record.missionCount,
         updatedAt: record.updatedAt,
@@ -646,6 +688,8 @@ export async function runProjectPreparation(
   const missingPrerequisites = getMissingPrerequisitePhases(inputs);
   if (missingPrerequisites.length > 0) {
     record.state = "failed";
+    record.missingPrerequisites = missingPrerequisites;
+    record.redirectStep = resolvePrerequisiteRedirect(missingPrerequisites);
     record.error = !inputs
       ? "No saved journey data was found for this project. Complete and save prerequisite phases (Discover, Research, Design, Plan) before initializing BuildOS."
       : `Missing saved output for prerequisite phase(s): ${missingPrerequisites.join(", ")}. Complete and save those prerequisite phases before initializing BuildOS.`;
@@ -712,6 +756,8 @@ export async function runProjectPreparation(
   record.state = "ready";
   record.planVersion = plan.id || `plan:${preparationKey(userId, problemId)}`;
   record.error = null;
+  record.missingPrerequisites = [];
+  record.redirectStep = null;
   record.phasesCovered = validation.phasesCovered;
   record.missionCount = validation.missionCount;
   record.updatedAt = new Date();

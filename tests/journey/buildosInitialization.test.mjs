@@ -214,7 +214,7 @@ function extractText(node) {
   return "";
 }
 
-function mountBuildOS({ fetchImpl, problemId = "P000020", productName = "PetStay" }) {
+function mountBuildOS({ fetchImpl, problemId = "P000020", productName = "PetStay", onGoToJourneyStep } = {}) {
   const states = [];
   const refs = [];
   const effects = [];
@@ -385,6 +385,7 @@ function mountBuildOS({ fetchImpl, problemId = "P000020", productName = "PetStay
     problemId,
     productName,
     userId: "student@example.test",
+    onGoToJourneyStep,
     problemData: {
       problemId,
       title: productName,
@@ -548,6 +549,8 @@ test("2-4. Actual preparation error is shown consistently in central screen & No
   const prepRecord = await runProjectPreparation(db, "student@example.test", "P000020");
   assert.equal(prepRecord.state, "failed");
   assert.match(prepRecord.error, /Design, Plan/);
+  assert.deepEqual(prepRecord.missingPrerequisites, ["Design", "Plan"]);
+  assert.equal(prepRecord.redirectStep, 3);
 
   const mounted = mountBuildOS({
     fetchImpl: async (url, options = {}) => {
@@ -593,8 +596,50 @@ test("2-4. Actual preparation error is shown consistently in central screen & No
     // Loading spinner must stop and no fake selected mission shown
     assert.equal(mounted.hasSpinner(), false, "loading spinner must stop on error");
     assert.ok(fullText.includes("No active mission until project initialization succeeds."));
+    assert.match(fullText, /Go to\s+Design\s+\(Step\s+3\s*\)/, "should provide direct button to missing prerequisite step");
     const sendBtn = mounted.findByAriaLabel("Project initialization failed")[0];
     assert.ok(sendBtn, "send button should report failed initialization state rather than loading");
+  } finally {
+    mounted.cleanup();
+  }
+});
+
+test("missing prerequisite redirects automatically to the earliest missing step when handler is provided", async () => {
+  let redirectedTo = null;
+  const mounted = mountBuildOS({
+    onGoToJourneyStep: (step, reason) => {
+      redirectedTo = { step, reason };
+    },
+    fetchImpl: async (url, options = {}) => {
+      if (url === "/api/buildos/workspace") {
+        return jsonResponse({
+          ok: true,
+          environmentReady: true,
+          tree: [{ type: "file", name: "app/page.tsx", path: "app/page.tsx" }],
+          logs: [],
+        });
+      }
+      if (url.startsWith("/api/nova/preparation") && (!options.method || options.method === "GET")) {
+        return jsonResponse({
+          ok: true,
+          state: "failed",
+          missingPrerequisites: ["Design"],
+          redirectStep: 3,
+          error: "Missing saved output for prerequisite phase(s): Design. Complete and save those prerequisite phases before initializing BuildOS.",
+        });
+      }
+      if (url.startsWith("/api/nova/activity")) {
+        return jsonResponse({ ok: true, completedTaskIds: [], activeTaskId: null, nextTaskId: null });
+      }
+      return jsonResponse({ ok: true });
+    },
+  });
+
+  try {
+    await mounted.flush(4);
+    assert.ok(redirectedTo, "should redirect automatically when a prerequisite phase is missing");
+    assert.equal(redirectedTo.step, 3);
+    assert.match(redirectedTo.reason, /Design/);
   } finally {
     mounted.cleanup();
   }

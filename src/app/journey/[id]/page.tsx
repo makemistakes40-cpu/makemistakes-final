@@ -74,6 +74,7 @@ export default function GenericProblemJourneyPage() {
   const [maxUnlockedStep, setMaxUnlockedStep] = useState<JourneyStep>(1);
   const [stepHydrated, setStepHydrated] = useState(false);
   const [activeTab, setActiveTab] = useState("journey");
+  const [prerequisiteNotice, setPrerequisiteNotice] = useState<string | null>(null);
 
   // Problem details & error state from MongoDB (includes difficulty / learning / build when present)
   const [problemData, setProblemData] = useState<ProblemData | null>(null);
@@ -326,6 +327,7 @@ export default function GenericProblemJourneyPage() {
   const userInitial = profile?.whoAreYouRole?.charAt(0)?.toUpperCase() ?? "N";
 
   const nextStep = () => {
+    setPrerequisiteNotice(null);
     if (currentStep === 9) {
       // Phase 9 (Validate) Complete — Handle Problem Completion
       handleCompleteJourney();
@@ -544,6 +546,21 @@ export default function GenericProblemJourneyPage() {
             </div>
           ) : (
             <>
+              {prerequisiteNotice && currentStep !== 5 && (
+                <div
+                  role="alert"
+                  className="mb-6 flex items-start justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 shadow-xs"
+                >
+                  <span>{prerequisiteNotice}</span>
+                  <button
+                    type="button"
+                    onClick={() => setPrerequisiteNotice(null)}
+                    className="shrink-0 font-semibold text-amber-800 underline underline-offset-2 cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
               {/* SCREEN 1 — DISCOVER */}
               {currentStep === 1 && (
                 <DiscoverPhase
@@ -596,6 +613,13 @@ export default function GenericProblemJourneyPage() {
                   problemData={problemData}
                   onComplete={nextStep}
                   onBackToJourney={prevStep}
+                  onGoToJourneyStep={(step, reason) => {
+                    if (step >= 1 && step <= 9) {
+                      setPrerequisiteNotice(reason);
+                      setCurrentStep(step as JourneyStep);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }
+                  }}
                 />
               )}
 

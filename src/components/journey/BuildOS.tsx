@@ -265,8 +265,54 @@ type Props = {
   onReadyChange?: (ready: boolean) => void;
   onBackToJourney?: () => void;
   onComplete?: () => void;
+  onGoToJourneyStep?: (step: number, reason: string) => void;
   userId?: string;
 };
+
+const PREREQ_STEP_MAP: Record<string, number> = {
+  Discover: 1,
+  Research: 2,
+  Design: 3,
+  Plan: 4,
+};
+
+function parseMissingPrerequisiteInfo(
+  payload: unknown,
+  errorText: string
+): { step: number; phaseName: string } | null {
+  const record = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : null;
+  const missingList = Array.isArray(record?.missingPrerequisites)
+    ? (record.missingPrerequisites as unknown[]).filter((x): x is string => typeof x === "string")
+    : [];
+  const stepFromPayload = typeof record?.redirectStep === "number" ? record.redirectStep : null;
+  if (stepFromPayload && stepFromPayload >= 1 && stepFromPayload <= 4) {
+    const phaseName =
+      missingList[0] ||
+      Object.entries(PREREQ_STEP_MAP).find(([, n]) => n === stepFromPayload)?.[0] ||
+      `Step ${stepFromPayload}`;
+    return { step: stepFromPayload, phaseName };
+  }
+  if (missingList.length > 0) {
+    for (const phase of ["Discover", "Research", "Design", "Plan"]) {
+      if (missingList.includes(phase)) {
+        return { step: PREREQ_STEP_MAP[phase], phaseName: phase };
+      }
+    }
+  }
+  const match = /Missing saved output for prerequisite phase\(s\):\s*([^.]+)\./i.exec(errorText);
+  if (match) {
+    const names = match[1].split(",").map((s) => s.trim());
+    for (const phase of ["Discover", "Research", "Design", "Plan"]) {
+      if (names.includes(phase)) {
+        return { step: PREREQ_STEP_MAP[phase], phaseName: phase };
+      }
+    }
+  }
+  if (/No saved journey data was found/i.test(errorText)) {
+    return { step: 1, phaseName: "Discover" };
+  }
+  return null;
+}
 
 function flattenFiles(nodes: FileNode[], acc: string[] = []): string[] {
   for (const n of nodes) {
@@ -543,7 +589,7 @@ function PreviewPane({
   );
 }
 
-export default function BuildOS({ problemId, productName: propName, problemData, onReadyChange, onComplete, userId: propUserId }: Props) {
+export default function BuildOS({ problemId, productName: propName, problemData, onReadyChange, onComplete, onGoToJourneyStep, userId: propUserId }: Props) {
   const userId = useMemo(() => propUserId || getJourneyUserId(), [propUserId]);
   const workspace = useMemo(() => deriveBuildWorkspace(problemData), [problemData]);
   const isDesktop = useSyncExternalStore(subscribeToDesktopViewport, getDesktopViewportSnapshot, () => false);
@@ -820,9 +866,12 @@ export default function BuildOS({ problemId, productName: propName, problemData,
   const [activePlanStepId, setActivePlanStepId] = useState<string | null>(null);
   const [planInitializationState, setPlanInitializationState] = useState<"loading" | "ready" | "error">("loading");
   const [planInitializationError, setPlanInitializationError] = useState<string | null>(null);
+  const [missingPrerequisiteTarget, setMissingPrerequisiteTarget] = useState<{ step: number; phaseName: string } | null>(null);
   const [welcomeError, setWelcomeError] = useState<string | null>(null);
   const [planInitializationAttempt, setPlanInitializationAttempt] = useState(0);
   const retryingInitRef = useRef(false);
+  const onGoToJourneyStepRef = useRef(onGoToJourneyStep);
+  onGoToJourneyStepRef.current = onGoToJourneyStep;
   const [explorerTab, setExplorerTab] = useState<"files" | "roadmap">("roadmap");
   const [centerView, setCenterView] = useState<"overview" | "mission" | "file">("overview");
   const [submittingStepId, setSubmittingStepId] = useState<string | null>(null);
@@ -839,10 +888,12 @@ export default function BuildOS({ problemId, productName: propName, problemData,
       try {
         setPlanInitializationState("loading");
         setPlanInitializationError(null);
+        setMissingPrerequisiteTarget(null);
         setWelcomeError(null);
         // Surface a backend-declared preparation failure cleanly instead of
         // routing through Nova's file-level Guided Debug fallback.
         let prepFailedMessage: string | null = null;
+        let prepMissingTarget: { step: number; phaseName: string } | null = null;
         try {
           const prepResponse = await fetch(`/api/nova/preparation?problemId=${encodeURIComponent(problemId)}`, { cache: "no-store" });
           const prepData = await prepResponse.json().catch(() => null);
@@ -851,11 +902,19 @@ export default function BuildOS({ problemId, productName: propName, problemData,
               (prepData as any)?.error ||
                 "Nova could not generate your build roadmap right now. Click Retry project initialization to try again."
             );
+            prepMissingTarget = parseMissingPrerequisiteInfo(prepData, prepFailedMessage);
           }
         } catch {
           // Transient prep-state check failure is non-fatal; continue normally.
         }
         if (prepFailedMessage) {
+          if (prepMissingTarget) {
+            setMissingPrerequisiteTarget(prepMissingTarget);
+            if (onGoToJourneyStepRef.current) {
+              onGoToJourneyStepRef.current(prepMissingTarget.step, prepFailedMessage);
+              return;
+            }
+          }
           throw new Error(prepFailedMessage);
         }
         let response = await fetch(`/api/nova/chat?problemId=${encodeURIComponent(problemId)}`, { cache: "no-store" });
@@ -879,12 +938,19 @@ export default function BuildOS({ problemId, productName: propName, problemData,
           });
           const prepPostData = await prepPostRes.json().catch(() => null);
           if (!prepPostRes.ok || !(prepPostData as any)?.ok) {
-            throw new Error(
-              sanitizeInitializationError(
-                (prepPostData as any)?.error ||
-                  "Could not prepare the project build roadmap. Click Retry project initialization to try again."
-              )
+            const errMsg = sanitizeInitializationError(
+              (prepPostData as any)?.error ||
+                "Could not prepare the project build roadmap. Click Retry project initialization to try again."
             );
+            const missingTarget = parseMissingPrerequisiteInfo(prepPostData, errMsg);
+            if (missingTarget) {
+              setMissingPrerequisiteTarget(missingTarget);
+              if (onGoToJourneyStepRef.current) {
+                onGoToJourneyStepRef.current(missingTarget.step, errMsg);
+                return;
+              }
+            }
+            throw new Error(errMsg);
           }
           if (!active) return;
           response = await fetch(`/api/nova/chat?problemId=${encodeURIComponent(problemId)}`, { cache: "no-store" });
@@ -2109,6 +2175,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
     retryingInitRef.current = true;
     setPlanInitializationState("loading");
     setPlanInitializationError(null);
+    setMissingPrerequisiteTarget(null);
     try {
       const res = await fetch("/api/nova/preparation", {
         method: "POST",
@@ -2121,12 +2188,19 @@ export default function BuildOS({ problemId, productName: propName, problemData,
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !(data as any)?.ok) {
-        setPlanInitializationError(
-          sanitizeInitializationError(
-            (data as any)?.error ||
-              "Nova could not generate your build roadmap right now. Check your connection or API configuration and click Retry."
-          )
+        const errMsg = sanitizeInitializationError(
+          (data as any)?.error ||
+            "Nova could not generate your build roadmap right now. Check your connection or API configuration and click Retry."
         );
+        const missingTarget = parseMissingPrerequisiteInfo(data, errMsg);
+        if (missingTarget) {
+          setMissingPrerequisiteTarget(missingTarget);
+          if (onGoToJourneyStepRef.current) {
+            onGoToJourneyStepRef.current(missingTarget.step, errMsg);
+            return;
+          }
+        }
+        setPlanInitializationError(errMsg);
         setPlanInitializationState("error");
         return;
       }
@@ -2459,13 +2533,33 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                 <p role="alert" className="mt-2 max-w-lg text-[13px] leading-6 text-zinc-600">
                   {planInitializationError || "The saved project plan could not be loaded."}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => void retryProjectInitialization()}
-                  className="mt-4 rounded-md bg-emerald-700 px-4 py-2 text-[12px] font-semibold text-white hover:bg-emerald-800"
-                >
-                  Retry project initialization
-                </button>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                  {missingPrerequisiteTarget && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (onGoToJourneyStepRef.current) {
+                          onGoToJourneyStepRef.current(
+                            missingPrerequisiteTarget.step,
+                            planInitializationError || `Complete ${missingPrerequisiteTarget.phaseName} to continue.`
+                          );
+                        } else if (typeof window !== "undefined") {
+                          window.location.href = `/journey/${encodeURIComponent(problemId)}?step=${missingPrerequisiteTarget.step}`;
+                        }
+                      }}
+                      className="rounded-md bg-teal-700 px-4 py-2 text-[12px] font-semibold text-white hover:bg-teal-800"
+                    >
+                      Go to {missingPrerequisiteTarget.phaseName} (Step {missingPrerequisiteTarget.step}) →
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void retryProjectInitialization()}
+                    className="rounded-md bg-emerald-700 px-4 py-2 text-[12px] font-semibold text-white hover:bg-emerald-800"
+                  >
+                    Retry project initialization
+                  </button>
+                </div>
               </section>
             ) : (
               <section className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-12 text-center">

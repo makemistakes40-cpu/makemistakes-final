@@ -8,6 +8,7 @@ import BuildOS from "@/components/journey/BuildOS";
 interface BuildPhaseProps {
   onComplete: () => void;
   onBackToJourney?: () => void;
+  onGoToJourneyStep?: (step: number, reason: string) => void;
   problemData?: ProblemData | null;
   userId?: string;
 }
@@ -15,6 +16,7 @@ interface BuildPhaseProps {
 export default function BuildPhase({
   onComplete,
   onBackToJourney,
+  onGoToJourneyStep,
   problemData,
   userId,
 }: BuildPhaseProps) {
@@ -29,6 +31,7 @@ export default function BuildPhase({
           problemData={problemData}
           onBackToJourney={onBackToJourney}
           onComplete={onComplete}
+          onGoToJourneyStep={onGoToJourneyStep}
           userId={userId}
         />
       </div>

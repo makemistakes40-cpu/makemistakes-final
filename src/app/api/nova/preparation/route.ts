@@ -3,7 +3,9 @@ import { getDb } from "@/lib/mongodb";
 import { getAuthenticatedIdentity } from "@/lib/security/sessionIdentity";
 import { requireOwnedWorkspace } from "@/lib/security/workspaceOwnership";
 import {
+  extractMissingPrerequisitesFromError,
   getPreparationState,
+  resolvePrerequisiteRedirect,
   runProjectPreparation,
   type PreparationRecord,
 } from "@/lib/nova/preparation";
@@ -15,10 +17,20 @@ function message(error: string, status = 400) {
 }
 
 function serialize(record: PreparationRecord) {
+  const missingPrerequisites =
+    record.missingPrerequisites && record.missingPrerequisites.length > 0
+      ? record.missingPrerequisites
+      : extractMissingPrerequisitesFromError(record.error);
+  const redirectStep =
+    typeof record.redirectStep === "number"
+      ? record.redirectStep
+      : resolvePrerequisiteRedirect(missingPrerequisites);
   return {
     state: record.state,
     planVersion: record.planVersion,
     error: record.error,
+    missingPrerequisites,
+    redirectStep,
     phasesCovered: record.phasesCovered,
     missionCount: record.missionCount,
     conversationId: record.conversationId,
