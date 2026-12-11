@@ -76,6 +76,7 @@ export async function POST(req: Request) {
     const record = await runProjectPreparation(db, userId, problemId, {
       productName: body.productName ? String(body.productName).trim() : undefined,
       problemStatement: body.problemStatement ? String(body.problemStatement).trim() : undefined,
+      userIds: identity.userIds,
     });
 
     if (record.state === "failed") {

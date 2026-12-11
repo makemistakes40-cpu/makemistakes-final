@@ -36,28 +36,29 @@ export function routeModelForTier(input: RouteRequestInput): ModelRouteResult {
 
   // Tier 1: Free
   if (tier === "FREE") {
+    const planMaxTokens = mode === "PLAN" ? 3000 : 1000;
     const list: ModelRouteResult["allowedProviders"] = [];
     if (!disabled.has("gemini")) {
       list.push({
         provider: "gemini",
         model: "gemini-2.5-flash",
-        maxTokens: 1000,
-        temperature: 0.6,
+        maxTokens: planMaxTokens,
+        temperature: mode === "PLAN" ? 0.5 : 0.6,
       });
     }
     if (!disabled.has("groq")) {
       list.push({
         provider: "groq",
         model: "qwen/qwen3.6-27b",
-        maxTokens: 1000,
-        temperature: 0.6,
+        maxTokens: planMaxTokens,
+        temperature: mode === "PLAN" ? 0.5 : 0.6,
       });
     }
 
     return {
       allowedProviders: list,
-      reasoningAllowed: false,
-      maxOutputTokens: 1000,
+      reasoningAllowed: mode === "PLAN",
+      maxOutputTokens: planMaxTokens,
       tier,
     };
   }

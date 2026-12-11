@@ -734,6 +734,8 @@ export async function POST(req: Request) {
       let responseProvider: LlmProviderConfig["provider"] | undefined;
       let lastProviderData: any = null;
       let lastModelName = "";
+      const isPlanRequest = String(context.mentorMode || "").toUpperCase() === "PLAN" || isInternalPlanGeneration;
+      const providerFailures: string[] = [];
 
       // Try allowed providers in order (enforcing tier limits)
       for (const provider of providers) {
@@ -748,7 +750,7 @@ export async function POST(req: Request) {
           }
 
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 6500);
+          const timeoutId = setTimeout(() => controller.abort(), isPlanRequest ? 25_000 : 6500);
 
           const res = await fetch(`${provider.baseUrl}/chat/completions`, {
             method: "POST",
@@ -783,10 +785,15 @@ export async function POST(req: Request) {
               providerExecutionSucceeded = true;
               break;
             }
+            providerFailures.push(`${provider.provider} returned an empty response`);
+          } else {
+            providerFailures.push(`${provider.provider} returned HTTP ${res.status}`);
           }
 
           console.warn(`[Nova AI] Provider ${provider.provider} returned status ${res.status}.`);
         } catch (providerErr: unknown) {
+          const isAbort = providerErr instanceof Error && providerErr.name === "AbortError";
+          providerFailures.push(isAbort ? `${provider.provider} timed out` : `${provider.provider} request failed`);
           console.warn(`[Nova AI] Provider ${provider.provider} fetch failed.`, {
             errorName: providerErr instanceof Error ? providerErr.name : "UnknownError",
           });
@@ -797,7 +804,22 @@ export async function POST(req: Request) {
         throw Object.assign(new Error("Nova could not generate a project-specific welcome right now. Retry when Nova is available."), { status: 503 });
       }
 
-      // Local Fallback if all providers fail or hit rate limits
+      if (!responseText && isPlanRequest) {
+        const reason = providers.length === 0
+          ? "No AI provider credentials are configured on the server."
+          : providerFailures.length > 0
+            ? providerFailures.join("; ")
+            : "All configured AI providers failed.";
+        return NextResponse.json(
+          {
+            ok: false,
+            error: `Nova could not generate the BuildOS plan (${reason}). Retry when providers are available.`,
+          },
+          { status: 503 }
+        );
+      }
+
+      // Local Fallback if all providers fail or hit rate limits (never used for PLAN generation)
       if (!responseText) {
         responseText = localNovaFallback({
           question: lastUser,
@@ -818,7 +840,7 @@ export async function POST(req: Request) {
       }
 
       let implementationPlan = conversationWithUserMessage.implementationPlan;
-      if (String(context.mentorMode || "").toUpperCase() === "PLAN") {
+      if (isPlanRequest) {
         const existing = conversationWithUserMessage.implementationPlan;
         if (existing && existing.steps.length > 0 && !regeneratePlan) {
           // Stage 1: a valid plan already exists. Keep it, do not overwrite.
@@ -830,6 +852,16 @@ export async function POST(req: Request) {
           if (parsedPlan.plan) {
             await saveNovaImplementationPlan(db, userId, problemId, conversation.conversationId, parsedPlan.plan);
             implementationPlan = parsedPlan.plan;
+          } else if (isInternalPlanGeneration) {
+            return NextResponse.json(
+              {
+                ok: false,
+                error:
+                  parsedPlan.message ||
+                  "Nova did not return a valid structured BuildOS plan. Click Retry project initialization to try again.",
+              },
+              { status: 422 }
+            );
           }
         }
       }

@@ -163,6 +163,11 @@ Can a first-time user accomplish their primary goal in under 60 seconds with zer
     return greeting;
   }
 
+  const normalizedMode = (opts.mode || "").trim().toUpperCase();
+  if (normalizedMode === "PLAN") {
+    return "";
+  }
+
   if (/run|compile|error|bug|fix|broken|preview|validat/.test(q)) {
     if (isAdvanced) {
       return `### 🚀 Independent Debug Audit for \`${opts.activeFile}\`\n\nI won't write the fix for you. Let's analyze potential failure points:\n1. Check for uncaught asynchronous exceptions or unhandled Promise rejections.\n2. Verify that state updates don't cause infinite re-render cascades.\n3. Ensure nullability and boundary checks for all props and data payloads.\n\nWhat does your console error or test failure output indicate?`;

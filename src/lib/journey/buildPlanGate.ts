@@ -85,11 +85,15 @@ export async function ensureSavedBuildPlan(
       : null;
 
   if (!response.ok || !isRecord(data) || data.ok !== true || !generatedPlan || !hasGroupedMissions(generatedPlan)) {
-    const message = isRecord(data) && typeof data.message === "string"
-      ? data.message
-      : isRecord(data) && typeof data.error === "string"
-        ? data.error
-        : "Nova did not return a complete, phase-assigned Build Plan. Your progress is still saved; retry from Phase 4.";
+    const rawMessage = isRecord(data) && typeof data.error === "string"
+      ? data.error
+      : isRecord(data) && typeof data.message === "string"
+        ? data.message
+        : "";
+    const message =
+      rawMessage && !/guided debug for|next\.config\.ts/i.test(rawMessage)
+        ? rawMessage
+        : "Nova did not return a complete, phase-assigned Build Plan. Retry project initialization.";
     throw new Error(message);
   }
 

@@ -90,20 +90,34 @@ function buildPlanPrompt(inputs: PreparationInputs): string {
     `Core features: ${v1Features}`,
     `Design decisions: ${String(design.designDecisions || design.productGoal || "not recorded")}`,
     `Research sources: ${Array.isArray(research.sources) && research.sources.length ? (research.sources as string[]).join(", ") : "not recorded"}`,
-    "Return exactly one <NOVA_IMPLEMENTATION_PLAN>{JSON}</NOVA_IMPLEMENTATION_PLAN> block.",
-    "JSON fields: objective, existingFindings (string array), risks (string array), expectedOutcome, and steps (array of complete ordered missions).",
-    "Each mission must have: title, explanation, technicalObjective, relevantFiles, proposedChanges, dependsOn, acceptanceCriteria, validationMethod, role, phase, deliverables, submissionMethod.",
-    "Every mission must have a professional role and a phase chosen from the seven phases above.",
-    "Dependencies (dependsOn) must reference only earlier step IDs step-1 through step-8.",
-    "Assign only project-relevant missions; do not force irrelevant tasks into a phase.",
+    "Return exactly one <NOVA_IMPLEMENTATION_PLAN>{JSON}</NOVA_IMPLEMENTATION_PLAN> block (without markdown code fences).",
+    "JSON fields: objective, existingFindings (string array), risks (string array), expectedOutcome, and steps (array of 7 complete ordered missions covering every one of the seven phases above).",
+    "Each mission must have non-empty values for: title, explanation, technicalObjective, relevantFiles (string array), proposedChanges (non-empty string array of execution steps), dependsOn (step IDs), acceptanceCriteria (non-empty string array), validationMethod, role, phase, deliverables (non-empty string array), submissionMethod (must be exactly one of: github, upload, url, screenshot).",
+    "Every mission must have a professional role and a phase chosen from the seven phases above, and all seven phases must be represented.",
+    "Dependencies (dependsOn) must reference only earlier step IDs step-1 through step-8; step-1 must have dependsOn: [].",
     "Never claim planned work is implemented. Do not generate code. Do not return conversational text instead of the structured block.",
   ].join("\n");
 }
 
-async function generatePlanViaNova(inputs: PreparationInputs): Promise<NovaImplementationPlan | null> {
+interface NovaGenerationResult {
+  plan: NovaImplementationPlan | null;
+  error: string | null;
+}
+
+async function generatePlanViaNova(inputs: PreparationInputs): Promise<NovaGenerationResult> {
   const providers = getProviderConfigs();
-  if (providers.length === 0) return null;
+  if (providers.length === 0) {
+    console.error(
+      "[Nova Prep] Plan generation unavailable: no LLM provider credentials are configured. Check GROQ_API_KEY, GROQ_API_KEY_2, GEMINI_API_KEY, OPENROUTER_API_KEY, or OPENAI_API_KEY env vars."
+    );
+    return {
+      plan: null,
+      error:
+        "Nova plan generation is unavailable because no AI provider credentials are configured on the server. Configure an AI provider key and retry.",
+    };
+  }
   const systemPrompt = buildPlanPrompt(inputs);
+  const failures: string[] = [];
   for (const provider of providers) {
     try {
       const headers: Record<string, string> = {
@@ -115,7 +129,7 @@ async function generatePlanViaNova(inputs: PreparationInputs): Promise<NovaImple
         headers["X-Title"] = process.env.OPENROUTER_APP_NAME || "MakeMistakes BuildOS Nova";
       }
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6500);
+      const timeoutId = setTimeout(() => controller.abort(), 25_000);
       const res = await fetch(`${provider.baseUrl}/chat/completions`, {
         method: "POST",
         headers,
@@ -123,29 +137,59 @@ async function generatePlanViaNova(inputs: PreparationInputs): Promise<NovaImple
         body: JSON.stringify({
           model: provider.model,
           messages: [{ role: "system", content: systemPrompt }],
-          temperature: 0.5,
-          max_tokens: 2500,
+          temperature: 0.4,
+          max_tokens: 4096,
           stream: false,
         }),
       }).finally(() => clearTimeout(timeoutId));
       if (!res.ok) {
-        console.warn(`[Nova Prep] Provider ${provider.provider} returned status ${res.status}.`);
+        console.error(
+          `[Nova Prep] Provider ${provider.provider} returned HTTP ${res.status} (${res.statusText}) for ${provider.model}.`
+        );
+        failures.push(`${provider.provider} returned HTTP ${res.status}`);
         continue;
       }
-      const data = await res.json();
-      const responseText = data?.choices?.[0]?.message?.content || "";
-      if (!responseText) continue;
+      let data: Record<string, unknown>;
+      try {
+        data = (await res.json()) as Record<string, unknown>;
+      } catch (parseErr) {
+        console.error(
+          `[Nova Prep] Provider ${provider.provider} returned non-JSON body; could not parse completion response.`,
+          { error: parseErr instanceof Error ? parseErr.message : String(parseErr) }
+        );
+        failures.push(`${provider.provider} returned invalid JSON`);
+        continue;
+      }
+      const choice = (data?.choices as Array<Record<string, unknown>> | undefined)?.[0];
+      const responseText = ((choice?.message as Record<string, unknown> | undefined)?.content as string | undefined) || "";
+      if (!responseText) {
+        console.error(`[Nova Prep] Provider ${provider.provider} returned an empty message content for ${provider.model}.`);
+        failures.push(`${provider.provider} returned an empty response`);
+        continue;
+      }
       const parsed = parseNovaImplementationPlan(responseText);
       if (parsed.plan && parsed.plan.steps.length > 0) {
-        return parsed.plan;
+        return { plan: parsed.plan, error: null };
       }
+      console.error(`[Nova Prep] Provider ${provider.provider} response did not contain a valid implementation plan; discarding.`);
+      failures.push(`${provider.provider} returned an incomplete or unparseable build plan`);
     } catch (err) {
-      console.warn(`[Nova Prep] Provider ${provider.provider} fetch failed.`, {
-        errorName: err instanceof Error ? err.name : "UnknownError",
-      });
+      const isAbort = err instanceof Error && err.name === "AbortError";
+      const reason =
+        err instanceof Error
+          ? isAbort
+            ? "request aborted after 25000ms timeout"
+            : `${err.name}: ${err.message}`
+          : String(err);
+      console.error(`[Nova Prep] Provider ${provider.provider} fetch failed (${reason}).`);
+      failures.push(isAbort ? `${provider.provider} timed out` : `${provider.provider} request failed`);
     }
   }
-  return null;
+  const summary = failures.length ? failures.join("; ") : "all configured AI providers failed";
+  return {
+    plan: null,
+    error: `Nova could not generate your project build plan (${summary}). Click Retry project initialization to try again.`,
+  };
 }
 
 /**
@@ -227,34 +271,56 @@ export async function readPreparationInputs(
   userId: string,
   problemId: string,
   problemName?: string,
-  problemStatement?: string
+  problemStatement?: string,
+  userIds?: string[]
 ): Promise<PreparationInputs | null> {
-  const doc = await db.collection(JOURNEY_COLLECTION).findOne({
-    userId,
-    problemId,
-  });
+  const uniqueIds = Array.from(new Set([userId, ...(userIds || [])].filter(Boolean)));
+  const userQuery = uniqueIds.length > 1 ? { userId: { $in: uniqueIds } } : { userId };
+  const [doc, problemDoc] = await Promise.all([
+    db.collection(JOURNEY_COLLECTION).findOne({
+      ...userQuery,
+      problemId,
+    }),
+    !problemName || !problemStatement
+      ? db.collection("problems").findOne({ problemId }).catch(() => null)
+      : Promise.resolve(null),
+  ]);
   if (!doc) return null;
   const phases = (doc.phases || {}) as Record<string, unknown>;
+  const problemRecord = (problemDoc || {}) as Record<string, unknown>;
   return {
     discover: phases.discover as JourneyPhaseData,
     research: phases.research as JourneyPhaseData,
     design: phases.design as JourneyPhaseData,
     plan: phases.plan as JourneyPhaseData,
     productId: problemId,
-    productName: problemName || (doc as Document).productName || "Your product",
-    problemStatement: problemStatement || (doc as Document).problemStatement || "",
+    productName:
+      problemName ||
+      (doc as Document).productName ||
+      (typeof problemRecord.title === "string" && problemRecord.title.trim()) ||
+      "Your product",
+    problemStatement:
+      problemStatement ||
+      (doc as Document).problemStatement ||
+      (typeof problemRecord.problemStatement === "string" && problemRecord.problemStatement.trim()) ||
+      "",
   };
+}
+
+/** List which of the four prerequisite phases lack saved output. */
+export function getMissingPrerequisitePhases(inputs: PreparationInputs | null): string[] {
+  if (!inputs) return ["Discover", "Research", "Design", "Plan"];
+  const missing: string[] = [];
+  if (!isPrerequisitePhaseComplete(inputs.discover)) missing.push("Discover");
+  if (!isPrerequisitePhaseComplete(inputs.research)) missing.push("Research");
+  if (!isPrerequisitePhaseComplete(inputs.design)) missing.push("Design");
+  if (!isPrerequisitePhaseComplete(inputs.plan)) missing.push("Plan");
+  return missing;
 }
 
 /** True when all four prerequisite phases have real saved output. */
 export function prerequisitesReady(inputs: PreparationInputs | null): boolean {
-  if (!inputs) return false;
-  return (
-    isPrerequisitePhaseComplete(inputs.discover) &&
-    isPrerequisitePhaseComplete(inputs.research) &&
-    isPrerequisitePhaseComplete(inputs.design) &&
-    isPrerequisitePhaseComplete(inputs.plan)
-  );
+  return getMissingPrerequisitePhases(inputs).length === 0;
 }
 
 export async function getPreparationState(
@@ -539,19 +605,25 @@ export async function runProjectPreparation(
   opts: {
     productName?: string;
     problemStatement?: string;
+    userIds?: string[];
     /** Internal/test seam: override the LLM plan generator (defaults to generatePlanViaNova). */
     generator?: (inputs: PreparationInputs) => Promise<NovaImplementationPlan | null>;
   } = {}
 ): Promise<PreparationRecord> {
   const existing = await getPreparationState(db, userId, problemId);
-  if (existing?.state === "ready") {
+  const conversation = await getOrCreateNovaConversation(db, userId, problemId);
+  if (
+    existing?.state === "ready" &&
+    conversation.implementationPlan &&
+    conversation.implementationPlan.steps.length > 0
+  ) {
     return existing;
   }
 
   const record: PreparationRecord = {
     userId,
     problemId,
-    conversationId: existing?.conversationId || "",
+    conversationId: existing?.conversationId || conversation.conversationId || "",
     state: "preparing",
     planVersion: "",
     error: null,
@@ -567,32 +639,44 @@ export async function runProjectPreparation(
     userId,
     problemId,
     opts.productName,
-    opts.problemStatement
+    opts.problemStatement,
+    opts.userIds
   );
 
-  if (!prerequisitesReady(inputs)) {
+  const missingPrerequisites = getMissingPrerequisitePhases(inputs);
+  if (missingPrerequisites.length > 0) {
     record.state = "failed";
-    record.error =
-      "One or more prerequisite phases (Discover, Research, Design, Plan) do not yet have saved output. No Build Plan was generated.";
+    record.error = !inputs
+      ? "No saved journey data was found for this project. Complete and save prerequisite phases (Discover, Research, Design, Plan) before initializing BuildOS."
+      : `Missing saved output for prerequisite phase(s): ${missingPrerequisites.join(", ")}. Complete and save those prerequisite phases before initializing BuildOS.`;
     record.updatedAt = new Date();
     await persistPreparationRecord(db, record);
     return record;
   }
-
-  const conversation = await getOrCreateNovaConversation(db, userId, problemId);
 
   // Only a genuine Nova model-generated plan may unlock BuildOS. A deterministic
   // template must never be treated as a successfully prepared, project-specific
   // roadmap. If no configured LLM provider is available or none returned a valid
   // plan, record a recoverable failure and preserve existing data so the trigger
   // may be retried idempotently.
-  const modelPlan = opts.generator
-    ? await opts.generator(inputs as PreparationInputs)
-    : await generatePlanViaNova(inputs as PreparationInputs);
+  let modelPlan: NovaImplementationPlan | null = null;
+  let generationError: string | null = null;
+  if (opts.generator) {
+    modelPlan = await opts.generator(inputs as PreparationInputs);
+    if (!modelPlan) {
+      generationError =
+        "Nova plan generation was not available or returned no valid plan. Existing data was preserved; retry preparation when providers are available.";
+    }
+  } else {
+    const generated = await generatePlanViaNova(inputs as PreparationInputs);
+    modelPlan = generated.plan;
+    generationError = generated.error;
+  }
 
   if (!modelPlan) {
     record.state = "failed";
     record.error =
+      generationError ||
       "Nova plan generation was not available or returned no valid plan. Existing data was preserved; retry preparation when providers are available.";
     record.updatedAt = new Date();
     await persistPreparationRecord(db, record);

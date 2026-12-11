@@ -38,11 +38,22 @@ import {
   NovaImplementationRoadmap,
 } from "@/components/journey/buildos/BuildOSControls";
 import type { ImplementationStepStatus, NovaImplementationPlan, NovaImplementationStep, NovaStepEvidenceType } from "@/lib/nova/implementationPlan";
-import { ensureSavedBuildPlan } from "@/lib/journey/buildPlanGate";
 import {
   NovaMessageContent,
 } from "@/components/journey/buildos/NovaConversation";
 import { getMissionStatus, PRODUCT_PHASES } from "@/components/journey/buildos/roadmap";
+
+export function sanitizeInitializationError(raw: unknown): string {
+  const message = raw instanceof Error ? raw.message : typeof raw === "string" ? raw : "";
+  const trimmed = message.trim();
+  if (!trimmed) {
+    return "Could not initialize the saved BuildOS plan.";
+  }
+  if (/guided debug for|next\.config\.ts/i.test(trimmed)) {
+    return "BuildOS could not generate a project-specific build plan. Verify your prerequisite phases are saved and retry project initialization.";
+  }
+  return trimmed;
+}
 
 type FileNode =
   | { type: "file"; name: string; path: string }
@@ -811,6 +822,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
   const [planInitializationError, setPlanInitializationError] = useState<string | null>(null);
   const [welcomeError, setWelcomeError] = useState<string | null>(null);
   const [planInitializationAttempt, setPlanInitializationAttempt] = useState(0);
+  const retryingInitRef = useRef(false);
   const [explorerTab, setExplorerTab] = useState<"files" | "roadmap">("roadmap");
   const [centerView, setCenterView] = useState<"overview" | "mission" | "file">("overview");
   const [submittingStepId, setSubmittingStepId] = useState<string | null>(null);
@@ -828,22 +840,57 @@ export default function BuildOS({ problemId, productName: propName, problemData,
         setPlanInitializationState("loading");
         setPlanInitializationError(null);
         setWelcomeError(null);
+        // Surface a backend-declared preparation failure cleanly instead of
+        // routing through Nova's file-level Guided Debug fallback.
+        let prepFailedMessage: string | null = null;
+        try {
+          const prepResponse = await fetch(`/api/nova/preparation?problemId=${encodeURIComponent(problemId)}`, { cache: "no-store" });
+          const prepData = await prepResponse.json().catch(() => null);
+          if ((prepData as any)?.state === "failed") {
+            prepFailedMessage = sanitizeInitializationError(
+              (prepData as any)?.error ||
+                "Nova could not generate your build roadmap right now. Click Retry project initialization to try again."
+            );
+          }
+        } catch {
+          // Transient prep-state check failure is non-fatal; continue normally.
+        }
+        if (prepFailedMessage) {
+          throw new Error(prepFailedMessage);
+        }
         let response = await fetch(`/api/nova/chat?problemId=${encodeURIComponent(problemId)}`, { cache: "no-store" });
-        let data = await response.json();
+        let data = await response.json().catch(() => null);
         if (!response.ok || !data?.ok || typeof data.conversationId !== "string" || !Array.isArray(data.messages)) {
-          throw new Error(data?.error || "Could not load the saved project conversation.");
+          throw new Error(sanitizeInitializationError(data?.error || "Could not load the saved project conversation."));
         }
         let loadedPlan =
           data.implementationPlan && typeof data.implementationPlan === "object"
             ? data.implementationPlan as NovaImplementationPlan
             : null;
         if (!loadedPlan) {
-          await ensureSavedBuildPlan(problemId);
+          const prepPostRes = await fetch("/api/nova/preparation", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              problemId,
+              productName,
+              problemStatement: problemData?.problemStatement,
+            }),
+          });
+          const prepPostData = await prepPostRes.json().catch(() => null);
+          if (!prepPostRes.ok || !(prepPostData as any)?.ok) {
+            throw new Error(
+              sanitizeInitializationError(
+                (prepPostData as any)?.error ||
+                  "Could not prepare the project build roadmap. Click Retry project initialization to try again."
+              )
+            );
+          }
           if (!active) return;
           response = await fetch(`/api/nova/chat?problemId=${encodeURIComponent(problemId)}`, { cache: "no-store" });
-          data = await response.json();
+          data = await response.json().catch(() => null);
           if (!response.ok || !data?.ok || typeof data.conversationId !== "string" || !Array.isArray(data.messages)) {
-            throw new Error(data?.error || "Could not load Nova's saved BuildOS plan.");
+            throw new Error(sanitizeInitializationError(data?.error || "Could not load Nova's saved BuildOS plan."));
           }
           loadedPlan = data.implementationPlan && typeof data.implementationPlan === "object"
             ? data.implementationPlan as NovaImplementationPlan
@@ -884,7 +931,10 @@ export default function BuildOS({ problemId, productName: propName, problemData,
             linkedClientMessageId: message.linkedClientMessageId,
             superseded: message.superseded,
           }))
-          .filter((message: { superseded?: boolean }) => !message.superseded);
+          .filter((message: { role?: string; content?: string; superseded?: boolean }) =>
+            !message.superseded &&
+            !(message.role === "assistant" && /^###\s*📚?\s*Guided Debug for `next\.config\.ts`/i.test(message.content || ""))
+          );
         const storedWelcome = typeof data.buildOSWelcome === "string" ? data.buildOSWelcome : null;
         if (storedWelcome && !restoredMessages.some((message: { role: string; content: string }) =>
           message.role === "assistant" && /^Welcome to BuildOS\b/i.test(message.content.trim())
@@ -928,7 +978,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
       } catch (error) {
         if (!active) return;
         console.error("[BuildOS] Could not initialize the project-specific BuildOS plan.", error);
-        setPlanInitializationError(error instanceof Error ? error.message : "Could not initialize the saved BuildOS plan.");
+        setPlanInitializationError(sanitizeInitializationError(error));
         setPlanInitializationState("error");
       } finally {
         if (active) setNovaConversationReadyFor(problemId);
@@ -2054,6 +2104,42 @@ export default function BuildOS({ problemId, productName: propName, problemData,
     void sendNovaMessage(`${question}\n\n${instruction}`, mode, undefined, step);
   }, [isDesktop, sendNovaMessage, implementationPlan]);
 
+  const retryProjectInitialization = useCallback(async () => {
+    if (retryingInitRef.current) return;
+    retryingInitRef.current = true;
+    setPlanInitializationState("loading");
+    setPlanInitializationError(null);
+    try {
+      const res = await fetch("/api/nova/preparation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          problemId,
+          productName,
+          problemStatement: problemData?.problemStatement,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !(data as any)?.ok) {
+        setPlanInitializationError(
+          sanitizeInitializationError(
+            (data as any)?.error ||
+              "Nova could not generate your build roadmap right now. Check your connection or API configuration and click Retry."
+          )
+        );
+        setPlanInitializationState("error");
+        return;
+      }
+      // Preparation succeeded: reload the roadmap and progress.
+      setPlanInitializationAttempt((attempt) => attempt + 1);
+    } catch {
+      setPlanInitializationError("Could not reach the preparation service. Check your connection and try again.");
+      setPlanInitializationState("error");
+    } finally {
+      retryingInitRef.current = false;
+    }
+  }, [problemId, productName, problemData?.problemStatement]);
+
   useEffect(() => {
     const startTimer = window.setTimeout(() => void ensure(false), 0);
     return () => {
@@ -2375,7 +2461,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                 </p>
                 <button
                   type="button"
-                  onClick={() => setPlanInitializationAttempt((attempt) => attempt + 1)}
+                  onClick={() => void retryProjectInitialization()}
                   className="mt-4 rounded-md bg-emerald-700 px-4 py-2 text-[12px] font-semibold text-white hover:bg-emerald-800"
                 >
                   Retry project initialization
@@ -2449,7 +2535,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
 
               <div className="shrink-0 border-b border-zinc-200 bg-emerald-50/60 px-4 py-3">
                 <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-emerald-700">Selected mission</p>
-                {currentImplementationStep ? (
+                {planInitializationState === "ready" && currentImplementationStep ? (
                   <>
                     <p className="mt-1.5 line-clamp-2 text-[11px] font-medium leading-5 text-zinc-900">{currentImplementationStep.title}</p>
                     <p className="mt-1 truncate text-[9px] text-zinc-500">
@@ -2458,7 +2544,11 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                     </p>
                   </>
                 ) : (
-                  <p className="mt-1.5 text-[10px] text-zinc-500">Mission context will appear when a saved plan is available.</p>
+                  <p className="mt-1.5 text-[10px] text-zinc-500">
+                    {planInitializationState === "error"
+                      ? "No active mission until project initialization succeeds."
+                      : "Mission context will appear when a saved plan is available."}
+                  </p>
                 )}
               </div>
 
@@ -2574,13 +2664,25 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                       }
                     }}
                     aria-label="Message Nova"
-                    placeholder="Ask Nova about your product…"
+                    placeholder={
+                      planInitializationState === "error"
+                        ? "Resolve project initialization above to chat with Nova"
+                        : "Ask Nova about your product…"
+                    }
                     className="max-h-28 min-h-10 flex-1 resize-y overflow-y-auto rounded-lg border border-zinc-300 bg-white px-3 py-2 text-[11px] leading-5 text-zinc-800 outline-none placeholder:text-zinc-400 focus:border-emerald-500 disabled:opacity-50"
                   />
                   <button
                     type="submit"
                     disabled={!novaInput.trim() || novaLoading || !novaConversationReady || planInitializationState !== "ready"}
-                    aria-label={!novaConversationReady || planInitializationState !== "ready" ? "Loading conversation" : novaLoading ? "Nova is responding" : "Send message"}
+                    aria-label={
+                      planInitializationState === "error"
+                        ? "Project initialization failed"
+                        : !novaConversationReady || planInitializationState !== "ready"
+                          ? "Loading conversation"
+                          : novaLoading
+                            ? "Nova is responding"
+                            : "Send message"
+                    }
                     className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {novaLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-3.5 w-3.5" />}

@@ -104,19 +104,49 @@ export type NovaImplementationPlan = {
 
 const PLAN_BLOCK = /<NOVA_IMPLEMENTATION_PLAN>\s*([\s\S]*?)\s*<\/NOVA_IMPLEMENTATION_PLAN>/i;
 const SAFE_RELATIVE_PATH = /^(?!\/)(?!.*(?:^|\/)\.\.?\/)[A-Za-z0-9._@+-]+(?:\/[A-Za-z0-9._@+-]+)*$/;
-const PLAN_PHASES = new Set([
-  "product strategy",
-  "product design",
-  "technical architecture",
-  "product development",
-  "quality and security",
-  "deployment and operations",
-  "product launch and improvement",
+const PLAN_PHASES = new Map<string, string>([
+  ["product strategy", "Product Strategy"],
+  ["product design", "Product Design"],
+  ["technical architecture", "Technical Architecture"],
+  ["product development", "Product Development"],
+  ["quality and security", "Quality & Security"],
+  ["deployment and operations", "Deployment & Operations"],
+  ["product launch and improvement", "Product Launch & Improvement"],
 ]);
-const SUBMISSION_METHODS = new Set(["github", "upload", "url", "screenshot"]);
+const SUBMISSION_METHODS = new Map<string, string>([
+  ["github", "github"],
+  ["git", "github"],
+  ["repo", "github"],
+  ["repository", "github"],
+  ["pr", "github"],
+  ["pull_request", "github"],
+  ["pull request", "github"],
+  ["commit", "github"],
+  ["upload", "upload"],
+  ["file", "upload"],
+  ["doc", "upload"],
+  ["document", "upload"],
+  ["notes", "upload"],
+  ["text", "upload"],
+  ["markdown", "upload"],
+  ["url", "url"],
+  ["link", "url"],
+  ["deploy", "url"],
+  ["deployment", "url"],
+  ["live_url", "url"],
+  ["live url", "url"],
+  ["screenshot", "screenshot"],
+  ["image", "screenshot"],
+]);
 
 function normalizePlanPhase(value: string): string {
   return value.replace(/&/g, "and").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function stripJsonCodeFence(raw: string): string {
+  const trimmed = raw.trim();
+  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
+  return fenced ? fenced[1].trim() : trimmed;
 }
 
 function boundedText(value: unknown, limit: number): string {
@@ -153,7 +183,7 @@ export function parseNovaImplementationPlan(response: string): {
 
   let value: unknown;
   try {
-    value = JSON.parse(match[1]);
+    value = JSON.parse(stripJsonCodeFence(match[1]));
   } catch {
     return {
       message: response.replace(PLAN_BLOCK, "[Nova's structured plan could not be parsed.]").trim(),
@@ -186,9 +216,10 @@ export function parseNovaImplementationPlan(response: string): {
     const acceptanceCriteria = boundedList(step.acceptanceCriteria, 8, 240);
     const validationMethod = boundedText(step.validationMethod, 400);
     const role = boundedText(step.role, 60);
-    const phase = boundedText(step.phase, 80);
+    const canonicalPhase = PLAN_PHASES.get(normalizePlanPhase(boundedText(step.phase, 80)));
     const deliverables = boundedList(step.deliverables, 6, 200);
-    const submissionMethod = boundedText(step.submissionMethod, 60).toLowerCase();
+    const rawSubmissionMethod = boundedText(step.submissionMethod, 60).toLowerCase();
+    const submissionMethod = SUBMISSION_METHODS.get(rawSubmissionMethod) || "";
     if (
       !title ||
       !explanation ||
@@ -197,9 +228,9 @@ export function parseNovaImplementationPlan(response: string): {
       !acceptanceCriteria.length ||
       !validationMethod ||
       !role ||
-      !PLAN_PHASES.has(normalizePlanPhase(phase)) ||
+      !canonicalPhase ||
       !deliverables.length ||
-      !SUBMISSION_METHODS.has(submissionMethod)
+      !submissionMethod
     ) {
       hasInvalidStep = true;
       return [];
@@ -215,7 +246,7 @@ export function parseNovaImplementationPlan(response: string): {
       acceptanceCriteria,
       validationMethod,
       role,
-      phase,
+      phase: canonicalPhase,
       deliverables,
       submissionMethod,
       status: "planned",
