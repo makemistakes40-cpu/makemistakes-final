@@ -4,6 +4,8 @@ import { getAuthSession } from "@/lib/authSession";
 import { evaluateUserUnlock, isProblemLocked } from "@/lib/unlockEligibility";
 import { applyNoStoreHeaders, applyPublicCatalogCacheHeaders } from "@/lib/cacheHeaders";
 import { resolveProblemAccess } from "@/lib/problemAccess";
+import { migrateStoredJourneyPhase } from "@/lib/nova/projectProgress";
+import { computeMaxAllowedPhase } from "@/lib/journey/userDataLoader";
 
 function escapeRegex(text: string): string {
   return text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
@@ -198,7 +200,7 @@ export async function GET(req: Request) {
       const isCompleted =
         completionsSet.has(pid) ||
         journey?.status === "completed" ||
-        (typeof journey?.currentPhase === "number" && journey.currentPhase > 8);
+        (typeof journey?.currentPhase === "number" && journey.currentPhase > 7);
 
       let userStatus: "not_started" | "in_progress" | "completed" = "not_started";
       let completedPhases = 0;
@@ -206,12 +208,15 @@ export async function GET(req: Request) {
 
       if (isCompleted) {
         userStatus = "completed";
-        completedPhases = 8;
-        currentPhase = 8;
+        completedPhases = 7;
+        currentPhase = 7;
       } else if (journey) {
         userStatus = "in_progress";
-        currentPhase = typeof journey.currentPhase === "number" ? journey.currentPhase : 1;
-        completedPhases = Math.max(0, Math.min(8, currentPhase - 1));
+        const journeyPhases = (journey as { phases?: unknown }).phases;
+        const migratedPhase = migrateStoredJourneyPhase(journey.currentPhase, journeyPhases);
+        const maxAllowed = computeMaxAllowedPhase(journeyPhases, migratedPhase);
+        currentPhase = Math.max(1, Math.min(7, Math.min(migratedPhase, maxAllowed)));
+        completedPhases = Math.max(0, Math.min(7, currentPhase - 1));
       }
 
       const pDiff = p.difficulty || p.learning?.level || null;
@@ -250,7 +255,7 @@ export async function GET(req: Request) {
         userStatus,
         completedPhases,
         currentPhase,
-        totalPhases: 8,
+        totalPhases: 7,
         isLocked,
         lockedReason,
       };

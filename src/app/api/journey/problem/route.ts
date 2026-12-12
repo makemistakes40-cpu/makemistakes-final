@@ -4,6 +4,8 @@ import { getAuthSession } from "@/lib/authSession";
 import { normalizeProblemId } from "@/lib/problemId";
 import { evaluateUserUnlock, formatAdvancedLockError } from "@/lib/unlockEligibility";
 import { resolveProblemAccess } from "@/lib/problemAccess";
+import { applyNoStoreHeaders } from "@/lib/cacheHeaders";
+import { buildJourneyUserDataPayload, type StoredJourneyDoc } from "@/lib/journey/userDataLoader";
 
 /** Normalize Mongo problem docs for the Build engine (difficulty / learning / build). */
 function toProblemPayload(doc: Record<string, unknown>) {
@@ -30,7 +32,7 @@ export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
-    const rawUserId = (searchParams.get("userId") || "").toString().trim().toLowerCase();
+    const includeUserData = searchParams.get("includeUserData") === "true";
 
     if (!id) {
       return NextResponse.json({ error: "Missing required 'id' parameter" }, { status: 400 });
@@ -57,16 +59,35 @@ export async function GET(req: Request) {
 
     const db = await getDb();
     const collection = db.collection("problems");
+    const userJourneysCollection = db.collection("user_journeys");
+    const primaryUserId = authIdentifiers[0] || session?.userId || "";
+
+    // Run problem access entitlement, problem doc, and (optionally) user journey
+    // lookup in parallel so opening /journey/[id] resolves in a single round-trip.
+    const [access, problem, prefetchedJourney] = await Promise.all([
+      hasUser
+        ? resolveProblemAccess({
+            db,
+            userIds: authIdentifiers,
+            sessionUserId: (session?.userId?.trim() as string | null) || null,
+          })
+        : Promise.resolve(null),
+      collection.findOne({ problemId: id }) as Promise<
+        | (Record<string, unknown> & { difficulty?: unknown; learning?: { level?: unknown } })
+        | null
+      >,
+      hasUser && includeUserData
+        ? (userJourneysCollection.findOne({
+            ...userFilter!,
+            problemId: id,
+          }) as Promise<StoredJourneyDoc | null>)
+        : Promise.resolve(null),
+    ]);
 
     // MakeMistakes-owned free-tier eligibility gate. Free-tier students may
     // access the canonical P000001 challenge plus any problem they have already
     // started; attempting to start any other problem requires an upgrade.
-    if (hasUser) {
-      const access = await resolveProblemAccess({
-        db,
-        userIds: authIdentifiers,
-        sessionUserId: (session?.userId?.trim() as string | null) || null,
-      });
+    if (access) {
       const pid = normalizeProblemId(id);
       if (!access.isPaid && !access.freeAccessible.has(pid)) {
         return NextResponse.json(
@@ -81,10 +102,6 @@ export async function GET(req: Request) {
       }
     }
 
-    const problem = (await collection.findOne({ problemId: id })) as
-      | (Record<string, unknown> & { difficulty?: unknown; learning?: { level?: unknown } })
-      | null;
-
     if (!problem) {
       return NextResponse.json(
         {
@@ -98,17 +115,22 @@ export async function GET(req: Request) {
 
     // Check Advanced problem unlock security using shared unlock eligibility engine
     if (diff === "Advanced") {
-      const userJourneysCollection = db.collection("user_journeys");
       const completionsCollection = db.collection("problem_completions");
 
       // Check if user has already started or completed this specific problem
       let hasActiveSession = false;
       if (hasUser) {
-        const [existingJourney, existingCompletion] = await Promise.all([
-          userJourneysCollection.findOne({ userId: { $in: authIdentifiers }, problemId: id }),
-          completionsCollection.findOne({ userId: { $in: authIdentifiers }, problemId: id }),
-        ]);
-        hasActiveSession = Boolean(existingJourney || existingCompletion);
+        if (prefetchedJourney) {
+          hasActiveSession = true;
+        } else {
+          const [existingJourney, existingCompletion] = await Promise.all([
+            includeUserData
+              ? Promise.resolve(null)
+              : userJourneysCollection.findOne({ userId: { $in: authIdentifiers }, problemId: id }),
+            completionsCollection.findOne({ userId: { $in: authIdentifiers }, problemId: id }),
+          ]);
+          hasActiveSession = Boolean(existingJourney || existingCompletion);
+        }
       }
 
       if (!hasActiveSession) {
@@ -127,7 +149,15 @@ export async function GET(req: Request) {
       }
     }
 
-    return NextResponse.json(toProblemPayload(problem));
+    const payload = toProblemPayload(problem);
+    if (includeUserData) {
+      const userData = hasUser
+        ? buildJourneyUserDataPayload(prefetchedJourney, primaryUserId, id)
+        : null;
+      return applyNoStoreHeaders(NextResponse.json({ ...payload, userData }));
+    }
+
+    return NextResponse.json(payload);
   } catch (err: unknown) {
     console.error("Error in /api/journey/problem:", err);
     const message = err instanceof Error ? err.message : "Failed to load problem";

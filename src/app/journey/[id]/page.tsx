@@ -17,6 +17,11 @@ import { getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } f
 import { getJourneyUserId } from "@/lib/journeyUser";
 import { clearProblemJourneyData } from "@/lib/productJourney/journeyStore";
 import type { ProblemData } from "@/lib/problemContent";
+import {
+  type JourneyStep,
+  resolveAuthoritativeJourneyStep,
+  resolveInitialStepHint,
+} from "@/lib/journey/stepResolution";
 
 import DiscoverPhase from "@/components/journey/DiscoverPhase";
 import ResearchPhase from "@/components/journey/ResearchPhase";
@@ -26,8 +31,6 @@ import BuildPhase from "@/components/journey/BuildPhase";
 import GitHubPushPhase from "@/components/journey/GitHubPushPhase";
 import DeployPhase from "@/components/journey/DeployPhase";
 import PortfolioShowcase from "@/components/journey/PortfolioShowcase";
-
-type JourneyStep = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 function journeyStepStorageKey(userId: string, problemId: string) {
   const cleanUser = (userId || "default_user").toString().trim().toLowerCase();
@@ -73,7 +76,9 @@ export default function GenericProblemJourneyPage() {
 
   // Problem details & error state from MongoDB (includes difficulty / learning / build when present)
   const [problemData, setProblemData] = useState<ProblemData | null>(null);
+  const [serverUserData, setServerUserData] = useState<{ phases?: Record<string, unknown> } | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const lastServerSyncedStepRef = useRef<JourneyStep | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -127,8 +132,17 @@ export default function GenericProblemJourneyPage() {
     async function fetchProblemAndJourney() {
       await Promise.resolve();
       if (!isSubscribed) return;
+
+      const localSaved = loadJourneyStep(userId, targetId!);
+      const rawSearch = typeof window !== "undefined" ? window.location.search : "";
+      const initialHint = resolveInitialStepHint(rawSearch, localSaved);
+      setCurrentStep(initialHint);
+      setMaxUnlockedStep((prev) => Math.max(prev, initialHint) as JourneyStep);
       setStepHydrated(false);
       setProblemData(null);
+      setServerUserData(null);
+      lastServerSyncedStepRef.current = null;
+
       try {
         setFetchError(null);
 
@@ -138,7 +152,7 @@ export default function GenericProblemJourneyPage() {
         let isReset = false;
 
         if (typeof window !== "undefined") {
-          const urlParams = new URLSearchParams(window.location.search);
+          const urlParams = new URLSearchParams(rawSearch);
           const urlStep = urlParams.get("step");
           isReset = urlParams.get("reset") === "true";
 
@@ -156,81 +170,120 @@ export default function GenericProblemJourneyPage() {
           }
         }
 
-        // 1. Fetch problem content details
-        const res = await fetch(`/api/journey/problem?id=${encodeURIComponent(targetId!)}&userId=${encodeURIComponent(userId)}`);
+        // Single round-trip: fetch problem content and user journey state together.
+        let loadedUserData: {
+          currentPhase?: number;
+          maxAllowedPhase?: number;
+          phases?: Record<string, unknown>;
+        } | null = null;
+        let loadedProblem: ProblemData | null = null;
+
+        const res = await fetch(
+          `/api/journey/problem?id=${encodeURIComponent(targetId!)}&userId=${encodeURIComponent(userId)}&includeUserData=true`,
+          { cache: "no-store" }
+        );
         if (res.ok && isSubscribed) {
           const data = await res.json();
-          setProblemData(data);
+          if (data && typeof data === "object" && "userData" in data) {
+            const { userData: embeddedUserData, ...problemOnly } = data as ProblemData & {
+              userData?: {
+                currentPhase?: number;
+                maxAllowedPhase?: number;
+                phases?: Record<string, unknown>;
+              } | null;
+            };
+            loadedProblem = problemOnly as ProblemData;
+            loadedUserData = embeddedUserData ?? null;
+          } else {
+            loadedProblem = data as ProblemData;
+          }
         } else if (isSubscribed) {
           const errData = await res.json().catch(() => ({}));
           setFetchError(errData.error || `Problem '${targetId}' was not found.`);
         }
 
-        // 2. Fetch server user journey state to resolve exact currentPhase
+        // Defensive fallback if embedded userData was not returned
+        if (!loadedUserData && isSubscribed) {
+          try {
+            const uRes = await fetch(
+              `/api/journey/user-data?userId=${encodeURIComponent(userId)}&problemId=${encodeURIComponent(targetId!)}`,
+              { cache: "no-store" }
+            );
+            if (uRes.ok) {
+              loadedUserData = await uRes.json();
+            }
+          } catch (uErr) {
+            console.warn("[JourneyPage] Server user-data load warning:", uErr);
+          }
+        }
+
+        // Resolve exact unlocked & current step from server journey state
         let serverStep: JourneyStep = 1;
         let unlockedStep: JourneyStep = 1;
-        try {
-          const uRes = await fetch(`/api/journey/user-data?userId=${encodeURIComponent(userId)}&problemId=${encodeURIComponent(targetId!)}`);
-          if (uRes.ok) {
-            const uData = await uRes.json();
-            const uPhases = uData?.phases || {};
+        if (loadedUserData) {
+          const uPhases = (loadedUserData.phases || {}) as {
+            validate?: { liveUrl?: unknown };
+            deploy?: { liveUrl?: unknown; deploymentStatus?: unknown; githubRepoUrl?: unknown; isPushed?: unknown; connected?: unknown };
+            build?: { status?: unknown; completed?: unknown };
+            plan?: { modules?: unknown[] };
+            design?: { productGoal?: string };
+            research?: { sources?: unknown[] };
+            discover?: { completed?: unknown };
+          };
 
-            const isDeployDone =
-              Boolean(uPhases?.validate?.liveUrl) ||
-              Boolean(uPhases?.deploy?.liveUrl) ||
-              Boolean(uPhases?.deploy?.deploymentStatus && uPhases.deploy.deploymentStatus !== "pending");
-            const isPushDone =
-              isDeployDone ||
-              Boolean(uPhases?.deploy?.githubRepoUrl) ||
-              Boolean(uPhases?.deploy?.isPushed) ||
-              Boolean(uPhases?.deploy?.connected);
-            const isBuildDone = isPushDone || uPhases?.build?.status === "completed" || Boolean(uPhases?.build?.completed);
-            const isPlanDone = isBuildDone || (Array.isArray(uPhases?.plan?.modules) && uPhases.plan.modules.length > 0);
-            const isDesignDone = isPlanDone || Boolean(uPhases?.design?.productGoal?.trim());
-            const isResearchDone = isDesignDone || (Array.isArray(uPhases?.research?.sources) && uPhases.research.sources.length > 0);
-            const isDiscoverDone = isResearchDone || Boolean(uPhases?.discover?.completed);
+          const isDeployDone =
+            Boolean(uPhases?.validate?.liveUrl) ||
+            Boolean(uPhases?.deploy?.liveUrl) ||
+            Boolean(uPhases?.deploy?.deploymentStatus && uPhases.deploy.deploymentStatus !== "pending");
+          const isPushDone =
+            isDeployDone ||
+            Boolean(uPhases?.deploy?.githubRepoUrl) ||
+            Boolean(uPhases?.deploy?.isPushed) ||
+            Boolean(uPhases?.deploy?.connected);
+          const isBuildDone = isPushDone || uPhases?.build?.status === "completed" || Boolean(uPhases?.build?.completed);
+          const isPlanDone = isBuildDone || (Array.isArray(uPhases?.plan?.modules) && uPhases.plan.modules.length > 0);
+          const isDesignDone = isPlanDone || Boolean(uPhases?.design?.productGoal?.trim());
+          const isResearchDone = isDesignDone || (Array.isArray(uPhases?.research?.sources) && uPhases.research.sources.length > 0);
+          const isDiscoverDone = isResearchDone || Boolean(uPhases?.discover?.completed);
 
-            let maxPhase = 1;
-            if (isDeployDone) maxPhase = 7;
-            else if (isPushDone) maxPhase = 7;
-            else if (isBuildDone) maxPhase = 6;
-            else if (isPlanDone) maxPhase = 5;
-            else if (isDesignDone) maxPhase = 4;
-            else if (isResearchDone) maxPhase = 3;
-            else if (isDiscoverDone) maxPhase = 2;
+          let maxPhase = 1;
+          if (isDeployDone) maxPhase = 7;
+          else if (isPushDone) maxPhase = 7;
+          else if (isBuildDone) maxPhase = 6;
+          else if (isPlanDone) maxPhase = 5;
+          else if (isDesignDone) maxPhase = 4;
+          else if (isResearchDone) maxPhase = 3;
+          else if (isDiscoverDone) maxPhase = 2;
 
-            if (typeof uData.currentPhase === "number" && uData.currentPhase >= 1 && uData.currentPhase <= 7) {
-              maxPhase = Math.max(maxPhase, uData.currentPhase);
-            }
-            if (typeof uData.maxAllowedPhase === "number" && uData.maxAllowedPhase >= 1 && uData.maxAllowedPhase <= 7) {
-              maxPhase = Math.max(maxPhase, uData.maxAllowedPhase);
-            }
-
-            unlockedStep = Math.max(1, Math.min(7, maxPhase)) as JourneyStep;
-
-            const rawCurrentPhase = typeof uData.currentPhase === "number" ? uData.currentPhase : 1;
-            serverStep = Math.max(1, Math.min(unlockedStep, rawCurrentPhase)) as JourneyStep;
+          if (typeof loadedUserData.currentPhase === "number" && loadedUserData.currentPhase >= 1 && loadedUserData.currentPhase <= 7) {
+            maxPhase = Math.max(maxPhase, loadedUserData.currentPhase);
           }
-        } catch (uErr) {
-          console.warn("[JourneyPage] Server user-data load warning:", uErr);
+          if (typeof loadedUserData.maxAllowedPhase === "number" && loadedUserData.maxAllowedPhase >= 1 && loadedUserData.maxAllowedPhase <= 7) {
+            maxPhase = Math.max(maxPhase, loadedUserData.maxAllowedPhase);
+          }
+
+          unlockedStep = Math.max(1, Math.min(7, maxPhase)) as JourneyStep;
+
+          const rawCurrentPhase = typeof loadedUserData.currentPhase === "number" ? loadedUserData.currentPhase : 1;
+          serverStep = Math.max(1, Math.min(unlockedStep, rawCurrentPhase)) as JourneyStep;
         }
 
         if (isSubscribed) {
+          setProblemData(loadedProblem);
+          setServerUserData(loadedUserData);
           setMaxUnlockedStep(unlockedStep);
 
-          const localSaved = loadJourneyStep(userId, targetId!);
-          let finalStep: JourneyStep;
+          const finalStep = resolveAuthoritativeJourneyStep({
+            isReset,
+            hasExplicitUrlStep,
+            urlStepVal,
+            unlockedStep,
+            serverStep,
+            localSaved,
+          });
 
-          if (isReset) {
-            finalStep = 1;
-          } else if (hasExplicitUrlStep && urlStepVal > 1) {
-            // User specifically navigated to a higher step
-            finalStep = Math.min(urlStepVal, unlockedStep) as JourneyStep;
-          } else {
-            // Reopened window, refreshed, or opened with default/stale ?step=1 or no step param:
-            // ALWAYS resume from the user's highest saved progress!
-            const candidate = Math.max(serverStep, localSaved);
-            finalStep = Math.max(1, Math.min(candidate, unlockedStep)) as JourneyStep;
+          if (loadedUserData && typeof loadedUserData.currentPhase === "number") {
+            lastServerSyncedStepRef.current = serverStep;
           }
 
           setCurrentStep(finalStep);
@@ -278,8 +331,10 @@ export default function GenericProblemJourneyPage() {
     if (!targetId || !stepHydrated) return;
     saveJourneyStep(userId, targetId, currentStep);
 
-    // Sync to Server MongoDB user_journeys record (phases 1..7)
-    if (currentStep <= 7) {
+    // Sync to Server MongoDB user_journeys record (phases 1..7) only when the step
+    // actually differs from what the server already reported on initial hydration.
+    if (currentStep <= 7 && lastServerSyncedStepRef.current !== currentStep) {
+      lastServerSyncedStepRef.current = currentStep;
       fetch("/api/journey/user-data", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -430,7 +485,11 @@ export default function GenericProblemJourneyPage() {
               </span>
               <span className="text-zinc-300">•</span>
               <span className="text-xs font-mono text-zinc-500 font-medium">
-                Phase {currentStep > 7 ? "Complete" : `Phase ${currentStep} of 7`}
+                {!stepHydrated
+                  ? "Resuming progress..."
+                  : currentStep > 7
+                  ? "Phase Complete"
+                  : `Phase ${currentStep} of 7`}
               </span>
             </div>
 
@@ -502,6 +561,38 @@ export default function GenericProblemJourneyPage() {
                 </button>
               </div>
             </div>
+          ) : !stepHydrated || !problemData ? (
+            <div
+              className={`w-full flex items-center justify-center ${
+                currentStep === 5
+                  ? "h-full bg-[#07090e] text-zinc-200"
+                  : "min-h-[420px] my-8 rounded-3xl bg-white border border-zinc-200 shadow-sm text-zinc-800"
+              }`}
+            >
+              <div className="flex flex-col items-center gap-3 px-6 text-center">
+                <div
+                  className={`h-8 w-8 rounded-full border-2 border-t-transparent animate-spin ${
+                    currentStep === 5 ? "border-emerald-400" : "border-teal-700"
+                  }`}
+                />
+                <p className="text-sm font-semibold">
+                  {currentStep === 5
+                    ? "Opening your Build workspace..."
+                    : currentStep > 7
+                    ? "Loading your completed showcase..."
+                    : `Resuming Phase ${currentStep} — ${
+                        stepMeta.find((s) => s.number === currentStep)?.title || "Product Journey"
+                      }...`}
+                </p>
+                <p
+                  className={`text-xs font-mono ${
+                    currentStep === 5 ? "text-zinc-400" : "text-zinc-500"
+                  }`}
+                >
+                  Syncing your saved project progress
+                </p>
+              </div>
+            </div>
           ) : (
             <>
               {prerequisiteNotice && currentStep !== 5 && (
@@ -569,6 +660,7 @@ export default function GenericProblemJourneyPage() {
                   key={rawId}
                   userId={userId}
                   problemData={problemData}
+                  initialJourneyData={serverUserData}
                   onComplete={nextStep}
                   onBackToJourney={prevStep}
                   onGoToJourneyStep={(step, reason) => {

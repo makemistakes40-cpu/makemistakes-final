@@ -11,6 +11,7 @@ interface BuildPhaseProps {
   onGoToJourneyStep?: (step: number, reason: string) => void;
   problemData?: ProblemData | null;
   userId?: string;
+  initialJourneyData?: { phases?: Record<string, unknown> } | null;
 }
 
 export default function BuildPhase({
@@ -19,6 +20,7 @@ export default function BuildPhase({
   onGoToJourneyStep,
   problemData,
   userId,
+  initialJourneyData,
 }: BuildPhaseProps) {
   const workspace = useMemo(() => deriveBuildWorkspace(problemData), [problemData]);
 
@@ -33,6 +35,7 @@ export default function BuildPhase({
           onComplete={onComplete}
           onGoToJourneyStep={onGoToJourneyStep}
           userId={userId}
+          initialJourneyData={initialJourneyData}
         />
       </div>
     </div>

@@ -315,6 +315,7 @@ type Props = {
   onComplete?: () => void;
   onGoToJourneyStep?: (step: number, reason: string) => void;
   userId?: string;
+  initialJourneyData?: { phases?: Record<string, unknown> } | null;
 };
 
 const PREREQ_STEP_MAP: Record<string, number> = {
@@ -555,7 +556,7 @@ function PanelResizeHandle({
   );
 }
 
-export default function BuildOS({ problemId, productName: propName, problemData, onReadyChange, onComplete, onGoToJourneyStep, userId: propUserId }: Props) {
+export default function BuildOS({ problemId, productName: propName, problemData, onReadyChange, onComplete, onGoToJourneyStep, userId: propUserId, initialJourneyData }: Props) {
   const userId = useMemo(() => propUserId || getJourneyUserId(), [propUserId]);
   const workspace = useMemo(() => deriveBuildWorkspace(problemData), [problemData]);
   const isDesktop = useSyncExternalStore(subscribeToDesktopViewport, getDesktopViewportSnapshot, () => false);
@@ -943,6 +944,15 @@ export default function BuildOS({ problemId, productName: propName, problemData,
         return;
       }
 
+      // 0. Reuse authoritative phases prefetched by the parent journey page when present.
+      if (initialJourneyData?.phases && typeof initialJourneyData.phases === "object") {
+        if (isMounted) {
+          setJourneyPhases(initialJourneyData.phases as JourneyPhaseSnapshot);
+          setJourneyContextAuthoritative(true);
+        }
+        return;
+      }
+
       // 1. Try localStorage cache for instant availability
       try {
         const rawLocal = localStorage.getItem(`make_mistakes_phases_${pid}`) || localStorage.getItem(`journey_phases_${pid}`);
@@ -984,7 +994,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
     return () => {
       isMounted = false;
     };
-  }, [problemId, problemData?.problemId, propUserId, userId]);
+  }, [problemId, problemData?.problemId, propUserId, userId, initialJourneyData]);
 
   const parseNovaProposals = useCallback((text: string, messageIndex = 0) => {
     if (!text) return [];
