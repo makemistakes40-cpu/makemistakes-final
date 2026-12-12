@@ -11,6 +11,7 @@ import {
 } from "@/lib/nova/preparation";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function message(error: string, status = 400) {
   return NextResponse.json({ ok: false, error }, { status });

@@ -10,65 +10,14 @@ import { getOrCreateNovaConversation, saveNovaImplementationPlan } from "./conve
 import { parseNovaImplementationPlan } from "./implementationPlan";
 import { extractNormalizedUsage, recordNovaUsageEvent } from "./metering";
 import { calculateActualCostAndCredits, getEffectivePricingConfig } from "./pricingConfig";
+import {
+  DEFAULT_OPENROUTER_APP_NAME,
+  DEFAULT_OPENROUTER_SITE_URL,
+  extractAssistantMessageText,
+  getProviderConfigs,
+} from "./providers";
 
-interface LlmProviderConfig {
-  apiKey: string;
-  baseUrl: string;
-  model: string;
-  provider: "groq" | "groq_backup" | "gemini" | "openrouter" | "openai";
-}
-
-function getProviderConfigs(): LlmProviderConfig[] {
-  const configs: LlmProviderConfig[] = [];
-  const groqKey = process.env.GROQ_API_KEY || "";
-  const groqKey2 = process.env.GROQ_API_KEY_2 || "";
-  const geminiKey = process.env.GEMINI_API_KEY || "";
-  const openRouterKey = process.env.OPENROUTER_API_KEY || "";
-  const openAiKey = process.env.OPENAI_API_KEY || "";
-  if (groqKey) {
-    configs.push({
-      apiKey: groqKey,
-      baseUrl: process.env.OPENAI_BASE_URL || "https://api.groq.com/openai/v1",
-      model: process.env.NOVA_MODEL || "qwen/qwen3.6-27b",
-      provider: "groq",
-    });
-  }
-  if (groqKey2) {
-    configs.push({
-      apiKey: groqKey2,
-      baseUrl: "https://api.groq.com/openai/v1",
-      model: process.env.NOVA_MODEL || "qwen/qwen3.6-27b",
-      provider: "groq_backup",
-    });
-  }
-  if (geminiKey) {
-    configs.push({
-      apiKey: geminiKey,
-      baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-      model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
-      provider: "gemini",
-    });
-  }
-  if (openRouterKey) {
-    configs.push({
-      apiKey: openRouterKey,
-      baseUrl: "https://openrouter.ai/api/v1",
-      model: process.env.OPENROUTER_MODEL || "openrouter/auto",
-      provider: "openrouter",
-    });
-  }
-  if (openAiKey && !openAiKey.startsWith("sk-or-")) {
-    configs.push({
-      apiKey: openAiKey,
-      baseUrl: "https://api.openai.com/v1",
-      model: "gpt-4o-mini",
-      provider: "openai",
-    });
-  }
-  return configs;
-}
-
-function buildPlanPrompt(inputs: PreparationInputs): string {
+export function buildPlanMessages(inputs: PreparationInputs): Array<{ role: "system" | "user"; content: string }> {
   const design = (inputs.design || {}) as Record<string, unknown>;
   const research = (inputs.research || {}) as Record<string, unknown>;
   const plan = (inputs.plan || {}) as Record<string, unknown>;
@@ -88,9 +37,19 @@ function buildPlanPrompt(inputs: PreparationInputs): string {
   const modulesSummary = Array.isArray(plan.modules) && plan.modules.length
     ? (plan.modules as Array<{ name?: string }>).map((m) => m?.name).filter(Boolean).join(", ")
     : "";
-  return [
+
+  const systemContent = [
     "You are Nova, the AI Product Lead for a student's BuildOS project.",
     "Generate a concise, project-specific implementation plan covering all seven phases: Product Strategy, Product Design, Technical Architecture, Product Development, Quality & Security, Deployment & Operations, Product Launch & Improvement.",
+    "Return exactly one <NOVA_IMPLEMENTATION_PLAN>{JSON}</NOVA_IMPLEMENTATION_PLAN> block (without markdown code fences).",
+    "JSON fields: objective, existingFindings (string array), risks (string array), expectedOutcome, and steps (array of 7 complete ordered missions covering every one of the seven phases above).",
+    "Each mission must have non-empty values for: title, explanation, technicalObjective, relevantFiles (string array), proposedChanges (non-empty string array of execution steps), dependsOn (step IDs), acceptanceCriteria (non-empty string array), validationMethod, role, phase, deliverables (non-empty string array), submissionMethod (must be exactly one of: github, upload, url, screenshot).",
+    "Every mission must have a professional role and a phase chosen from the seven phases above, and all seven phases must be represented.",
+    "Dependencies (dependsOn) must reference only earlier step IDs step-1 through step-8; step-1 must have dependsOn: [].",
+    "Never claim planned work is implemented. Do not generate code. Do not return conversational text instead of the structured block.",
+  ].join("\n");
+
+  const userContent = [
     `Product name: ${productName}`,
     `Problem statement: ${problem}`,
     `Target users: ${targetUsers}`,
@@ -99,13 +58,13 @@ function buildPlanPrompt(inputs: PreparationInputs): string {
     techSummary ? `Tech stack: ${techSummary}` : "",
     modulesSummary ? `Planned modules: ${modulesSummary}` : "",
     `Research sources: ${Array.isArray(research.sources) && research.sources.length ? (research.sources as string[]).join(", ") : "not recorded"}`,
-    "Return exactly one <NOVA_IMPLEMENTATION_PLAN>{JSON}</NOVA_IMPLEMENTATION_PLAN> block (without markdown code fences).",
-    "JSON fields: objective, existingFindings (string array), risks (string array), expectedOutcome, and steps (array of 7 complete ordered missions covering every one of the seven phases above).",
-    "Each mission must have non-empty values for: title, explanation, technicalObjective, relevantFiles (string array), proposedChanges (non-empty string array of execution steps), dependsOn (step IDs), acceptanceCriteria (non-empty string array), validationMethod, role, phase, deliverables (non-empty string array), submissionMethod (must be exactly one of: github, upload, url, screenshot).",
-    "Every mission must have a professional role and a phase chosen from the seven phases above, and all seven phases must be represented.",
-    "Dependencies (dependsOn) must reference only earlier step IDs step-1 through step-8; step-1 must have dependsOn: [].",
-    "Never claim planned work is implemented. Do not generate code. Do not return conversational text instead of the structured block.",
+    "Generate the <NOVA_IMPLEMENTATION_PLAN>{JSON}</NOVA_IMPLEMENTATION_PLAN> block now.",
   ].filter(Boolean).join("\n");
+
+  return [
+    { role: "system", content: systemContent },
+    { role: "user", content: userContent },
+  ];
 }
 
 interface NovaGenerationResult {
@@ -132,7 +91,8 @@ async function generatePlanViaNova(inputs: PreparationInputs): Promise<NovaGener
         "Nova plan generation is unavailable because no AI provider credentials are configured on the server. Configure an AI provider key and retry.",
     };
   }
-  const systemPrompt = buildPlanPrompt(inputs);
+  const messages = buildPlanMessages(inputs);
+  const promptChars = messages.reduce((sum, m) => sum + m.content.length, 0);
   const failures: string[] = [];
   for (const provider of providers) {
     try {
@@ -141,8 +101,8 @@ async function generatePlanViaNova(inputs: PreparationInputs): Promise<NovaGener
         Authorization: `Bearer ${provider.apiKey}`,
       };
       if (provider.provider === "openrouter") {
-        headers["HTTP-Referer"] = process.env.OPENROUTER_SITE_URL || "https://makemistakes.com";
-        headers["X-Title"] = process.env.OPENROUTER_APP_NAME || "MakeMistakes BuildOS Nova";
+        headers["HTTP-Referer"] = process.env.OPENROUTER_SITE_URL || DEFAULT_OPENROUTER_SITE_URL;
+        headers["X-Title"] = process.env.OPENROUTER_APP_NAME || DEFAULT_OPENROUTER_APP_NAME;
       }
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 25_000);
@@ -152,9 +112,9 @@ async function generatePlanViaNova(inputs: PreparationInputs): Promise<NovaGener
         signal: controller.signal,
         body: JSON.stringify({
           model: provider.model,
-          messages: [{ role: "system", content: systemPrompt }],
+          messages,
           temperature: 0.4,
-          max_tokens: 3000,
+          max_tokens: 8192,
           stream: false,
         }),
       }).finally(() => clearTimeout(timeoutId));
@@ -176,14 +136,13 @@ async function generatePlanViaNova(inputs: PreparationInputs): Promise<NovaGener
         failures.push(`${provider.provider} returned invalid JSON`);
         continue;
       }
-      const choice = (data?.choices as Array<Record<string, unknown>> | undefined)?.[0];
-      const responseText = ((choice?.message as Record<string, unknown> | undefined)?.content as string | undefined) || "";
+      const responseText = extractAssistantMessageText(data, { allowReasoningFallback: true });
       if (!responseText) {
         console.error(`[Nova Prep] Provider ${provider.provider} returned an empty message content for ${provider.model}.`);
         failures.push(`${provider.provider} returned an empty response`);
         continue;
       }
-      const usageTokens = extractNormalizedUsage(data, systemPrompt.length, responseText.length);
+      const usageTokens = extractNormalizedUsage(data, promptChars, responseText.length);
       const parsed = parseNovaImplementationPlan(responseText);
       if (parsed.plan && parsed.plan.steps.length > 0) {
         return {

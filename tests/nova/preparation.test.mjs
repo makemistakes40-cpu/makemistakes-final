@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   SEVEN_PHASES,
+  buildPlanMessages,
   buildPreparedPlan,
   getPreparationState,
   isPrerequisitePhaseComplete,
@@ -10,6 +11,10 @@ import {
   runProjectPreparation,
   validatePreparedPlan,
 } from "../../src/lib/nova/preparation.ts";
+import {
+  extractAssistantMessageText,
+  getProviderConfigs,
+} from "../../src/lib/nova/providers.ts";
 import {
   getOrCreateNovaConversation,
   saveNovaImplementationPlan,
@@ -420,4 +425,159 @@ test("resolveEffectivePreparationState preserves non-prerequisite failures untou
   const resolved = await resolveEffectivePreparationState(db, "student-a", "P000001");
   assert.equal(resolved?.state, "failed");
   assert.equal(resolved?.error, failed.error);
+});
+
+test("buildPlanMessages includes both system and user messages for Gemini/OpenRouter compatibility", () => {
+  const msgs = buildPlanMessages({
+    discover: { completed: true },
+    research: { sources: ["https://example.com"] },
+    design: { productGoal: "Direct B2B supply", v1Features: ["Catalog", "Orders"] },
+    plan: { modules: [{ name: "Catalog" }], techDecisions: { frontend: "Next.js" } },
+    productId: "P000002",
+    productName: "RetailLink",
+    problemStatement: "Small retailers lack direct brand access",
+  });
+  assert.equal(msgs.length, 2);
+  assert.equal(msgs[0].role, "system");
+  assert.equal(msgs[1].role, "user");
+  assert.match(msgs[1].content, /RetailLink/);
+  assert.match(msgs[1].content, /<NOVA_IMPLEMENTATION_PLAN>/);
+});
+
+test("getProviderConfigs trims keys/quotes and keeps Groq separate from OPENAI_BASE_URL", () => {
+  const prev = {
+    GROQ_API_KEY: process.env.GROQ_API_KEY,
+    GROQ_API_KEY_2: process.env.GROQ_API_KEY_2,
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+    OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
+    OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+    OPENAI_BASE_URL: process.env.OPENAI_BASE_URL,
+  };
+  try {
+    process.env.GROQ_API_KEY = '  "gsk_test_123" \r\n';
+    process.env.GROQ_API_KEY_2 = "gsk_test_123";
+    process.env.GEMINI_API_KEY = " AQ.Ab8_test_key ";
+    process.env.OPENROUTER_API_KEY = "";
+    process.env.OPENAI_API_KEY = "sk-proj-test";
+    process.env.OPENAI_BASE_URL = "https://custom.openai.proxy/v1";
+
+    const configs = getProviderConfigs();
+    const groq = configs.find((c) => c.provider === "groq");
+    const gemini = configs.find((c) => c.provider === "gemini");
+    const openai = configs.find((c) => c.provider === "openai");
+
+    assert.equal(groq?.apiKey, "gsk_test_123");
+    assert.equal(groq?.baseUrl, "https://api.groq.com/openai/v1");
+    assert.equal(configs.some((c) => c.provider === "groq_backup"), false);
+    assert.equal(gemini?.apiKey, "AQ.Ab8_test_key");
+    assert.equal(openai?.baseUrl, "https://custom.openai.proxy/v1");
+  } finally {
+    for (const [k, v] of Object.entries(prev)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});
+
+test("extractAssistantMessageText supports string, multipart arrays, and optional reasoning fallback", () => {
+  assert.equal(
+    extractAssistantMessageText({ choices: [{ message: { content: "hello" } }] }),
+    "hello"
+  );
+  assert.equal(
+    extractAssistantMessageText({
+      choices: [{ message: { content: [{ type: "text", text: "part1 " }, { type: "text", text: "part2" }] } }],
+    }),
+    "part1 part2"
+  );
+  assert.equal(
+    extractAssistantMessageText({ choices: [{ message: { content: "", reasoning: "<NOVA_IMPLEMENTATION_PLAN>{}</NOVA_IMPLEMENTATION_PLAN>" } }] }),
+    ""
+  );
+  assert.equal(
+    extractAssistantMessageText(
+      { choices: [{ message: { content: "", reasoning: "<NOVA_IMPLEMENTATION_PLAN>{}</NOVA_IMPLEMENTATION_PLAN>" } }] },
+      { allowReasoningFallback: true }
+    ),
+    "<NOVA_IMPLEMENTATION_PLAN>{}</NOVA_IMPLEMENTATION_PLAN>"
+  );
+});
+
+test("runProjectPreparation recovers via Gemini when Groq returns 401 and sends a user turn", async () => {
+  const db = new FakeDb();
+  db.collection("user_journeys").documents.push(completedJourney({ problemId: "P000002" }));
+
+  const prev = {
+    GROQ_API_KEY: process.env.GROQ_API_KEY,
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+    OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
+    OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+  };
+  const originalFetch = global.fetch;
+  const calls = [];
+  try {
+    process.env.GROQ_API_KEY = "gsk_expired_key";
+    process.env.GEMINI_API_KEY = "AQ.Ab8_valid_key";
+    process.env.OPENROUTER_API_KEY = "";
+    process.env.OPENAI_API_KEY = "";
+
+    const basePlan = buildPreparedPlan({
+      discover: { completed: true },
+      research: { sources: ["https://example.com"] },
+      design: { productGoal: "Direct B2B access", v1Features: ["Live Tracking"] },
+      plan: {},
+      productId: "P000002",
+      productName: "RetailLink",
+      problemStatement: "Small retailers lack direct brand access",
+    });
+    const validPlan = {
+      ...basePlan,
+      steps: basePlan.steps.map((step) => ({
+        ...step,
+        proposedChanges: step.proposedChanges.length ? step.proposedChanges : [step.technicalObjective],
+      })),
+    };
+
+    global.fetch = async (url, init) => {
+      const parsedBody = JSON.parse(String(init?.body || "{}"));
+      calls.push({ url: String(url), messages: parsedBody.messages, max_tokens: parsedBody.max_tokens });
+      if (String(url).includes("api.groq.com")) {
+        return new Response(JSON.stringify({ error: { message: "Invalid API Key" } }), { status: 401 });
+      }
+      if (String(url).includes("generativelanguage.googleapis.com")) {
+        assert.ok(
+          Array.isArray(parsedBody.messages) && parsedBody.messages.some((m) => m.role === "user"),
+          "Gemini request must include a user message so contents is non-empty"
+        );
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: `<NOVA_IMPLEMENTATION_PLAN>${JSON.stringify(validPlan)}</NOVA_IMPLEMENTATION_PLAN>`,
+                },
+              },
+            ],
+            usage: { prompt_tokens: 120, completion_tokens: 450, total_tokens: 570 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    };
+
+    const result = await runProjectPreparation(db, "student-a", "P000002");
+    assert.equal(result.state, "ready", result.error || "expected ready state");
+    assert.equal(result.missionCount, 7);
+    assert.equal(calls.length, 2);
+    assert.ok(calls[0].url.includes("api.groq.com"));
+    assert.ok(calls[1].url.includes("generativelanguage.googleapis.com"));
+    assert.ok(calls[1].max_tokens >= 6000);
+  } finally {
+    global.fetch = originalFetch;
+    for (const [k, v] of Object.entries(prev)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
 });

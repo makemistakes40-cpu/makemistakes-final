@@ -12,6 +12,9 @@ import {
 
 export { computeMaxAllowedPhase };
 
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
 const COLLECTION_NAME = "user_journeys";
 async function getCollection() {
   if (!process.env.DATABASE_URL) {
