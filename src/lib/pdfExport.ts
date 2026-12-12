@@ -9,14 +9,14 @@ export interface ExportDataPayload {
   user: string;
   email: string | null;
   exportedAt: string;
-  profile: Record<string, any> | null;
-  preferences: Record<string, any> | null;
+  profile: Record<string, unknown> | null;
+  preferences: Record<string, unknown> | null;
   journeysCount: number;
-  journeys: Record<string, any>[];
+  journeys: Record<string, unknown>[];
   completionsCount: number;
-  completions: Record<string, any>[];
+  completions: Record<string, unknown>[];
   workspacesCount: number;
-  workspaces: Record<string, any>[];
+  workspaces: Record<string, unknown>[];
 }
 
 export function sanitizeText(input: unknown): string {

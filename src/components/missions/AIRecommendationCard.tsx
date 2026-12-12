@@ -39,7 +39,13 @@ export default function AIRecommendationCard({
   }>({ allowed: true });
 
   useEffect(() => {
-    setCanStart(canStartMission(mission.id));
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) setCanStart(canStartMission(mission.id));
+    });
+    return () => {
+      active = false;
+    };
   }, [mission.id]);
 
   const handleStart = (e: React.MouseEvent) => {
@@ -74,7 +80,7 @@ export default function AIRecommendationCard({
             )}
           </div>
           <p className="text-zinc-200 font-sans text-xs leading-relaxed">
-            "{recommendationReason}"
+            &ldquo;{recommendationReason}&rdquo;
           </p>
         </div>
       </div>

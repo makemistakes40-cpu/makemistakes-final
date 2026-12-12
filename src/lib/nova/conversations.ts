@@ -466,9 +466,9 @@ export async function releaseNovaCreditClaim(
   const result = await db.collection<ConversationDocument>(CONVERSATIONS).updateOne(
     { _id: key, userId, problemId },
     {
-      $pull: { activeClaims: claimId as any },
+      $pull: { activeClaims: claimId },
       $set: { updatedAt: new Date() },
-    } as any
+    } as unknown as Record<string, unknown>
   );
   return result.matchedCount > 0;
 }

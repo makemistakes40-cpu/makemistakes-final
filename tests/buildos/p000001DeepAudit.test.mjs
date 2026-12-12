@@ -2,12 +2,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import vm from "node:vm";
-import ts from "typescript";
 
 import { deriveBuildWorkspace, validateMissionCode } from "../../src/lib/buildWorkspace.ts";
 import { validateWorkspaceDependencies } from "../../src/lib/buildos/validator.ts";
-import { buildBuildOsPreviewHtml } from "../../src/lib/buildos/previewRuntime.ts";
 import { runWorkspaceValidation } from "../../src/lib/buildos/validation.ts";
 
 const P000001_PROBLEM = {
@@ -20,123 +17,7 @@ const P000001_PROBLEM = {
   learning: { level: "Beginner" },
 };
 
-function extractRawJsx(html) {
-  const match = html.match(/var rawJsx = ("[\s\S]*?");\n/);
-  assert.ok(match, "Expected rawJsx payload in generated preview HTML");
-  return JSON.parse(match[1]);
-}
-
-function transpileAndExecutePreview(html) {
-  const rawJsx = extractRawJsx(html);
-  const transpiled = ts.transpileModule(rawJsx, {
-    fileName: "preview.tsx",
-    reportDiagnostics: true,
-    compilerOptions: {
-      jsx: ts.JsxEmit.React,
-      target: ts.ScriptTarget.ES2020,
-      module: ts.ModuleKind.None,
-      allowJs: true,
-    },
-  });
-
-  const syntaxErrors = (transpiled.diagnostics || []).filter(
-    (d) => d.category === ts.DiagnosticCategory.Error
-  );
-  assert.equal(
-    syntaxErrors.length,
-    0,
-    `Unexpected TSX syntax/compile errors:\n${syntaxErrors
-      .map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"))
-      .join("\n")}\n--- CODE ---\n${rawJsx}`
-  );
-
-  const posted = [];
-  let renderedElement = null;
-  let preservedFormData = function NativeFormData() {};
-
-  class MockComponent {
-    constructor(props) {
-      this.props = props;
-    }
-  }
-
-  const React = {
-    Component: MockComponent,
-    Fragment: Symbol("Fragment"),
-    createElement(type, props, ...children) {
-      return { type, props: { ...(props || {}), children } };
-    },
-    useState(init) {
-      return [typeof init === "function" ? init() : init, () => {}];
-    },
-    useEffect() {},
-    useMemo(fn) {
-      return fn();
-    },
-    useRef(init) {
-      return { current: init };
-    },
-    useCallback(fn) {
-      return fn;
-    },
-    useReducer(_r, init) {
-      return [init, () => {}];
-    },
-    useContext() {
-      return {};
-    },
-    createContext(val) {
-      return { Provider: () => null, _defaultValue: val };
-    },
-    useId() {
-      return ":r0:";
-    },
-    useLayoutEffect() {},
-  };
-
-  const sandbox = {
-    React,
-    ReactDOM: {
-      createRoot() {
-        return {
-          render(el) {
-            renderedElement = el;
-            // Walk boundary -> ResolvedApp once to simulate first render pass
-            if (el?.props?.children?.[0]) {
-              const appEl = el.props.children[0];
-              if (typeof appEl.type === "function") {
-                appEl.type(appEl.props || {});
-              }
-            }
-            posted.push({ type: "ready" });
-          },
-        };
-      },
-    },
-    FormData: preservedFormData,
-    console,
-    setTimeout,
-    clearTimeout,
-    localStorage: {
-      getItem: () => null,
-      setItem: () => {},
-    },
-    document: {
-      getElementById: () => ({ innerHTML: "" }),
-    },
-    __post(type, payload) {
-      posted.push({ type, payload });
-    },
-  };
-  sandbox.window = sandbox;
-
-  const context = vm.createContext(sandbox);
-  vm.runInContext(transpiled.outputText, context);
-
-  return { posted, renderedElement, sandbox, rawJsx };
-}
-
-test("P000001 Deep Audit: all derived missions validate, transpile, and execute cleanly", async () => {
+test("P000001 Deep Audit: all derived missions validate cleanly", async () => {
   const workspace = deriveBuildWorkspace(P000001_PROBLEM);
   assert.ok(workspace.missions.length >= 6, "Expected at least 6 missions for P000001");
 
@@ -178,21 +59,7 @@ test("P000001 Deep Audit: all derived missions validate, transpile, and execute 
       );
     }
 
-    // 3. Preview HTML transpilation + VM execution
-    const html = buildBuildOsPreviewHtml(files, { problemId: "P000001", runId: mission.id });
-    const exec = transpileAndExecutePreview(html);
-    assert.equal(
-      exec.posted.some((e) => e.type === "error"),
-      false,
-      `Mission ${mission.id} (${mission.title}) threw preview runtime error: ${JSON.stringify(exec.posted)}`
-    );
-    assert.equal(
-      exec.posted.some((e) => e.type === "ready"),
-      true,
-      `Mission ${mission.id} (${mission.title}) did not reach ready state`
-    );
-
-    // 4. Mission completion validation for provided missions
+    // 3. Mission completion validation for provided missions
     if (mission.ownership === "provided") {
       const check = validateMissionCode({ mission, files, hasRun: true });
       assert.equal(
@@ -312,47 +179,9 @@ export default function EngagementForm() {
 
   const depResult = validateWorkspaceDependencies(files, "Beginner");
   assert.equal(depResult.valid, true, `Unexpected validation errors: ${JSON.stringify(depResult.errors)}`);
-
-  const html = buildBuildOsPreviewHtml(files, { problemId: "P000001", runId: 404 });
-  const exec = transpileAndExecutePreview(html);
-
-  assert.equal(exec.posted.some((e) => e.type === "error"), false);
-  assert.equal(exec.posted.some((e) => e.type === "ready"), true);
-  // Ensure browser's native window.FormData was NOT overwritten by `useState<FormData>`
-  assert.equal(exec.sandbox.FormData.name, "NativeFormData");
 });
 
-test("P000001 Deep Audit: export variants (function App, export default async, alias exports) and non-UI scripts behave cleanly", () => {
-  // 1. Named non-exported `function App()` resolves without TDZ ReferenceError
-  const appFnHtml = buildBuildOsPreviewHtml(
-    { "app/page.tsx": `function App() { return <div>Direct App</div>; }` },
-    { problemId: "P000001", runId: 501 }
-  );
-  const exec1 = transpileAndExecutePreview(appFnHtml);
-  assert.equal(exec1.posted.some((e) => e.type === "ready"), true);
-  assert.equal(exec1.posted.some((e) => e.type === "error"), false);
-
-  // 2. Non-UI script cleanly reports "No exported React component found in app/page.tsx" (never TDZ ReferenceError)
-  const scriptHtml = buildBuildOsPreviewHtml(
-    {
-      "app/page.tsx": `
-class RegisterUserUseCase {}
-async function bootstrap() {
-  const uc = new RegisterUserUseCase();
-  return uc;
-}
-bootstrap();
-`,
-    },
-    { problemId: "P000001", runId: 502 }
-  );
-  const exec2 = transpileAndExecutePreview(scriptHtml);
-  const errEvent = exec2.posted.find((e) => e.type === "error");
-  assert.ok(errEvent, "Expected missing-component error event");
-  assert.match(errEvent.payload.message, /No exported React component found in app\/page\.tsx/);
-  assert.equal(errEvent.payload.message.includes("before initialization"), false);
-
-  // 3. `export { internalFn as publicFn }` + `export async function` + commented imports validate cleanly
+test("P000001 Deep Audit: alias and async exports with commented imports validate cleanly", () => {
   const depCheck = validateWorkspaceDependencies(
     {
       "app/page.tsx": `

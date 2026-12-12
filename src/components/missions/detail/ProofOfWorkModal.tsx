@@ -77,7 +77,7 @@ export default function ProofOfWorkModal({
               Engineering Reflection Summary
             </span>
             <p className="text-zinc-200 font-sans text-xs leading-relaxed italic">
-              "{pow.reflectionSummary}"
+              &ldquo;{pow.reflectionSummary}&rdquo;
             </p>
           </div>
 

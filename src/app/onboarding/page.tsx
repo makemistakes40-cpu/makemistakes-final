@@ -29,55 +29,62 @@ export default function OnboardingPage() {
 
   // Load existing profile state
   useEffect(() => {
-    let activeProf = getOnboardingProfile();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      let activeProf = getOnboardingProfile();
 
-    // Check if user requested a fresh onboarding reset via URL query parameter (e.g. ?reset=true or ?step=1)
-    if (typeof window !== "undefined") {
-      const urlParams = new URLSearchParams(window.location.search);
-      const isReset = urlParams.get("reset") === "true" || urlParams.get("restart") === "true";
-      const forceStep = urlParams.get("step");
+      // Check if user requested a fresh onboarding reset via URL query parameter (e.g. ?reset=true or ?step=1)
+      if (typeof window !== "undefined") {
+        const urlParams = new URLSearchParams(window.location.search);
+        const isReset = urlParams.get("reset") === "true" || urlParams.get("restart") === "true";
+        const forceStep = urlParams.get("step");
 
-      if (isReset) {
-        activeProf = resetOnboardingForNewUser();
-        setProfile(activeProf);
-        setCurrentStage(1);
+        if (isReset) {
+          activeProf = resetOnboardingForNewUser();
+          setProfile(activeProf);
+          setCurrentStage(1);
+          return;
+        }
+
+        if (forceStep && !isNaN(parseInt(forceStep, 10))) {
+          const stepNum = parseInt(forceStep, 10);
+          if (stepNum >= 1 && stepNum <= 5) {
+            activeProf = saveOnboardingProfile({ onboardingStep: stepNum, onboardingCompleted: false });
+            setProfile(activeProf);
+            setCurrentStage(stepNum);
+            return;
+          }
+        }
+      }
+
+      setProfile(activeProf);
+
+      // If onboarding is already fully complete, redirect to dashboard
+      if (activeProf?.onboardingCompleted) {
+        router.push("/dashboard");
         return;
       }
 
-      if (forceStep && !isNaN(parseInt(forceStep, 10))) {
-        const stepNum = parseInt(forceStep, 10);
-        if (stepNum >= 1 && stepNum <= 5) {
-          activeProf = saveOnboardingProfile({ onboardingStep: stepNum, onboardingCompleted: false });
-          setProfile(activeProf);
-          setCurrentStage(stepNum);
-          return;
+      // Check backend sync for returning user session
+      const syncStatus = async () => {
+        const email = typeof window !== "undefined" ? localStorage.getItem("user_email") : null;
+        if (email) {
+          const isCompleted = await syncUserOnboardingWithBackend(email);
+          if (isCompleted && active) {
+            router.push("/dashboard");
+            return;
+          }
         }
-      }
-    }
-
-    setProfile(activeProf);
-
-    // If onboarding is already fully complete, redirect to dashboard
-    if (activeProf?.onboardingCompleted) {
-      router.push("/dashboard");
-      return;
-    }
-
-    // Check backend sync for returning user session
-    const syncStatus = async () => {
-      const email = typeof window !== "undefined" ? localStorage.getItem("user_email") : null;
-      if (email) {
-        const isCompleted = await syncUserOnboardingWithBackend(email);
-        if (isCompleted) {
-          router.push("/dashboard");
-          return;
+        if (active && activeProf?.onboardingStep && activeProf.onboardingStep >= 1 && activeProf.onboardingStep <= 5) {
+          setCurrentStage(activeProf.onboardingStep);
         }
-      }
-      if (activeProf?.onboardingStep && activeProf.onboardingStep >= 1 && activeProf.onboardingStep <= 5) {
-        setCurrentStage(activeProf.onboardingStep);
-      }
+      };
+      void syncStatus();
+    });
+    return () => {
+      active = false;
     };
-    syncStatus();
   }, [router]);
 
   // Listen for browser Back/Forward navigation (popstate)

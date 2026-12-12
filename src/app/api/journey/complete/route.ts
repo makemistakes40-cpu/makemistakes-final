@@ -159,7 +159,10 @@ export async function POST(req: Request) {
         .toArray(),
     ]);
 
-    let completedProblem: any = rawCompletedProblem;
+    let completedProblem: { problemId?: string; title?: string } | null = rawCompletedProblem as {
+      problemId?: string;
+      title?: string;
+    } | null;
     if (!completedProblem && (currentId === "P000001" || rawInputId === "medication-reminder")) {
       completedProblem = {
         problemId: "P000001",
@@ -169,7 +172,7 @@ export async function POST(req: Request) {
     }
 
     // Only this user's completions count toward next-problem selection
-    const completedSet = new Set(completedDocs.map((d: any) => d.problemId as string));
+    const completedSet = new Set(completedDocs.map((d) => String(d.problemId || "")));
     completedSet.add(currentId);
     completedSet.add(rawInputId);
     if (currentId === "P000001") completedSet.add("medication-reminder");
@@ -180,7 +183,13 @@ export async function POST(req: Request) {
     // Completing any problem finishes that journey and returns the student to
     // the dashboard (journeyComplete: true). The catalog/next-problem choice is
     // left to MakeMistakes access rules, not to silent auto-advancement.
-    let nextProblemDoc: any = null;
+    const nextProblemDoc = null as {
+      problemId?: string;
+      title?: string;
+      category?: string;
+      learning?: { level?: string };
+      difficulty?: string;
+    } | null;
 
     if (
       nextProblemDoc &&
@@ -230,11 +239,12 @@ export async function POST(req: Request) {
         journeyComplete: !nextProblemDoc,
       })
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Error in /api/journey/complete:", err);
+    const message = err instanceof Error ? err.message : "Failed to complete journey";
     return applyNoStoreHeaders(
       NextResponse.json(
-        { error: err.message || "Failed to complete journey" },
+        { error: message },
         { status: 500 }
       )
     );

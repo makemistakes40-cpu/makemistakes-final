@@ -51,31 +51,38 @@ export default function MissionCatalogPage() {
 
   // Load session from storage on mount
   useEffect(() => {
-    const session = getActiveSession();
-    if (session && session.missionTitle) {
-      const active = missions.find((m) => m.id === session.missionId) || {
-        id: session.missionId || "stop-api-crashing-traffic-spikes",
-        title: session.missionTitle,
-        description: "Implement a Redis-backed Sliding Window Log rate limiter to gracefully protect downstream services during 100k req/min surges.",
-        difficulty: "Medium",
-        category: "Backend",
-        timeEstimate: "2 hrs",
-        xpReward: 500,
-        techStack: ["Redis", "Node.js", "TypeScript"],
-        skills: ["Rate Limiting", "Concurrency", "API Design"],
-        status: "In Progress",
-        progress: 37,
-        currentStep: session.currentStep || 3,
-        totalSteps: session.totalSteps || 8,
-        activeFile: session.activeFile || "limiter.ts",
-      };
-      setActiveSessionMission(active as Mission);
-    } else {
-      setActiveSessionMission(null);
-    }
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      const session = getActiveSession();
+      if (session && session.missionTitle) {
+        const activeMission = missions.find((m) => m.id === session.missionId) || {
+          id: session.missionId || "stop-api-crashing-traffic-spikes",
+          title: session.missionTitle,
+          description: "Implement a Redis-backed Sliding Window Log rate limiter to gracefully protect downstream services during 100k req/min surges.",
+          difficulty: "Medium",
+          category: "Backend",
+          timeEstimate: "2 hrs",
+          xpReward: 500,
+          techStack: ["Redis", "Node.js", "TypeScript"],
+          skills: ["Rate Limiting", "Concurrency", "API Design"],
+          status: "In Progress",
+          progress: 37,
+          currentStep: session.currentStep || 3,
+          totalSteps: session.totalSteps || 8,
+          activeFile: session.activeFile || "limiter.ts",
+        };
+        setActiveSessionMission(activeMission as Mission);
+      } else {
+        setActiveSessionMission(null);
+      }
+    });
 
     const timer = setTimeout(() => setIsLoading(false), 200);
-    return () => clearTimeout(timer);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [missions]);
 
   // Section 2: AI Recommended Next Challenge (Pick single best mission distinct from active)

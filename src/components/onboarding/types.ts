@@ -1,5 +1,5 @@
 export interface OnboardingStepProps {
-  onNext: (data?: any) => void;
+  onNext: (data?: unknown) => void;
 }
 
 export interface AIAssessmentScores {

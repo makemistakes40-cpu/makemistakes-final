@@ -6,6 +6,7 @@
 // There are NO points, XP, badges, or gamification currency.
 // ============================================================
 
+import type { Document } from "mongodb";
 import { getDb } from "@/lib/mongodb";
 import { prisma } from "@backend/lib/prisma";
 import {
@@ -259,7 +260,7 @@ async function resolveProfiles(
     )
     .toArray();
 
-  for (const doc of docs as any[]) {
+  for (const doc of docs as unknown as Array<{ userId: string; fullName?: string; username?: string; avatarUrl?: string }>) {
     const name =
       String(doc.fullName || "").trim() ||
       String(doc.username || "").trim() ||
@@ -288,12 +289,12 @@ export async function computeLeaderboard(
   const completions = db.collection(LEADERBOARD_COMPLETIONS_COLLECTION);
 
   const eligibilityRows = await completions
-    .aggregate(buildEligibilityPipeline() as any)
-    .toArray();
+    .aggregate(buildEligibilityPipeline() as Document[])
+    .toArray() as Array<{ userId?: unknown; problemId?: unknown; difficulty?: unknown; verified?: unknown; status?: unknown; verificationReason?: unknown }>;
   const allUserIds = [
     ...new Set([
       ...currentUserIds,
-      ...(eligibilityRows as any[]).map((row) => String(row.userId || "")),
+      ...eligibilityRows.map((row) => String(row.userId || "")),
     ]),
   ].filter(Boolean);
   const canonicalUserIds = await resolveCanonicalUserIds(allUserIds);
@@ -301,7 +302,7 @@ export async function computeLeaderboard(
     canonicalUserIds.set(userId, currentUserId.trim().toLowerCase());
   }
   const completionsByUser = new Map<string, EligibilityCompletion[]>();
-  for (const row of eligibilityRows as any[]) {
+  for (const row of eligibilityRows) {
     const rawUserId = String(row.userId || "");
     const userId = canonicalUserIds.get(rawUserId) || rawUserId;
     if (!userId) continue;
@@ -348,12 +349,16 @@ export async function computeLeaderboard(
     canonicalUserIds,
     month
   );
-  const rows = await completions.aggregate(pipeline as any).toArray();
+  const rows = await completions.aggregate(pipeline as Document[]).toArray() as Array<{
+    userId: string;
+    productsCompleted?: unknown;
+    averageCompletionMs?: unknown;
+  }>;
 
-  const profiles = await resolveProfiles(rows.map((r: any) => r.userId as string));
+  const profiles = await resolveProfiles(rows.map((r) => r.userId));
 
-  const entries: LeaderboardEntry[] = rows.map((row: any, index: number) => {
-    const profile = profiles.get(row.userId as string);
+  const entries: LeaderboardEntry[] = rows.map((row, index: number) => {
+    const profile = profiles.get(row.userId);
     return {
       rank: index + 1,
       name: profile?.name ?? "Student",

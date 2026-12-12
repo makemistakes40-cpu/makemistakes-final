@@ -49,7 +49,13 @@ export default function MissionHero({
   const [stateDetails, setStateDetails] = useState<MissionStateDetails | null>(null);
 
   useEffect(() => {
-    setStateDetails(getMissionStateDetails(mission.id));
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) setStateDetails(getMissionStateDetails(mission.id));
+    });
+    return () => {
+      active = false;
+    };
   }, [mission.id]);
 
   const handleStartOrResume = () => {

@@ -5,20 +5,12 @@ import Link from "next/link";
 import {
   ArrowLeft,
   BookmarkCheck,
-  CheckCircle2,
-  AlertCircle,
-  Plus,
-  Trash2,
   Rocket,
   Server,
-  Globe,
   ChevronDown,
-  Info,
   ShieldCheck,
   GitBranch,
   Lightbulb,
-  Check,
-  Terminal,
   ExternalLink,
 } from "lucide-react";
 
@@ -57,12 +49,10 @@ export default function DeployPhase({
   const effectiveUserId = (userId || getJourneyUserId()).toString().trim().toLowerCase();
   const storageKey = pid && effectiveUserId ? `makemistakes_deploy_${effectiveUserId}_${pid}` : null;
 
-  // Section 1: Push Code to GitHub
+  // Section 1: Repository Link (pre-filled from Phase 6)
   const [githubRepoUrl, setGithubRepoUrl] = useState("");
   const [defaultBranch, setDefaultBranch] = useState("main");
   const [commitMessage, setCommitMessage] = useState("");
-  const [isPushed, setIsPushed] = useState(false);
-  const [isPushing, setIsPushing] = useState(false);
 
   // Section 2: Deployment Configuration
   const [hostingPlatform, setHostingPlatform] = useState("");
@@ -90,30 +80,31 @@ export default function DeployPhase({
 
   // Load from Server API + localStorage fallback
   useEffect(() => {
-    // Step 1: Reset ALL state to defaults (clears previous problem's data)
-    setGithubRepoUrl("");
-    setDefaultBranch("main");
-    setCommitMessage("");
-    setIsPushed(false);
-    setIsPushing(false);
-    setHostingPlatform("");
-    setDeploymentMethod("");
-    setLiveUrl("");
-    setEnvironmentType("Production");
-    setRegionDataCenter("");
-    setEnvVariablesText("");
-    setBuildCommand("npm run build");
-    setStartCommand("npm start");
-    setInstallCommand("npm install");
-    setDeploymentNotesText("");
-    setChecklist(INITIAL_CHECKLIST);
-    setIsSaved(false);
-
-    if (!pid) return;
-
     let isSubscribed = true;
 
     async function loadData() {
+      await Promise.resolve();
+      if (!isSubscribed) return;
+
+      // Step 1: Reset ALL state to defaults (clears previous problem's data)
+      setGithubRepoUrl("");
+      setDefaultBranch("main");
+      setCommitMessage("");
+      setHostingPlatform("");
+      setDeploymentMethod("");
+      setLiveUrl("");
+      setEnvironmentType("Production");
+      setRegionDataCenter("");
+      setEnvVariablesText("");
+      setBuildCommand("npm run build");
+      setStartCommand("npm start");
+      setInstallCommand("npm install");
+      setDeploymentNotesText("");
+      setChecklist(INITIAL_CHECKLIST);
+      setIsSaved(false);
+
+      if (!pid) return;
+
       try {
         const res = await fetch(`/api/journey/user-data?userId=${encodeURIComponent(effectiveUserId)}&problemId=${encodeURIComponent(pid)}`);
         if (res.ok) {
@@ -216,20 +207,6 @@ export default function DeployPhase({
     setTimeout(() => setIsSaved(false), 2500);
   };
 
-  const handlePushToGitHub = () => {
-    if (!githubRepoUrl.trim()) return;
-    setIsPushing(true);
-    setTimeout(() => {
-      setIsPushing(false);
-      setIsPushed(true);
-      setChecklist((prev) =>
-        prev.map((item) =>
-          item.id === "c1" ? { ...item, checked: true } : item
-        )
-      );
-    }, 1200);
-  };
-
   const toggleChecklistItem = (id: string) => {
     setChecklist((prev) =>
       prev.map((item) => (item.id === id ? { ...item, checked: !item.checked } : item))
@@ -285,7 +262,7 @@ export default function DeployPhase({
         <div className="lg:col-span-8 space-y-6 text-left">
           <div>
             <span className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold tracking-wider text-teal-800 bg-teal-50 border border-teal-100 px-3 py-1 rounded-full uppercase">
-              PHASE 7 OF 8 • DEPLOY
+              PHASE 7 OF 7 • DEPLOY
             </span>
           </div>
 
@@ -334,95 +311,11 @@ export default function DeployPhase({
       </section>
 
       {/* ============================================================ */}
-      {/* STEPPER PROGRESS BAR                                         */}
-      {/* ============================================================ */}
-      <div className="w-full bg-white border border-zinc-200/80 rounded-2xl p-4 shadow-xs mb-10 overflow-x-auto">
-        <div className="flex items-center justify-between min-w-[700px] text-xs font-mono px-4">
-          <div className="flex items-center gap-1.5 text-emerald-700 font-bold">
-            <span className="h-5 w-5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] flex items-center justify-center font-mono">
-              1
-            </span>
-            <span>Discover</span>
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-          </div>
-
-          <div className="h-px w-6 bg-zinc-200" />
-
-          <div className="flex items-center gap-1.5 text-emerald-700 font-bold">
-            <span className="h-5 w-5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] flex items-center justify-center font-mono">
-              2
-            </span>
-            <span>Research</span>
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-          </div>
-
-          <div className="h-px w-6 bg-zinc-200" />
-
-          <div className="flex items-center gap-1.5 text-emerald-700 font-bold">
-            <span className="h-5 w-5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] flex items-center justify-center font-mono">
-              3
-            </span>
-            <span>Design</span>
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-          </div>
-
-          <div className="h-px w-6 bg-zinc-200" />
-
-          <div className="flex items-center gap-1.5 text-emerald-700 font-bold">
-            <span className="h-5 w-5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] flex items-center justify-center font-mono">
-              4
-            </span>
-            <span>Plan</span>
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-          </div>
-
-          <div className="h-px w-6 bg-zinc-200" />
-
-          <div className="flex items-center gap-1.5 text-emerald-700 font-bold">
-            <span className="h-5 w-5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] flex items-center justify-center font-mono">
-              5
-            </span>
-            <span>Build</span>
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-          </div>
-
-          <div className="h-px w-6 bg-zinc-200" />
-
-          <div className="flex items-center gap-1.5 text-emerald-700 font-bold">
-            <span className="h-5 w-5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] flex items-center justify-center font-mono">
-              6
-            </span>
-            <span>Test</span>
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-          </div>
-
-          <div className="h-px w-6 bg-zinc-200" />
-
-          {/* Active Deploy Step */}
-          <div className="flex items-center gap-1.5 text-teal-900 bg-teal-50 border border-teal-200 px-3 py-1 rounded-full font-bold">
-            <span className="h-5 w-5 rounded-full bg-teal-800 text-white text-[11px] flex items-center justify-center font-mono">
-              7
-            </span>
-            <span>Deploy</span>
-          </div>
-
-          <div className="h-px w-6 bg-zinc-200" />
-
-          <div className="flex items-center gap-1.5 text-zinc-400 font-medium">
-            <span className="h-5 w-5 rounded-full bg-zinc-100 text-zinc-500 text-[11px] flex items-center justify-center font-mono">
-              8
-            </span>
-            <span>Improve</span>
-          </div>
-        </div>
-      </div>
-
-      {/* ============================================================ */}
-      {/* 2-COLUMN GRID WORKSHEET (LAYOUT AS SHOWN IN REFERENCE PHOTO) */}
+      {/* 2-COLUMN GRID WORKSHEET                                      */}
       {/* ============================================================ */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-10">
         {/* ------------------------------------------------------------ */}
-        {/* CARD 1 — Push Code to GitHub (Top Left - 6 Cols)             */}
+        {/* CARD 1 — Connected GitHub Repository (Top Left - 6 Cols)     */}
         {/* ------------------------------------------------------------ */}
         <div className="lg:col-span-6 bg-white border border-zinc-200/80 rounded-2xl p-7 shadow-xs space-y-6 flex flex-col justify-between">
           <div className="space-y-4">
@@ -432,11 +325,11 @@ export default function DeployPhase({
                   1
                 </span>
                 <h2 className="font-serif text-xl font-bold text-zinc-900 tracking-tight">
-                  Push Code to GitHub
+                  GitHub Repository
                 </h2>
               </div>
               <p className="text-xs text-zinc-500 font-sans leading-relaxed">
-                Connect your repository and push your latest code.
+                Confirm the repository you pushed in Phase 6 (or enter your repo URL) to deploy from.
               </p>
             </div>
 
@@ -457,7 +350,7 @@ export default function DeployPhase({
             {/* Default Branch */}
             <div className="space-y-1">
               <label className="block text-xs font-bold font-mono text-zinc-800">
-                Default Branch
+                Production Branch
               </label>
               <input
                 type="text"
@@ -468,11 +361,11 @@ export default function DeployPhase({
               />
             </div>
 
-            {/* Latest Commit Message */}
+            {/* Latest Release Note */}
             <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <label className="block text-xs font-bold font-mono text-zinc-800">
-                  Latest Commit Message (Optional)
+                  Release / Deployment Summary (Optional)
                 </label>
                 <span className="text-xs font-mono text-zinc-400">
                   {commitMessage.length} / 100
@@ -483,33 +376,26 @@ export default function DeployPhase({
                 maxLength={100}
                 value={commitMessage}
                 onChange={(e) => setCommitMessage(e.target.value)}
-                placeholder="e.g. Initial commit of my project"
+                placeholder="e.g. Initial MVP production release"
                 className="w-full p-3 rounded-xl border border-zinc-200 text-xs font-sans text-zinc-800 placeholder-zinc-400 bg-zinc-50/50 focus:bg-white focus:border-teal-500 focus:outline-none transition-all leading-relaxed"
               />
             </div>
           </div>
 
-          <div className="pt-2">
-            <button
-              type="button"
-              onClick={handlePushToGitHub}
-              disabled={isPushing || !githubRepoUrl.trim()}
-              className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-mono font-bold transition-all shadow-xs cursor-pointer ${
-                isPushed
-                  ? "bg-emerald-800 text-white"
-                  : "bg-teal-900 hover:bg-teal-800 text-white"
-              }`}
-            >
-              <GitBranch className="h-4 w-4 text-teal-400" />
-              <span>
-                {isPushing
-                  ? "Pushing Code to GitHub..."
-                  : isPushed
-                  ? "✓ Code Pushed to GitHub"
-                  : "Connect & Push to GitHub"}
-              </span>
-            </button>
-          </div>
+          {githubRepoUrl.trim() && (
+            <div className="pt-2">
+              <a
+                href={githubRepoUrl.trim()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 text-xs font-mono font-semibold hover:bg-emerald-100 transition-colors"
+              >
+                <GitBranch className="h-3.5 w-3.5 text-emerald-700" />
+                <span>Open Repository</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+          )}
         </div>
 
         {/* ------------------------------------------------------------ */}
@@ -811,7 +697,7 @@ export default function DeployPhase({
               : "bg-zinc-200 text-zinc-400 cursor-not-allowed border border-zinc-300 shadow-none"
           }`}
         >
-          <span>Continue to Improve →</span>
+          <span>Complete &amp; View Portfolio →</span>
         </button>
       </footer>
     </div>

@@ -124,7 +124,7 @@ export default function DynamicQuestionEngine({ code, onQuestionsCompleted }: Dy
 
         <div className="space-y-2">
           <h4 className="font-display text-base font-bold text-zinc-50 leading-snug">
-            "{currentQ.question}"
+            &ldquo;{currentQ.question}&rdquo;
           </h4>
         </div>
 

@@ -24,8 +24,9 @@ export async function GET(req: Request) {
     const db = await getDb();
     const config = await getEffectivePricingConfig(db);
     return NextResponse.json({ ok: true, config });
-  } catch (err: any) {
-    return NextResponse.json({ ok: false, error: err.message || "Could not fetch pricing config" }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Could not fetch pricing config";
+    return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }
 }
 
@@ -53,10 +54,11 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({ ok: true, config: updated });
-  } catch (err: any) {
-    const status = typeof err === "object" && err !== null && "status" in err && typeof err.status === "number"
-      ? err.status
+  } catch (err: unknown) {
+    const status = typeof err === "object" && err !== null && "status" in err && typeof (err as { status?: unknown }).status === "number"
+      ? (err as { status: number }).status
       : 500;
-    return NextResponse.json({ ok: false, error: err.message || "Could not update pricing config" }, { status });
+    const message = err instanceof Error ? err.message : "Could not update pricing config";
+    return NextResponse.json({ ok: false, error: message }, { status });
   }
 }

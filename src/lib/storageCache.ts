@@ -14,7 +14,7 @@ interface CacheEntry<T> {
   timestamp: number;
 }
 
-const memoryCache = new Map<string, CacheEntry<any>>();
+const memoryCache = new Map<string, CacheEntry<unknown>>();
 
 // Listen for cross-tab or external storage mutations to keep cache fresh
 if (typeof window !== "undefined") {
@@ -82,7 +82,7 @@ export function getCachedParsedItem<T>(key: string, defaultValue: T): T {
 
     const cached = memoryCache.get(key);
     if (cached && cached.raw === raw) {
-      return cached.parsed;
+      return cached.parsed as T;
     }
 
     const parsed = JSON.parse(raw) as T;

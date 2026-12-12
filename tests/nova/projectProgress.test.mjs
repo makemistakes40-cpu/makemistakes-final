@@ -16,25 +16,20 @@ test("journey phase comes only from a valid persisted currentPhase", () => {
     reason: "No persisted journey record was found.",
   });
   assert.equal(readPersistedJourneyPhase({ currentPhase: 0 }).phase, null);
-  assert.equal(readPersistedJourneyPhase({ currentPhase: 10 }).phase, null);
+  assert.equal(readPersistedJourneyPhase({ currentPhase: 8 }).phase, null);
   assert.deepEqual(readPersistedJourneyPhase({ currentPhase: 5 }), {
     phase: "Build",
     step: 5,
     reason: null,
   });
-  assert.deepEqual(readPersistedJourneyPhase({ currentPhase: 7 }), {
+  assert.deepEqual(readPersistedJourneyPhase({ currentPhase: 6 }), {
     phase: "Push to GitHub",
-    step: 7,
+    step: 6,
     reason: null,
   });
-  assert.deepEqual(readPersistedJourneyPhase({ currentPhase: 8 }), {
+  assert.deepEqual(readPersistedJourneyPhase({ currentPhase: 7 }), {
     phase: "Deploy",
-    step: 8,
-    reason: null,
-  });
-  assert.deepEqual(readPersistedJourneyPhase({ currentPhase: 9 }), {
-    phase: "Validate",
-    step: 9,
+    step: 7,
     reason: null,
   });
 });
@@ -126,38 +121,42 @@ test("activity query is scoped to both authenticated student and project", () =>
   });
 });
 
-test("legacy journey phase migration maps old 8-phase numbering onto the approved nine-phase sequence", () => {
-  // Old 8-phase model: 7 = Deploy, 8 = Validate. No migration needed for <= 6.
+test("legacy journey phase migration maps old 8-phase and 9-phase numbering onto the 7-phase sequence", () => {
+  // Phases 1..5 stay 1..5
   assert.equal(migrateStoredJourneyPhase(1, {}), 1);
-  assert.equal(migrateStoredJourneyPhase(6, {}), 6);
+  assert.equal(migrateStoredJourneyPhase(5, {}), 5);
 
-  // Old "Deploy" (7) with no further evidence → new Push to GitHub (7)
-  assert.equal(migrateStoredJourneyPhase(7, {}), 7);
-  // Old "Deploy" (7) with deploy evidence → new Deploy (8)
+  // Old Test (6) or unpushed Deploy (7) without deploy evidence -> Push to GitHub (6)
+  assert.equal(migrateStoredJourneyPhase(6, {}), 6);
+  assert.equal(migrateStoredJourneyPhase(7, {}), 6);
+  // Pushed or deployed phase 7 -> Deploy (7)
   assert.equal(
     migrateStoredJourneyPhase(7, { deploy: { githubRepoUrl: "https://github.com/u/r" } }),
     7
   );
+  // With deploy evidence -> Deploy (7)
+  assert.equal(
+    migrateStoredJourneyPhase(6, { deploy: { liveUrl: "https://app.vercel.app" } }),
+    7
+  );
   assert.equal(
     migrateStoredJourneyPhase(7, { deploy: { liveUrl: "https://app.vercel.app" } }),
-    8
+    7
   );
 
-  // Old "Validate" (8) with no deploy/validate evidence → new Deploy (8)
-  assert.equal(migrateStoredJourneyPhase(8, {}), 8);
-  // Old "Validate" (8) with validate evidence → new Validate (9)
+  // Old Deploy (8) or Validate (9) -> Deploy (7)
+  assert.equal(migrateStoredJourneyPhase(8, {}), 7);
   assert.equal(
     migrateStoredJourneyPhase(8, { validate: { liveUrl: "https://app.vercel.app" } }),
-    9
+    7
   );
-  // Old "Validate" (8) with only deploy evidence → new Deploy (8)
   assert.equal(
-    migrateStoredJourneyPhase(8, { deploy: { liveUrl: "https://app.vercel.app" } }),
-    8
+    migrateStoredJourneyPhase(9, { deploy: { liveUrl: "https://app.vercel.app" } }),
+    7
   );
 
-  // Out-of-range values are clamped into 1..9
+  // Out-of-range values are clamped into 1..7
   assert.equal(migrateStoredJourneyPhase(null, {}), 1);
   assert.equal(migrateStoredJourneyPhase(0, {}), 1);
-  assert.equal(migrateStoredJourneyPhase(99, { validate: { liveUrl: "u" } }), 9);
+  assert.equal(migrateStoredJourneyPhase(99, { validate: { liveUrl: "u" } }), 7);
 });

@@ -57,7 +57,7 @@ export default function StepMeetNovaV4({ onNext }: StepMeetNovaV4Props) {
         <div className="bg-zinc-950/80 p-4 rounded-2xl border border-zinc-800/80 space-y-2">
           <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest block">Mentor Manifesto</span>
           <p className="text-sm font-sans text-amber-200 italic leading-relaxed">
-            "I won't just give you raw code answers. I will review your decisions, challenge your architectural assumptions, and help you think like an exceptional product engineer."
+            &ldquo;I won&apos;t just give you raw code answers. I will review your decisions, challenge your architectural assumptions, and help you think like an exceptional product engineer.&rdquo;
           </p>
         </div>
 

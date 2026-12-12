@@ -7,7 +7,7 @@ export interface DailyStandupData {
 
 export interface UserOnboardingProfile {
   onboardingStep?: number;
-  onboardingAnswers?: Record<string, any>;
+  onboardingAnswers?: Record<string, unknown>;
   onboardingCompleted: boolean;
   foundingJourneyCompleted: boolean;
   welcomeCompleted?: boolean;
@@ -153,12 +153,12 @@ export function getOnboardingProfile(userEmail?: string): UserOnboardingProfile 
 
   try {
     const email = (userEmail || localStorage.getItem("user_email"))?.trim().toLowerCase();
-    let emailData: any = null;
+    let emailData: Partial<UserOnboardingProfile> | null = null;
     let isEmailCompleted = false;
 
     if (email) {
       const emailStorageKey = `${STORAGE_KEY}_${email}`;
-      emailData = getCachedParsedItem<any>(emailStorageKey, null);
+      emailData = getCachedParsedItem<Partial<UserOnboardingProfile> | null>(emailStorageKey, null);
       if (localStorage.getItem(`user_onboarding_completed_${email}`) === "true") {
         isEmailCompleted = true;
       }

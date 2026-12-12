@@ -101,7 +101,7 @@ export default function StepPersonalizedJourney({
         <h2 className="font-display text-4xl sm:text-6xl font-extrabold text-zinc-50 tracking-tight">
           Hello {userName} 👋 <br />
           <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500">
-            Here's your roadmap.
+            Here&apos;s your roadmap.
           </span>
         </h2>
 
@@ -121,7 +121,7 @@ export default function StepPersonalizedJourney({
           </div>
           <h3 className="font-display text-2xl font-bold text-zinc-100">{assignedTrack} Ecosystem</h3>
           <p className="text-xs text-zinc-400 font-sans max-w-md">
-            You'll progress through 7 distinct product-building stages, shipping real feature sets from discovery to multi-region scaling.
+            You&apos;ll progress through 7 distinct product-building stages, shipping real feature sets from discovery to multi-region scaling.
           </p>
         </div>
 

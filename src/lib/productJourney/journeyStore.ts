@@ -219,7 +219,7 @@ export function completeMission(
 
   let newPhaseId = phaseId;
   let newMissionId = missionId;
-  let completedPhaseIds = [...currentProgress.completedPhaseIds];
+  const completedPhaseIds = [...currentProgress.completedPhaseIds];
 
   if (phaseFullyComplete) {
     // ── Advance to next phase ─────────────────────────────

@@ -128,7 +128,7 @@ export default function DashboardPreview() {
                     <div>    tokens     map[<span className="text-amber-500">string</span>]<span className="text-amber-500">float64</span></div>
                     <div>&#125;</div>
                     <br />
-                    <div className="text-zinc-600">// Implement lock-free local read checks...</div>
+                    <div className="text-zinc-600">{"// Implement lock-free local read checks..."}</div>
                   </pre>
                 )}
 
@@ -165,7 +165,7 @@ export default function DashboardPreview() {
                 
                 <div className="space-y-3 font-sans text-xs">
                   <div className="bg-zinc-905 border border-zinc-800 p-2.5 rounded leading-relaxed text-zinc-400">
-                    "I see you implemented an RWMutex. This protects against map read/write panic. Next, let's verify if the bucket refills correctly over time. How will you calculate elapsed seconds?"
+                    &ldquo;I see you implemented an RWMutex. This protects against map read/write panic. Next, let&apos;s verify if the bucket refills correctly over time. How will you calculate elapsed seconds?&rdquo;
                   </div>
                   <div className="bg-zinc-900/40 p-2 rounded border border-zinc-800/40 text-zinc-450 font-sans italic text-[11px]">
                     Tip: Avoid spawning unnecessary goroutines to refill tokens; do it lazily on request arrival.

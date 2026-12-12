@@ -104,13 +104,41 @@ export async function GET(req: Request) {
         .toArray(),
     ]);
 
-    const completionsMap = new Map<string, any>();
-    completionDocs.forEach((doc: any) => {
+    interface CompletionDoc {
+      problemId?: string;
+      completedAt?: Date | string;
+    }
+    interface JourneyDoc {
+      problemId?: string;
+      status?: string;
+      currentPhase?: number;
+      updatedAt?: Date | string;
+      lastActivityAt?: Date | string;
+      lastSavedAt?: Date | string;
+      phases?: {
+        plan?: { techDecisions?: Record<string, unknown> };
+        deploy?: { githubRepoUrl?: string; liveUrl?: string };
+      };
+    }
+    interface ProblemDoc {
+      problemId?: string;
+      title?: string;
+      category?: string;
+      difficulty?: string;
+      learning?: { level?: string };
+      problemDescription?: string;
+      description?: string;
+      context?: string;
+      build?: { techStack?: string[] };
+    }
+
+    const completionsMap = new Map<string, CompletionDoc>();
+    (completionDocs as CompletionDoc[]).forEach((doc) => {
       if (doc.problemId) completionsMap.set(doc.problemId, doc);
     });
 
-    const journeysMap = new Map<string, any>();
-    userJourneys.forEach((doc: any) => {
+    const journeysMap = new Map<string, JourneyDoc>();
+    (userJourneys as JourneyDoc[]).forEach((doc) => {
       if (doc.problemId) journeysMap.set(doc.problemId, doc);
     });
 
@@ -183,13 +211,29 @@ export async function GET(req: Request) {
       )
       .toArray();
 
-    const problemsMap = new Map<string, any>();
-    problemDocs.forEach((p: any) => {
+    const problemsMap = new Map<string, ProblemDoc>();
+    (problemDocs as ProblemDoc[]).forEach((p) => {
       if (p.problemId) problemsMap.set(p.problemId, p);
     });
 
     // Map each project for this user
-    const projects: any[] = [];
+    const projects: Array<{
+      problemId: string;
+      title: string;
+      description: string;
+      category: string;
+      difficulty: string | null;
+      status: string;
+      completedPhases: number;
+      totalPhases: number;
+      progressPercentage: number;
+      currentPhase: number;
+      completionDate: string | null;
+      lastWorkedDate: string | null;
+      techStack: string[];
+      githubUrl: string | null;
+      liveUrl: string | null;
+    }> = [];
 
     userProblemIds.forEach((pid) => {
       const journey = journeysMap.get(pid);
@@ -222,7 +266,7 @@ export async function GET(req: Request) {
         techStack.push(...problem.build.techStack);
       }
       if (journey?.phases?.plan?.techDecisions) {
-        Object.values(journey.phases.plan.techDecisions).forEach((v: any) => {
+        Object.values(journey.phases.plan.techDecisions).forEach((v) => {
           if (typeof v === "string" && v.trim() && !techStack.includes(v)) {
             techStack.push(v.trim());
           }
@@ -334,11 +378,12 @@ export async function GET(req: Request) {
         },
       })
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Error in GET /api/portfolio:", err);
+    const message = err instanceof Error ? err.message : "Failed to load portfolio data";
     return applyNoStoreHeaders(
       NextResponse.json(
-        { error: err.message || "Failed to load portfolio data" },
+        { error: message },
         { status: 500 }
       )
     );

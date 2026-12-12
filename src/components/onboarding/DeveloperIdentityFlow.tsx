@@ -365,93 +365,6 @@ export default function DeveloperIdentityFlow({
     return "Personalized based on your responses: Define the milestone that marks true engineering fulfillment.";
   };
 
-  // Keyboard accessibility: Press 1-6 to select cards, Enter/Space/Right to continue, Left for back
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore if typing in text inputs
-      if (["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName)) return;
-
-      const num = parseInt(e.key, 10);
-      if (!isNaN(num) && num >= 1 && num <= currentStep.options.length) {
-        const option = currentStep.options[num - 1];
-        setSelectedOptionId(option.id);
-      } else if (e.key === "Enter" || e.key === "ArrowRight") {
-        if (selectedOptionId) {
-          handleContinue();
-        }
-      } else if (e.key === "ArrowLeft") {
-        handleBack();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [currentStepIndex, selectedOptionId, answers]);
-
-  // Hydrate previously saved answers from onboardingStore on mount
-  useEffect(() => {
-    try {
-      const prof = getOnboardingProfile();
-      if (prof?.onboardingAnswers?.developerIdentity) {
-        setAnswers(prof.onboardingAnswers.developerIdentity);
-      }
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  // Keep selectedOptionId synced when navigating steps
-  useEffect(() => {
-    const stepKeys: (keyof DeveloperIdentityResponses)[] = [
-      "futureVision",
-      "engineeringPersonality",
-      "weekendBuild",
-      "debuggingMindset",
-      "learningStyle",
-      "successDefinition",
-    ];
-    const key = stepKeys[currentStepIndex];
-    if (key && answers[key]) {
-      const match = currentStep.options.find((o) => o.title === answers[key]);
-      if (match) {
-        setSelectedOptionId(match.id);
-      } else {
-        setSelectedOptionId(null);
-      }
-    } else {
-      setSelectedOptionId(null);
-    }
-  }, [currentStepIndex, answers]);
-
-  const handleSelectOption = (option: OptionCard) => {
-    setSelectedOptionId(option.id);
-    const stepKeys: (keyof DeveloperIdentityResponses)[] = [
-      "futureVision",
-      "engineeringPersonality",
-      "weekendBuild",
-      "debuggingMindset",
-      "learningStyle",
-      "successDefinition",
-    ];
-    const currentKey = stepKeys[currentStepIndex];
-    if (currentKey) {
-      const updatedAnswers = { ...answers, [currentKey]: option.title };
-      setAnswers(updatedAnswers);
-      try {
-        const prof = getOnboardingProfile();
-        saveOnboardingProfile({
-          onboardingStep: 2,
-          onboardingAnswers: {
-            ...(prof?.onboardingAnswers || {}),
-            developerIdentity: updatedAnswers,
-          },
-        });
-      } catch {
-        /* ignore */
-      }
-    }
-  };
-
   const handleContinue = () => {
     if (!selectedOptionId) return;
 
@@ -487,7 +400,13 @@ export default function DeveloperIdentityFlow({
     }
 
     if (currentStepIndex < steps.length - 1) {
-      setCurrentStepIndex((prev) => prev + 1);
+      const nextIdx = currentStepIndex + 1;
+      const nextKey = stepKeys[nextIdx];
+      const nextMatch = nextKey && updatedAnswers[nextKey]
+        ? steps[nextIdx].options.find((o) => o.title === updatedAnswers[nextKey])
+        : undefined;
+      setCurrentStepIndex(nextIdx);
+      setSelectedOptionId(nextMatch ? nextMatch.id : null);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } else {
       // Step 6 complete! Submit developer identity
@@ -497,10 +416,100 @@ export default function DeveloperIdentityFlow({
 
   const handleBack = () => {
     if (currentStepIndex > 0) {
-      setCurrentStepIndex((prev) => prev - 1);
+      const prevIdx = currentStepIndex - 1;
+      const stepKeys: (keyof DeveloperIdentityResponses)[] = [
+        "futureVision",
+        "engineeringPersonality",
+        "weekendBuild",
+        "debuggingMindset",
+        "learningStyle",
+        "successDefinition",
+      ];
+      const prevKey = stepKeys[prevIdx];
+      const prevMatch = prevKey && answers[prevKey]
+        ? steps[prevIdx].options.find((o) => o.title === answers[prevKey])
+        : undefined;
+      setCurrentStepIndex(prevIdx);
+      setSelectedOptionId(prevMatch ? prevMatch.id : null);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } else {
       onBackToWelcome();
+    }
+  };
+
+  // Keyboard accessibility: Press 1-6 to select cards, Enter/Space/Right to continue, Left for back
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ignore if typing in text inputs
+      if (["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName)) return;
+
+      const num = parseInt(e.key, 10);
+      if (!isNaN(num) && num >= 1 && num <= currentStep.options.length) {
+        const option = currentStep.options[num - 1];
+        setSelectedOptionId(option.id);
+      } else if (e.key === "Enter" || e.key === "ArrowRight") {
+        if (selectedOptionId) {
+          handleContinue();
+        }
+      } else if (e.key === "ArrowLeft") {
+        handleBack();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  });
+
+  // Hydrate previously saved answers from onboardingStore on mount
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      try {
+        const prof = getOnboardingProfile();
+        const saved = prof?.onboardingAnswers?.developerIdentity as Partial<DeveloperIdentityResponses> | undefined;
+        if (saved) {
+          setAnswers(saved);
+          const firstMatch = saved.futureVision
+            ? steps[0].options.find((o) => o.title === saved.futureVision)
+            : undefined;
+          setSelectedOptionId(firstMatch ? firstMatch.id : null);
+        }
+      } catch {
+        /* ignore */
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSelectOption = (option: OptionCard) => {
+    setSelectedOptionId(option.id);
+    const stepKeys: (keyof DeveloperIdentityResponses)[] = [
+      "futureVision",
+      "engineeringPersonality",
+      "weekendBuild",
+      "debuggingMindset",
+      "learningStyle",
+      "successDefinition",
+    ];
+    const currentKey = stepKeys[currentStepIndex];
+    if (currentKey) {
+      const updatedAnswers = { ...answers, [currentKey]: option.title };
+      setAnswers(updatedAnswers);
+      try {
+        const prof = getOnboardingProfile();
+        saveOnboardingProfile({
+          onboardingStep: 2,
+          onboardingAnswers: {
+            ...(prof?.onboardingAnswers || {}),
+            developerIdentity: updatedAnswers,
+          },
+        });
+      } catch {
+        /* ignore */
+      }
     }
   };
 

@@ -21,7 +21,9 @@ export default function PricingPage() {
   const [currentPlan, setCurrentPlan] = useState<string>("FREE");
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active || typeof window === "undefined") return;
       const email = localStorage.getItem("user_email") || "";
       setUserEmail(email);
 
@@ -29,12 +31,15 @@ export default function PricingPage() {
       fetch("/api/subscription/me")
         .then((res) => res.json())
         .then((data) => {
-          if (data && data.plan) {
+          if (active && data && data.plan) {
             setCurrentPlan(data.plan);
           }
         })
         .catch(() => {});
-    }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleOpenCheckout = (planId: PlanTier) => {

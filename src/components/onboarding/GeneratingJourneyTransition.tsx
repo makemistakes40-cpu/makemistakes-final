@@ -42,6 +42,15 @@ const SUBTITLE_VARIATIONS = [
   "Constructing your 8-sprint agile product roadmap with dedicated AI Senior Mentor Nova guidance.",
 ];
 
+const PARTICLES = Array.from({ length: 14 }, (_, i) => ({
+  id: i,
+  size: ((i * 7) % 4) + 2,
+  x: ((i * 29 + 13) % 94) + 3,
+  y: ((i * 41 + 7) % 90) + 5,
+  duration: ((i * 3) % 6) + 6,
+  delay: (i % 4) * 0.5,
+}));
+
 export default function GeneratingJourneyTransition({
   assessmentMetrics,
   onFinishTransition,
@@ -51,12 +60,17 @@ export default function GeneratingJourneyTransition({
   const [isReady, setIsReady] = useState(false);
   const [selectedTitleIndex, setSelectedTitleIndex] = useState(0);
   const [activeSubtitle, setActiveSubtitle] = useState(SUBTITLE_VARIATIONS[0]);
-  const [userProfile, setUserProfile] = useState<any>(null);
+  const [userProfile, setUserProfile] = useState<ReturnType<typeof getOnboardingProfile> | null>(null);
 
   // Load contextual info from onboarding store
   useEffect(() => {
-    const prof = getOnboardingProfile();
-    setUserProfile(prof);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) setUserProfile(getOnboardingProfile());
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const steps = [
@@ -130,7 +144,7 @@ export default function GeneratingJourneyTransition({
   // 2. Persist state and trigger 800ms completion pause when progress reaches 100%
   useEffect(() => {
     if (progressPercentage >= 100 && currentStepIndex >= steps.length) {
-      setIsReady(true);
+      Promise.resolve().then(() => setIsReady(true));
 
       // Persist complete onboarding state into localStorage / onboardingStore
       saveOnboardingProfile({
@@ -174,15 +188,7 @@ export default function GeneratingJourneyTransition({
     }
   }, [progressPercentage, currentStepIndex, steps.length, assessmentMetrics, onFinishTransition]);
 
-  // Floating particles generator for ambient background effect
-  const particles = Array.from({ length: 14 }).map((_, i) => ({
-    id: i,
-    size: Math.random() * 4 + 2,
-    x: Math.random() * 100,
-    y: Math.random() * 100,
-    duration: Math.random() * 6 + 6,
-    delay: Math.random() * 2,
-  }));
+  const particles = PARTICLES;
 
   return (
     <div className="fixed inset-0 z-50 bg-zinc-950 text-white font-sans selection:bg-teal-500 selection:text-black flex flex-col items-center justify-center p-4 sm:p-6 overflow-hidden select-none">

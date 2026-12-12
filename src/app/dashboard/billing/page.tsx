@@ -44,6 +44,7 @@ export default function BillingPage() {
   const [error, setError] = useState<string | null>(null);
 
   const loadSubscription = useCallback(async () => {
+    await Promise.resolve();
     setLoading(true);
     setError(null);
     try {
@@ -63,7 +64,13 @@ export default function BillingPage() {
   }, []);
 
   useEffect(() => {
-    void loadSubscription();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void loadSubscription();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadSubscription]);
 
   const planId = subscription?.plan === "MAX" ? "PRO" : subscription?.plan ?? "FREE";

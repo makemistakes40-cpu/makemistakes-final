@@ -134,7 +134,7 @@ export async function GET(req: Request) {
     return NextResponse.redirect(
       `${appBaseUrl}/journey/${encodeURIComponent(problemId)}?step=7&githubConnected=true&username=${encodeURIComponent(githubUsername)}`
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[GitHub Callback] Account linking failed:", err);
     return NextResponse.json({ error: "GitHub account linking failed" }, { status: 500 });
   }

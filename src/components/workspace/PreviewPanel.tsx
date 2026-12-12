@@ -21,7 +21,7 @@ export default function PreviewPanel({ step }: PreviewPanelProps) {
 
   const handleSendBurst = (count: number) => {
     setIsSending(true);
-    let newCount = requestCount + count;
+    const newCount = requestCount + count;
     setRequestCount(newCount);
 
     setTimeout(() => {

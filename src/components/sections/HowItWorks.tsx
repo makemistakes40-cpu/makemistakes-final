@@ -9,7 +9,7 @@ interface StepDetails {
   title: string;
   shortDesc: string;
   longDesc: string;
-  icon: React.ComponentType<any>;
+  icon: React.ComponentType<{ className?: string }>;
   visual: React.ReactNode;
 }
 
@@ -84,7 +84,7 @@ export default function HowItWorks() {
           <div className="flex gap-2">
             <span className="h-5 w-5 bg-amber-500/10 text-amber-500 border border-amber-500/20 rounded-full flex items-center justify-center font-mono text-[9px] shrink-0">AI</span>
             <div className="bg-zinc-900 border border-zinc-800 p-3 rounded leading-relaxed text-zinc-300">
-              "Your implementation doesn't lock the token count updates during concurrent access. Under heavy load, requests will bypass the rate limit. Think about thread synchronization."
+              &ldquo;Your implementation doesn&apos;t lock the token count updates during concurrent access. Under heavy load, requests will bypass the rate limit. Think about thread synchronization.&rdquo;
             </div>
           </div>
         </div>

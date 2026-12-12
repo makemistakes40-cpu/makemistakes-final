@@ -99,10 +99,12 @@ export async function GET(req: Request) {
     }
 
     return NextResponse.json({ tree: listWorkspaceTree(root) });
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const status = typeof err === "object" && err !== null && "status" in err && typeof (err as { status?: unknown }).status === "number" ? (err as { status: number }).status : 500;
+    const message = err instanceof Error ? err.message : "Failed to read workspace file";
     return NextResponse.json(
-      { error: err.message },
-      { status: err.status || 500 }
+      { error: message },
+      { status }
     );
   }
 }
@@ -184,10 +186,12 @@ export async function PUT(req: Request) {
     }
 
     return NextResponse.json({ ok: true, path: filePath });
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const status = typeof err === "object" && err !== null && "status" in err && typeof (err as { status?: unknown }).status === "number" ? (err as { status: number }).status : 500;
+    const message = err instanceof Error ? err.message : "Failed to save file";
     return NextResponse.json(
-      { error: err.message },
-      { status: err.status || 500 }
+      { error: message },
+      { status }
     );
   }
 }
@@ -243,10 +247,12 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({ ok: true, path: filePath, tree: listWorkspaceTree(root) });
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const status = typeof err === "object" && err !== null && "status" in err && typeof (err as { status?: unknown }).status === "number" ? (err as { status: number }).status : 500;
+    const message = err instanceof Error ? err.message : "Failed to create file";
     return NextResponse.json(
-      { error: err.message },
-      { status: err.status || 500 }
+      { error: message },
+      { status }
     );
   }
 }
@@ -289,10 +295,12 @@ export async function PATCH(req: Request) {
     });
 
     return NextResponse.json({ ok: true, oldPath, newPath, tree: listWorkspaceTree(root) });
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const status = typeof err === "object" && err !== null && "status" in err && typeof (err as { status?: unknown }).status === "number" ? (err as { status: number }).status : 500;
+    const message = err instanceof Error ? err.message : "Failed to rename file";
     return NextResponse.json(
-      { error: err.message },
-      { status: err.status || 500 }
+      { error: message },
+      { status }
     );
   }
 }
@@ -332,10 +340,12 @@ export async function DELETE(req: Request) {
     });
 
     return NextResponse.json({ ok: true, tree: listWorkspaceTree(root) });
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const status = typeof err === "object" && err !== null && "status" in err && typeof (err as { status?: unknown }).status === "number" ? (err as { status: number }).status : 500;
+    const message = err instanceof Error ? err.message : "Failed to delete file";
     return NextResponse.json(
-      { error: err.message },
-      { status: err.status || 500 }
+      { error: message },
+      { status }
     );
   }
 }

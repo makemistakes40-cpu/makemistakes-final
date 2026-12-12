@@ -29,7 +29,7 @@ export default function PreviousAttemptsList({
           <h3 className="font-display text-lg font-bold text-zinc-100">Previous Attempts</h3>
         </div>
         <p className="text-xs text-zinc-400 font-mono italic">
-          No previous attempts recorded yet. Click "Start Mission" to make your first attempt!
+          No previous attempts recorded yet. Click &ldquo;Start Mission&rdquo; to make your first attempt!
         </p>
       </section>
     );
@@ -129,7 +129,7 @@ export default function PreviousAttemptsList({
                   )}
                   {att.proofOfWork?.verifiedMetric && (
                     <span className="text-zinc-400 font-mono text-[11px]">
-                      Metric: "{att.proofOfWork.verifiedMetric}"
+                      Metric: &ldquo;{att.proofOfWork.verifiedMetric}&rdquo;
                     </span>
                   )}
                   {isInProgress && (

@@ -51,14 +51,17 @@ export default function DiscoverPhase({
 
   // Load saved quiz answers from Server API
   React.useEffect(() => {
-    setUserAnswers({});
-    setSubmissionState({ submitted: false, isAllCorrect: false, incorrectQuestions: [] });
-
-    if (!pid) return;
-
     let isSubscribed = true;
 
     async function loadData() {
+      await Promise.resolve();
+      if (!isSubscribed) return;
+
+      setUserAnswers({});
+      setSubmissionState({ submitted: false, isAllCorrect: false, incorrectQuestions: [] });
+
+      if (!pid) return;
+
       try {
         const res = await fetch(`/api/journey/user-data?userId=${encodeURIComponent(effectiveUserId)}&problemId=${encodeURIComponent(pid)}`);
         if (res.ok) {
@@ -195,7 +198,7 @@ export default function DiscoverPhase({
         <div className="lg:col-span-7 space-y-6 text-left">
           <div>
             <span className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold tracking-wider text-teal-800 bg-teal-50 border border-teal-100 px-3 py-1 rounded-full uppercase">
-              PHASE 1 OF 8 • DISCOVER
+              PHASE 1 OF 7 • DISCOVER
             </span>
           </div>
 

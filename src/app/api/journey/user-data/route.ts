@@ -117,15 +117,22 @@ function getPersistedPhasesMap(
  * Compute the maximum unlocked phase based on completed phase data and saved progress.
  *
  * Uses non-cascading logic so that higher phase data automatically unlocks all preceding
- * phases. The approved nine-phase sequence is:
+ * phases. The seven-phase sequence is:
  *   1 Discover, 2 Research, 3 Design, 4 Plan, 5 Build,
- *   6 Test, 7 Push to GitHub, 8 Deploy, 9 Validate
+ *   6 Push to GitHub, 7 Deploy
  */
-export function computeMaxAllowedPhase(phases: any, currentPhase?: number | null): number {
-  const p = phases || {};
-  const isValidateDone = Boolean(p?.validate?.liveUrl);
+export function computeMaxAllowedPhase(phases: unknown, currentPhase?: number | null): number {
+  const p = (phases && typeof phases === "object" ? phases : {}) as {
+    validate?: { liveUrl?: unknown };
+    deploy?: { liveUrl?: unknown; deploymentStatus?: unknown; githubRepoUrl?: unknown; isPushed?: unknown; connected?: unknown };
+    build?: { status?: unknown; completed?: unknown };
+    plan?: { modules?: unknown[] };
+    design?: { productGoal?: string };
+    research?: { sources?: unknown[] };
+    discover?: { completed?: unknown };
+  };
   const isDeployDone =
-    isValidateDone ||
+    Boolean(p?.validate?.liveUrl) ||
     Boolean(p?.deploy?.liveUrl) ||
     Boolean(p?.deploy?.deploymentStatus && p.deploy.deploymentStatus !== "pending");
   const isPushDone =
@@ -133,30 +140,27 @@ export function computeMaxAllowedPhase(phases: any, currentPhase?: number | null
     Boolean(p?.deploy?.githubRepoUrl) ||
     Boolean(p?.deploy?.isPushed) ||
     Boolean(p?.deploy?.connected);
-  const isTestDone = isPushDone || Boolean(p?.test?.finalSummary?.trim()) || (Array.isArray(p?.test?.scenarios) && p.test.scenarios.length > 0);
-  const isBuildDone = isTestDone || p?.build?.status === "completed" || Boolean(p?.build?.completed);
+  const isBuildDone = isPushDone || p?.build?.status === "completed" || Boolean(p?.build?.completed);
   const isPlanDone = isBuildDone || (Array.isArray(p?.plan?.modules) && p.plan.modules.length > 0);
   const isDesignDone = isPlanDone || Boolean(p?.design?.productGoal?.trim());
   const isResearchDone = isDesignDone || (Array.isArray(p?.research?.sources) && p.research.sources.length > 0);
   const isDiscoverDone = isResearchDone || Boolean(p?.discover?.completed);
 
   let maxAllowed = 1;
-  if (isValidateDone) maxAllowed = 9;
-  else if (isDeployDone) maxAllowed = 8;
+  if (isDeployDone) maxAllowed = 7;
   else if (isPushDone) maxAllowed = 7;
-  else if (isTestDone) maxAllowed = 7;
   else if (isBuildDone) maxAllowed = 6;
   else if (isPlanDone) maxAllowed = 5;
   else if (isDesignDone) maxAllowed = 4;
   else if (isResearchDone) maxAllowed = 3;
   else if (isDiscoverDone) maxAllowed = 2;
 
-  // Preserve any higher unlocked phase recorded in the database
-  if (typeof currentPhase === "number" && currentPhase >= 1 && currentPhase <= 9) {
-    maxAllowed = Math.max(maxAllowed, currentPhase);
+  // Preserve any higher unlocked phase recorded in the database (clamped to 7)
+  if (typeof currentPhase === "number" && currentPhase >= 1) {
+    maxAllowed = Math.max(maxAllowed, Math.min(7, currentPhase));
   }
 
-  return Math.max(1, Math.min(9, maxAllowed));
+  return Math.max(1, Math.min(7, maxAllowed));
 }
 
 /** GET — Load user's journey data strictly scoped by verified session + problemId */
@@ -262,10 +266,11 @@ export async function GET(req: Request) {
         updatedAt: journey.updatedAt,
       })
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Error in GET /api/journey/user-data:", err);
+    const message = err instanceof Error ? err.message : "Failed to load journey data";
     return applyNoStoreHeaders(
-      NextResponse.json({ error: err.message || "Failed to load journey data" }, { status: 500 })
+      NextResponse.json({ error: message }, { status: 500 })
     );
   }
 }
@@ -341,7 +346,7 @@ export async function POST(req: Request) {
     const targetUserId = existingDoc?.userId || primaryUserId;
 
     const now = new Date();
-    const setFields: Record<string, any> = {
+    const setFields: Record<string, unknown> = {
       userId: targetUserId,
       problemId,
       lastSavedAt: now,
@@ -400,22 +405,20 @@ export async function POST(req: Request) {
       setFields[`phases.${phase}`] = data;
     }
 
-    if (currentPhase && currentPhase >= 1 && currentPhase <= 9) {
+    if (currentPhase && currentPhase >= 1 && currentPhase <= 7) {
       const currentPhases = {
         ...(existingDoc?.phases || {}),
         ...(phase && data !== undefined ? { [phase]: data } : {}),
       };
 
-      const maxPhase = computeMaxAllowedPhase(
-        currentPhases,
-        migrateStoredJourneyPhase(existingDoc?.currentPhase, currentPhases)
-      );
+      const migratedExisting = migrateStoredJourneyPhase(existingDoc?.currentPhase, currentPhases);
+      const maxPhase = computeMaxAllowedPhase(currentPhases, migratedExisting);
 
       // Protect against progress reset: never downgrade currentPhase unless explicitly requested with reset: true
       const isExplicitReset = Boolean(body.reset);
       const safeCurrentPhase = isExplicitReset
         ? currentPhase
-        : Math.max(existingDoc?.currentPhase || 1, Math.min(currentPhase, maxPhase));
+        : Math.max(existingDoc?.currentPhase ? migratedExisting : 1, Math.min(currentPhase, maxPhase));
 
       setFields.currentPhase = safeCurrentPhase;
     }
@@ -507,10 +510,11 @@ export async function POST(req: Request) {
         preparing,
       })
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Error in POST /api/journey/user-data:", err);
+    const message = err instanceof Error ? err.message : "Failed to save journey data";
     return applyNoStoreHeaders(
-      NextResponse.json({ error: err.message || "Failed to save journey data" }, { status: 500 })
+      NextResponse.json({ error: message }, { status: 500 })
     );
   }
 }

@@ -752,31 +752,33 @@ test("final plans: FREE ₹0 lifetime, BUILDER ₹499/30 days, PRO ₹1,499/4 mo
   assert.equal(free.price, 0);
   assert.equal(free.amountInPaise, 0);
   assert.equal(free.billingPeriod, "lifetime");
-  assert.equal(free.dailyAllocation, 25);
-  assert.equal(free.aiCreditsPerMonth, 750);
+  assert.equal(free.dailyAllocation, 0);
+  assert.equal(free.aiCreditsPerMonth, 5600);
 
-  // BUILDER: ₹499, 30 days, 950/28,500 credits
+  // BUILDER: ₹499, 30 days, 30,000 upfront credits (no daily cap)
   assert.equal(builder.id, "BUILDER");
   assert.equal(builder.price, 499);
   assert.equal(builder.amountInPaise, 49900);
   assert.equal(builder.billingPeriod, "30 days");
-  assert.equal(builder.dailyAllocation, 950);
+  assert.equal(builder.dailyAllocation, 0);
   assert.equal(builder.aiCreditsPerMonth, 30000);
 
-  // PRO (renamed from Max Founder): ₹1,499, 4 calendar months, 1,900/57,000
+  // PRO (renamed from Max Founder): ₹1,499, 4 calendar months, 60,000 upfront credits/mo
   assert.equal(pro.id, "PRO");
   assert.equal(pro.price, 1499);
   assert.equal(pro.amountInPaise, 149900);
   assert.equal(pro.billingPeriod, "4 months");
   assert.equal(pro.accessMonths, 4);
-  assert.equal(pro.dailyAllocation, 1900);
-  assert.equal(pro.aiCreditsPerMonth, 57000);
+  assert.equal(pro.dailyAllocation, 0);
+  assert.equal(pro.aiCreditsPerMonth, 60000);
 
   // Historical MAX remains a recognized legacy alias with Pro-level entitlements.
   assert.equal(max.id, "MAX");
   assert.equal(max.price, 1499);
   assert.equal(max.amountInPaise, 149900);
   assert.equal(max.accessMonths, 4);
+  assert.equal(max.dailyAllocation, 0);
+  assert.equal(max.aiCreditsPerMonth, 60000);
 });
 
 test("createOrder rejects legacy MAX for new purchases", async () => {

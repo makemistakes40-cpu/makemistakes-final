@@ -40,17 +40,37 @@ export async function GET(req: Request) {
         .toArray(),
     ]);
 
-    const completedSet = new Set(completedDocs.map((d: any) => d.problemId as string));
+    const completedSet = new Set(completedDocs.map((d) => String(d.problemId || "")));
 
     sortProblemsNumerically(allProblems);
 
-    const problemsMap = new Map<string, any>();
-    allProblems.forEach((p: any) => problemsMap.set(p.problemId, p));
+    interface ActiveProblemMeta {
+      problemId?: string;
+      title?: string;
+      category?: string;
+      learning?: { level?: string };
+      difficulty?: string;
+    }
+    interface ActiveJourneyDoc {
+      problemId: string;
+      currentPhase?: number;
+      phases?: {
+        discover?: { completed?: boolean };
+        research?: { sources?: unknown[] };
+        design?: { productGoal?: string };
+        plan?: { modules?: unknown[] };
+      };
+    }
 
-    let unfinishedDoc: any = null;
+    const problemsMap = new Map<string, ActiveProblemMeta>();
+    allProblems.forEach((p) => {
+      if (typeof p.problemId === "string") problemsMap.set(p.problemId, p as ActiveProblemMeta);
+    });
+
+    let unfinishedDoc: ActiveJourneyDoc | null = null;
     for (const j of activeJourneys) {
       if (!completedSet.has(j.problemId)) {
-        unfinishedDoc = j;
+        unfinishedDoc = j as unknown as ActiveJourneyDoc;
         break;
       }
     }
@@ -62,7 +82,7 @@ export async function GET(req: Request) {
     let resultProblemId: string | null = null;
     let resultStep: number = 1;
     let isUnfinished: boolean = false;
-    let metaDoc: any = null;
+    let metaDoc: ActiveProblemMeta | null = null;
 
     if (unfinishedDoc) {
       resultProblemId = unfinishedDoc.problemId;
@@ -80,7 +100,7 @@ export async function GET(req: Request) {
       const rawStep = typeof unfinishedDoc.currentPhase === "number" ? unfinishedDoc.currentPhase : 1;
       resultStep = Math.min(rawStep, maxAllowedStep);
       isUnfinished = true;
-      metaDoc = problemsMap.get(unfinishedDoc.problemId);
+      metaDoc = problemsMap.get(unfinishedDoc.problemId) ?? null;
     } else {
       // Canonical single-problem mode: every student without an unfinished journey
       // is directed to the single global P000001 challenge (never auto-advanced).
@@ -115,8 +135,9 @@ export async function GET(req: Request) {
         level: metaDoc.learning?.level || metaDoc.difficulty || null,
       })
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Error in /api/journey/active:", err);
-    return applyNoStoreHeaders(NextResponse.json({ error: err.message }, { status: 500 }));
+    const message = err instanceof Error ? err.message : "Failed to load active journey";
+    return applyNoStoreHeaders(NextResponse.json({ error: message }, { status: 500 }));
   }
 }

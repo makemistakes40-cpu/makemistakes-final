@@ -11,20 +11,12 @@ import {
   Save,
   Loader2,
   Pencil,
-  Play,
-  Copy,
   Trash2,
   AlertTriangle,
   Send,
   Sparkles,
-  Monitor,
-  Tablet,
-  Smartphone,
   PanelLeftClose,
   PanelRightClose,
-  ChevronDown,
-  ChevronUp,
-  RefreshCw,
   Terminal as TerminalIcon,
 } from "lucide-react";
 import { getJourneyUserId } from "@/lib/journeyUser";
@@ -59,6 +51,17 @@ type FileNode =
   | { type: "file"; name: string; path: string }
   | { type: "dir"; name: string; path: string; children: FileNode[] };
 
+interface JourneyPhaseSnapshot {
+  design?: {
+    productGoal?: string;
+    selectedUsers?: string[];
+    designDecisions?: string;
+  };
+  plan?: {
+    risksText?: string;
+  };
+}
+
 function ProjectOverview({
   problemId,
   productName,
@@ -71,7 +74,7 @@ function ProjectOverview({
   problemId: string;
   productName: string;
   problemData?: ProblemData | null;
-  journeyPhases: any;
+  journeyPhases: JourneyPhaseSnapshot | null;
   plan: NovaImplementationPlan;
   firstMission: NovaImplementationStep;
   onOpenMission: () => void;
@@ -213,32 +216,79 @@ async function fetchAuthoritativeProgress(
   }
 }
 
-function addSelectedMissionContext(message: string, step?: NovaImplementationStep): string {
-  if (!step) return message;
-  const context = [
-    `Selected BuildOS mission: ${step.title} (${step.id})`,
-    `Phase: ${step.phase || "Not assigned"}`,
-    `Professional role: ${step.role || "Not assigned"}`,
-    `Status: ${step.status}`,
-    `Why it matters: ${step.explanation || "Not specified"}`,
-    `Objective: ${step.technicalObjective || "Not specified"}`,
-    `Execution guide: ${step.proposedChanges.join("; ") || "Not specified"}`,
-    `Relevant files: ${step.relevantFiles.join(", ") || "Not specified"}`,
-    `Acceptance criteria: ${step.acceptanceCriteria.join("; ") || "Not specified"}`,
-    `Deliverables: ${step.deliverables?.join("; ") || "Not specified"}`,
-    `Validation method: ${step.validationMethod || "Not specified"}`,
-  ].join("\n");
-  return `<BUILDOS_SELECTED_MISSION>\n${context}\n</BUILDOS_SELECTED_MISSION>\n\n${message}`;
-}
-
 function stripSelectedMissionContext(message: string): string {
   return message.replace(/^<BUILDOS_SELECTED_MISSION>\r?\n[\s\S]*?\r?\n<\/BUILDOS_SELECTED_MISSION>\s*/i, "");
+}
+
+function buildDeterministicBuildOSWelcome(
+  productName: string,
+  plan: NovaImplementationPlan,
+  selectedStep?: NovaImplementationStep
+): string {
+  const firstStep = selectedStep || plan.steps[0];
+  const lines = [
+    `Welcome to BuildOS for **${productName}**!`,
+    "",
+    `Your ${plan.steps.length}-mission build roadmap is loaded from your saved Discover, Research, Design, and Plan phases.`,
+  ];
+  if (plan.objective) {
+    lines.push("", `**Objective:** ${plan.objective}`);
+  }
+  if (firstStep) {
+    lines.push(
+      "",
+      `**Next Mission:** ${firstStep.title}${firstStep.phase ? ` (${firstStep.phase})` : ""}`,
+      firstStep.technicalObjective || firstStep.explanation || ""
+    );
+  }
+  lines.push(
+    "",
+    "Review the mission details in the workspace, complete the work in your IDE, and submit evidence for review. Use the chat below whenever you need help — shortcut buttons above use saved plan details at **0 AI credits**."
+  );
+  return lines.filter((line, idx, arr) => !(line === "" && arr[idx - 1] === "")).join("\n");
+}
+
+function buildLocalMissionHelpMessage(
+  step: NovaImplementationStep,
+  kind: "explain" | "next_actions" | "criteria",
+  status: string
+): string {
+  if (status === "blocked") {
+    const deps = step.dependsOn?.length ? step.dependsOn.join(", ") : "earlier missions";
+    return `**${step.title}** is currently blocked. Complete ${deps} first before starting this mission.`;
+  }
+  if (kind === "explain") {
+    return [
+      `### ${step.title}`,
+      step.technicalObjective ? `**Objective:** ${step.technicalObjective}` : "",
+      step.explanation ? `**Why this matters:** ${step.explanation}` : "",
+      step.role ? `**Role:** ${step.role}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+  }
+  if (kind === "next_actions") {
+    const actions = step.proposedChanges.length
+      ? step.proposedChanges.map((item, i) => `${i + 1}. ${item}`).join("\n")
+      : step.validationMethod || "Review the mission objective and relevant files.";
+    const files = step.relevantFiles.length
+      ? `\n\n**Relevant files:** ${step.relevantFiles.map((f) => `\`${f}\``).join(", ")}`
+      : "";
+    return `### Next Actions — ${step.title}\n\n${actions}${files}`;
+  }
+  const criteria = step.acceptanceCriteria.length
+    ? step.acceptanceCriteria.map((c) => `- ${c}`).join("\n")
+    : "No specific criteria recorded.";
+  const deliverables = step.deliverables?.length
+    ? `\n\n**Deliverables:** ${step.deliverables.join(", ")}`
+    : "";
+  const method = step.validationMethod ? `\n\n**Validation:** ${step.validationMethod}` : "";
+  return `### Review Criteria — ${step.title}\n\n${criteria}${deliverables}${method}`;
 }
 
 function inferNovaMode(message: string): NovaMode {
   if (/\b(debug|error|exception|bug|crash|not working|fix this)\b/i.test(message)) return "DEBUG";
   if (/\b(review|verify|validate|check my|test my|audit)\b/i.test(message)) return "VERIFY";
-  if (/\b(plan|roadmap|break (?:this|it) down|implementation steps)\b/i.test(message)) return "PLAN";
   if (/\b(build|implement|create|write|add|change|modify|update|code|generate)\b/i.test(message)) return "BUILD";
   return "UNDERSTAND";
 }
@@ -255,8 +305,6 @@ const subscribeToViewportWidth = (onChange: () => void) => {
   return () => window.removeEventListener("resize", onChange);
 };
 const getViewportWidth = () => window.innerWidth;
-
-export type RuntimeState = "IDLE" | "SAVING" | "STARTING" | "RUNNING" | "FAILED" | "STOPPED";
 
 type Props = {
   problemId: string;
@@ -507,88 +555,6 @@ function PanelResizeHandle({
   );
 }
 
-function PreviewPane({
-  previewHtml,
-  runtimeState,
-  runError,
-  isRunInProgress,
-  previewKey,
-  previewRef,
-  deviceMode,
-  runProject,
-  refreshPreview,
-}: {
-  previewHtml: string | null;
-  runtimeState: RuntimeState;
-  runError: string | null;
-  isRunInProgress: boolean;
-  previewKey: number;
-  previewRef: React.RefObject<HTMLIFrameElement | null>;
-  deviceMode: "desktop" | "tablet" | "mobile";
-  runProject: () => void;
-  refreshPreview: () => void;
-}) {
-  return (
-    <div className="relative flex h-full min-h-0 min-w-0 justify-center overflow-auto bg-[#090B0A] p-2">
-      <div
-        className={`h-full min-h-0 shrink-0 overflow-hidden rounded bg-white shadow-lg transition-[width] duration-200 ${
-          deviceMode === "mobile"
-            ? "w-[375px] max-w-full"
-            : deviceMode === "tablet"
-            ? "w-[768px] max-w-full"
-            : "w-full"
-        }`}
-      >
-        {previewHtml && runtimeState !== "FAILED" ? (
-          <iframe
-            key={previewKey}
-            ref={previewRef}
-            srcDoc={previewHtml}
-            title="BuildOS Preview Sandbox"
-            className="h-full w-full border-none"
-            sandbox="allow-scripts allow-modals"
-          />
-        ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center bg-[#101310] p-6 text-center text-zinc-400">
-            {runtimeState === "FAILED" ? (
-              <>
-                <AlertTriangle className="mb-2 h-7 w-7 text-rose-400" />
-                <p className="text-xs font-semibold text-rose-200">Preview did not start</p>
-                <p className="mt-1 max-w-sm text-[11px] text-zinc-400">{runError || "Review the Console for details, then try again."}</p>
-                <button type="button" onClick={runProject} className="mt-3 rounded border border-zinc-700 px-3 py-1.5 text-[11px] text-zinc-200 hover:bg-zinc-800">Try again</button>
-              </>
-            ) : isRunInProgress ? (
-              <>
-                <Loader2 className="mb-2 h-6 w-6 animate-spin text-green-400" />
-                <p className="text-xs font-semibold text-zinc-200">Preparing preview…</p>
-                <p className="mt-1 max-w-sm text-[11px] text-zinc-500">BuildOS is validating files and loading the browser preview.</p>
-              </>
-            ) : (
-              <>
-                <Play className="mb-2 h-7 w-7 text-zinc-500" />
-                <p className="text-xs font-semibold text-zinc-300">Run the project to open a preview</p>
-                <p className="mt-1 max-w-sm text-[11px] text-zinc-500">
-                  This is a browser-based React preview, not a full Next.js server.
-                </p>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-      <button
-        type="button"
-        onClick={refreshPreview}
-        disabled={!previewHtml || runtimeState === "FAILED"}
-        aria-label="Refresh preview"
-        title="Refresh preview"
-        className="absolute right-4 top-4 rounded border border-zinc-700 bg-[#101310] p-1.5 text-zinc-300 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        <RefreshCw className="h-3.5 w-3.5" />
-      </button>
-    </div>
-  );
-}
-
 export default function BuildOS({ problemId, productName: propName, problemData, onReadyChange, onComplete, onGoToJourneyStep, userId: propUserId }: Props) {
   const userId = useMemo(() => propUserId || getJourneyUserId(), [propUserId]);
   const workspace = useMemo(() => deriveBuildWorkspace(problemData), [problemData]);
@@ -596,24 +562,8 @@ export default function BuildOS({ problemId, productName: propName, problemData,
   const viewportWidth = useSyncExternalStore(subscribeToViewportWidth, getViewportWidth, () => 0);
   const productName = propName || workspace.productName;
 
-  // Determine difficulty level: Beginner, Intermediate, or Advanced
-  const difficulty = useMemo<"Beginner" | "Intermediate" | "Advanced">(() => {
-    const raw = (problemData?.difficulty || (problemData as any)?.learning?.level || "Beginner").toString().toLowerCase();
-    if (raw.includes("adv") || raw.includes("expert")) return "Advanced";
-    if (raw.includes("inter")) return "Intermediate";
-    return "Beginner";
-  }, [problemData]);
-
-  // Build mode derived from difficulty (can later be from DB student profile)
-  const buildMode = useMemo<"guided" | "assisted" | "independent">(() => {
-    if (difficulty === "Advanced") return "independent";
-    if (difficulty === "Intermediate") return "assisted";
-    return "guided";
-  }, [difficulty]);
-
   // Entire Previous Journey Context (Phases 1 - 4)
-  const [journeyPhases, setJourneyPhases] = useState<any>(null);
-  const [journeyLoading, setJourneyLoading] = useState(true);
+  const [journeyPhases, setJourneyPhases] = useState<JourneyPhaseSnapshot | null>(null);
   const [journeyContextAuthoritative, setJourneyContextAuthoritative] = useState(false);
 
   const [phase, setPhase] = useState<"booting" | "ready" | "error">("booting");
@@ -641,24 +591,16 @@ export default function BuildOS({ problemId, productName: propName, problemData,
     });
   }, []);
 
-  // Runtime State Machine
-  const [runtimeState, setRuntimeState] = useState<RuntimeState>("IDLE");
-  const [previewHtml, setPreviewHtml] = useState<string | null>(null);
-  const [previewKey, setPreviewKey] = useState<number>(0);
-  const [runError, setRunError] = useState<string | null>(null);
-
   // Active step / mission state
   const [activeMissionIndex, setActiveMissionIndex] = useState(0);
 
-  // UI Panels & IDE State
+  // UI Panels State
   const [mobileExplorerOpen, setMobileExplorerOpen] = useState(false);
   const [mobileNovaPanelOpen, setMobileNovaPanelOpen] = useState(false);
   const showExplorer = isDesktop || mobileExplorerOpen;
   const showNovaPanel = isDesktop || mobileNovaPanelOpen;
   const [explorerWidth, setExplorerWidth] = useState(280);
   const [novaPanelWidth, setNovaPanelWidth] = useState(340);
-  const [bottomPanelHeight, setBottomPanelHeight] = useState(200);
-  const [bottomPanelOpen, setBottomPanelOpen] = useState(false);
   const layoutKey = `buildos:layout:v2:${problemId || "default"}`;
   const [loadedLayoutKey, setLoadedLayoutKey] = useState<string | null>(null);
   const workspaceLayoutRef = useRef<HTMLDivElement>(null);
@@ -675,17 +617,6 @@ export default function BuildOS({ problemId, productName: propName, problemData,
     Math.min(360, workspaceWidth - 400 - (showExplorer ? displayedExplorerWidth : 0) - 12)
   );
   const displayedNovaPanelWidth = Math.min(novaPanelWidth, maxNovaPanelWidth);
-  const [openTabs, setOpenTabs] = useState<string[]>(["app/page.tsx"]);
-  const [activeConsoleTab, setActiveConsoleTab] = useState<"problems" | "console" | "terminal" | "tests" | "build">("console");
-  const [terminalLines, setTerminalLines] = useState<string[]>([
-    "BuildOS browser terminal — type 'help' for supported commands.",
-  ]);
-  const [terminalInput, setTerminalInput] = useState("");
-  const [terminalBusy, setTerminalBusy] = useState(false);
-  const [workspaceMode, setWorkspaceMode] = useState<"code" | "preview" | "split">("split");
-  const [splitRatio, setSplitRatio] = useState(50);
-  const [deviceMode, setDeviceMode] = useState<"desktop" | "tablet" | "mobile">("desktop");
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -699,10 +630,6 @@ export default function BuildOS({ problemId, productName: propName, problemData,
           if (typeof layout.novaPanelWidth === "number" && Number.isFinite(layout.novaPanelWidth)) {
             setNovaPanelWidth(Math.min(360, Math.max(320, layout.novaPanelWidth)));
           }
-          if (typeof layout.bottomPanelHeight === "number" && Number.isFinite(layout.bottomPanelHeight)) {
-            setBottomPanelHeight(Math.min(520, Math.max(150, layout.bottomPanelHeight)));
-          }
-          if (typeof layout.bottomPanelOpen === "boolean") setBottomPanelOpen(layout.bottomPanelOpen);
         }
       } catch (error) {
         console.warn("[BuildOS] Could not restore workspace panel preferences.", {
@@ -723,8 +650,6 @@ export default function BuildOS({ problemId, productName: propName, problemData,
           JSON.stringify({
             explorerWidth,
             novaPanelWidth,
-            bottomPanelHeight,
-            bottomPanelOpen,
           })
         );
       } catch (error) {
@@ -735,15 +660,13 @@ export default function BuildOS({ problemId, productName: propName, problemData,
     }, 200);
     return () => window.clearTimeout(timer);
   }, [
-    bottomPanelHeight,
-    bottomPanelOpen,
     explorerWidth,
     layoutKey,
     loadedLayoutKey,
     novaPanelWidth,
   ]);
 
-  const resizePanelBy = useCallback((panel: "explorer" | "nova" | "console" | "split", delta: number) => {
+  const resizePanelBy = useCallback((panel: "explorer" | "nova", delta: number) => {
     if (panel === "explorer") {
       const availableWidth = workspaceLayoutRef.current?.clientWidth ?? window.innerWidth;
       const maxWidth = Math.max(
@@ -754,43 +677,27 @@ export default function BuildOS({ problemId, productName: propName, problemData,
       return;
     }
 
-    if (panel === "nova") {
-      const availableWidth = workspaceLayoutRef.current?.clientWidth ?? window.innerWidth;
-      const maxWidth = Math.max(
-        320,
-        Math.min(360, availableWidth - 400 - (showExplorer ? displayedExplorerWidth : 0) - 12)
-      );
-      setNovaPanelWidth(Math.min(maxWidth, Math.max(320, displayedNovaPanelWidth + delta)));
-      return;
-    }
-
-    if (panel === "split") {
-      const availableWidth = mainWorkspaceRef.current?.clientWidth ?? window.innerWidth;
-      setSplitRatio((ratio) => Math.min(70, Math.max(30, ratio + (delta / availableWidth) * 100)));
-      return;
-    }
-
-    const availableHeight = mainWorkspaceRef.current?.clientHeight ?? window.innerHeight;
-    const maxHeight = Math.max(150, Math.min(520, availableHeight - 180));
-    setBottomPanelHeight((height) => Math.min(maxHeight, Math.max(150, height + delta)));
+    const availableWidth = workspaceLayoutRef.current?.clientWidth ?? window.innerWidth;
+    const maxWidth = Math.max(
+      320,
+      Math.min(360, availableWidth - 400 - (showExplorer ? displayedExplorerWidth : 0) - 12)
+    );
+    setNovaPanelWidth(Math.min(maxWidth, Math.max(320, displayedNovaPanelWidth + delta)));
   }, [displayedExplorerWidth, displayedNovaPanelWidth, showExplorer, showNovaPanel]);
 
   const beginPanelResize = useCallback((
-    panel: "explorer" | "nova" | "console" | "split",
+    panel: "explorer" | "nova",
     event: React.PointerEvent<HTMLDivElement>
   ) => {
     event.preventDefault();
     resizeCleanupRef.current?.();
 
     const startX = event.clientX;
-    const startY = event.clientY;
     const startExplorerWidth = displayedExplorerWidth;
     const startNovaWidth = displayedNovaPanelWidth;
-    const startBottomHeight = bottomPanelHeight;
-    const startSplitRatio = splitRatio;
     const previousCursor = document.body.style.cursor;
     const previousUserSelect = document.body.style.userSelect;
-    document.body.style.cursor = panel === "console" ? "row-resize" : "col-resize";
+    document.body.style.cursor = "col-resize";
     document.body.style.userSelect = "none";
 
     const move = (moveEvent: PointerEvent) => {
@@ -801,21 +708,13 @@ export default function BuildOS({ problemId, productName: propName, problemData,
           Math.min(480, availableWidth - 320 - (showNovaPanel ? 280 : 0) - 12)
         );
         setExplorerWidth(Math.min(maxWidth, Math.max(260, startExplorerWidth + moveEvent.clientX - startX)));
-      } else if (panel === "nova") {
+      } else {
         const availableWidth = workspaceLayoutRef.current?.clientWidth ?? window.innerWidth;
         const maxWidth = Math.max(
           280,
           Math.min(480, availableWidth - 320 - (showExplorer ? displayedExplorerWidth : 0) - 12)
         );
         setNovaPanelWidth(Math.min(maxWidth, Math.max(280, startNovaWidth + startX - moveEvent.clientX)));
-      } else if (panel === "split") {
-        const availableWidth = mainWorkspaceRef.current?.clientWidth ?? window.innerWidth;
-        const nextRatio = startSplitRatio + ((moveEvent.clientX - startX) / availableWidth) * 100;
-        setSplitRatio(Math.min(70, Math.max(30, nextRatio)));
-      } else {
-        const availableHeight = mainWorkspaceRef.current?.clientHeight ?? window.innerHeight;
-        const maxHeight = Math.max(150, Math.min(520, availableHeight - 180));
-        setBottomPanelHeight(Math.min(maxHeight, Math.max(150, startBottomHeight + startY - moveEvent.clientY)));
       }
     };
 
@@ -835,10 +734,8 @@ export default function BuildOS({ problemId, productName: propName, problemData,
     window.addEventListener("pointercancel", cleanup);
     window.addEventListener("blur", cleanup);
   }, [
-    bottomPanelHeight,
     displayedExplorerWidth,
     displayedNovaPanelWidth,
-    splitRatio,
     showExplorer,
     showNovaPanel,
   ]);
@@ -896,10 +793,10 @@ export default function BuildOS({ problemId, productName: propName, problemData,
         let prepMissingTarget: { step: number; phaseName: string } | null = null;
         try {
           const prepResponse = await fetch(`/api/nova/preparation?problemId=${encodeURIComponent(problemId)}`, { cache: "no-store" });
-          const prepData = await prepResponse.json().catch(() => null);
-          if ((prepData as any)?.state === "failed") {
+          const prepData = (await prepResponse.json().catch(() => null)) as { state?: unknown; error?: unknown } | null;
+          if (prepData?.state === "failed") {
             prepFailedMessage = sanitizeInitializationError(
-              (prepData as any)?.error ||
+              prepData.error ||
                 "Nova could not generate your build roadmap right now. Click Retry project initialization to try again."
             );
             prepMissingTarget = parseMissingPrerequisiteInfo(prepData, prepFailedMessage);
@@ -936,10 +833,10 @@ export default function BuildOS({ problemId, productName: propName, problemData,
               problemStatement: problemData?.problemStatement,
             }),
           });
-          const prepPostData = await prepPostRes.json().catch(() => null);
-          if (!prepPostRes.ok || !(prepPostData as any)?.ok) {
+          const prepPostData = (await prepPostRes.json().catch(() => null)) as { ok?: unknown; error?: unknown } | null;
+          if (!prepPostRes.ok || !prepPostData?.ok) {
             const errMsg = sanitizeInitializationError(
-              (prepPostData as any)?.error ||
+              prepPostData?.error ||
                 "Could not prepare the project build roadmap. Click Retry project initialization to try again."
             );
             const missingTarget = parseMissingPrerequisiteInfo(prepPostData, errMsg);
@@ -1006,40 +903,16 @@ export default function BuildOS({ problemId, productName: propName, problemData,
           message.role === "assistant" && /^Welcome to BuildOS\b/i.test(message.content.trim())
         )) {
           restoredMessages.unshift({ role: "assistant", content: storedWelcome });
+        } else if (!storedWelcome && !restoredMessages.some((message: { role: string; content: string }) =>
+          message.role === "assistant" && /^Welcome to BuildOS\b/i.test(message.content.trim())
+        )) {
+          const firstStep = selectedPlan.steps.find((s) => s.id === selectedPlan.currentStepId) || selectedPlan.steps[0];
+          restoredMessages.unshift({
+            role: "assistant",
+            content: buildDeterministicBuildOSWelcome(productName, selectedPlan, firstStep),
+          });
         }
         setNovaMessages(restoredMessages);
-
-        if (!data.buildOSWelcome) {
-          try {
-            const welcomeResponse = await fetch("/api/nova/chat", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                message: "Create my one-time BuildOS welcome from the authenticated project context.",
-                conversationId: data.conversationId,
-                context: {
-                  problemId,
-                  mentorMode: "WELCOME",
-                  initialWelcome: true,
-                  activePlanStepId: selectedPlan.currentStepId,
-                },
-              }),
-            });
-            const welcomeData = await welcomeResponse.json().catch(() => null);
-            if (!welcomeResponse.ok || !welcomeData?.ok || typeof welcomeData.message !== "string") {
-              throw new Error(welcomeData?.message || welcomeData?.error || "Nova could not create the project welcome.");
-            }
-            if (active) {
-              setNovaMessages((messages) => messages.some((message) =>
-                message.role === "assistant" && /^Welcome to BuildOS\b/i.test(message.content.trim())
-              ) ? messages : [...messages, { role: "assistant", content: welcomeData.message }]);
-            }
-          } catch (error) {
-            if (active) {
-              setWelcomeError(error instanceof Error ? error.message : "Nova could not create the project welcome.");
-            }
-          }
-        }
         if (active) setPlanInitializationState("ready");
       } catch (error) {
         if (!active) return;
@@ -1061,12 +934,11 @@ export default function BuildOS({ problemId, productName: propName, problemData,
   useEffect(() => {
     let isMounted = true;
     async function loadJourneyContext() {
-      const pid = problemId || problemData?.problemId || (problemData as any)?.id;
+      const pid = problemId || problemData?.problemId || (problemData as { id?: string } | null | undefined)?.id;
       if (!pid) {
         if (isMounted) {
           setJourneyPhases(null);
           setJourneyContextAuthoritative(false);
-          setJourneyLoading(false);
         }
         return;
       }
@@ -1105,8 +977,6 @@ export default function BuildOS({ problemId, productName: propName, problemData,
           setJourneyPhases(null);
           setJourneyContextAuthoritative(false);
         }
-      } finally {
-        if (isMounted) setJourneyLoading(false);
       }
     }
 
@@ -1181,7 +1051,6 @@ export default function BuildOS({ problemId, productName: propName, problemData,
   }, [implementationPlan, novaMessages, parseNovaProposals]);
 
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const previewRef = useRef<HTMLIFrameElement>(null);
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const shouldAutoScrollChatRef = useRef(true);
 
@@ -1202,7 +1071,6 @@ export default function BuildOS({ problemId, productName: propName, problemData,
   const currentImplementationStep =
     resolvedPlanStep ||
     (implementationPlan && implementationPlan.steps.length > 0 ? implementationPlan.steps[0] : undefined);
-  const showMissionWorkspace = Boolean(implementationPlan) && Boolean(currentImplementationStep);
   const selectPlanStep = useCallback((step: NovaImplementationStep) => {
     // Retrieve server-authoritative mission access before activating the
     // mission, so a locked mission never renders as an active, executable
@@ -1281,8 +1149,8 @@ export default function BuildOS({ problemId, productName: propName, problemData,
       }
       pushLog(`Saved ${activePath}`);
       return true;
-    } catch (err: any) {
-      const message = err.message || "Save failed";
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Save failed";
       setSaveError(message);
       pushLog(`Save failed: ${message}`);
       return false;
@@ -1354,9 +1222,6 @@ export default function BuildOS({ problemId, productName: propName, problemData,
         return;
       }
 
-      if (!openTabs.includes(proposal.filePath)) {
-        setOpenTabs((prev) => [...prev, proposal.filePath]);
-      }
       setActivePath(proposal.filePath);
       updateEditorContent(proposal.code);
       setDirty(false);
@@ -1379,225 +1244,6 @@ export default function BuildOS({ problemId, productName: propName, problemData,
       setApplyingProposal(null);
     }
   };
-
-  const activeRunIdRef = useRef<number>(0);
-  const activeRunTaskIdRef = useRef<number>(activeMission.id);
-
-  // Controlled, deterministic Run handler (MUST NOT BE CALLED AUTOMATICALLY)
-  const runProject = useCallback(async () => {
-    // Prevent duplicate concurrent runs
-    if (runtimeState === "SAVING" || runtimeState === "STARTING") {
-      return;
-    }
-
-    const currentRunId = Date.now();
-    activeRunIdRef.current = currentRunId;
-    activeRunTaskIdRef.current = activeMission.id;
-
-    setRuntimeState("SAVING");
-    setRunError(null);
-    setBottomPanelOpen(true);
-    setLogs((prev) => [...prev.filter((l) => !l.startsWith("✓") && !l.startsWith("Error:") && !l.startsWith("Build failed")), `--- Run Execution ---`, "Saving workspace files..."]);
-
-    // Save the active file before running; do not report a run after a failed save.
-    const currentWorkspaceFiles: Record<string, string> = {};
-    if (activePath && content !== undefined) {
-      if (dirty && !(await saveFile())) {
-        setRuntimeState("FAILED");
-        setRunError("Could not save the active file. Resolve the save error before running.");
-        return;
-      }
-      currentWorkspaceFiles[activePath] = content;
-    }
-
-    setRuntimeState("STARTING");
-
-    // 2. Execute build & compile preview payload using user's current workspace
-    try {
-      const res = await fetch("/api/buildos/run", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          userId,
-          problemId,
-          taskId: activeMission.id,
-          runId: currentRunId,
-          files: currentWorkspaceFiles,
-        }),
-      });
-      const data = await res.json();
-
-      if (activeRunIdRef.current !== currentRunId) return; // Stale run check
-
-      if (!data.ok) {
-        setRuntimeState("FAILED");
-        setActiveConsoleTab("problems");
-        setRunError(data.error || "Build failed");
-        pushLog(data.error || "Build failed");
-        return;
-      }
-
-      setPreviewHtml(data.previewHtml);
-      setPreviewKey(Date.now());
-      setRuntimeState("STARTING");
-      (data.logs || []).forEach((l: string) => pushLog(l));
-    } catch (err: any) {
-      if (activeRunIdRef.current !== currentRunId) return;
-      setRuntimeState("FAILED");
-      setActiveConsoleTab("problems");
-      setRunError(err.message || String(err));
-      pushLog(err.message || String(err));
-    }
-  }, [userId, problemId, activePath, activeMission.id, content, dirty, runtimeState, pushLog, saveFile]);
-
-  // Browser-based interactive terminal: routes supported commands to the real
-  // BuildOS services/workspace data. Not an OS shell (their hosted sandbox).
-  const runTerminalCommand = useCallback(async (raw: string) => {
-    const trimmed = raw.trim();
-    if (!trimmed) return;
-    const argv = trimmed.split(/\s+/);
-    const cmd = argv[0].toLowerCase();
-    const rest = argv.slice(1);
-    const write = (line: string) => setTerminalLines((prev) => [...prev, line]);
-
-    write(`$ ${trimmed}`);
-
-    switch (cmd) {
-      case "help":
-        write("Supported commands:");
-        write("  help                  show this help");
-        write("  clear                 clear terminal output");
-        write("  tree                  list all workspace files");
-        write("  ls [path]             list workspace entries under a path");
-        write("  cat <file>            print the file currently open in the editor");
-        write("  build|validate|test   alias for the SAME server-side validation + preview build");
-        write("                        (they run the identical pipeline; there is no separate");
-        write("                         'build' vs 'test' vs 'validate' capability)");
-        break;
-      case "clear":
-        setTerminalLines([]);
-        break;
-      case "tree": {
-        const files = flattenFiles(tree);
-        write(files.length ? files.join("\n") : "(workspace is empty)");
-        break;
-      }
-      case "ls": {
-        const files = flattenFiles(tree);
-        const prefix = rest[0] ? String(rest[0]).replace(/\/+$/, "") : "";
-        const entries = files.filter((f) => (prefix ? f.startsWith(prefix + "/") : true));
-        write(entries.length ? entries.join("\n") : `No entries found matching "${prefix}".`);
-        break;
-      }
-      case "cat": {
-        const target = rest[0];
-        if (!target) {
-          write("Usage: cat <file>");
-          break;
-        }
-        if (target === activePath && content !== undefined) {
-          write(content);
-          break;
-        }
-        write(`Cannot read "${target}" without opening it in the editor (content is not loaded server-side).`);
-        break;
-      }
-      case "validate":
-      case "test":
-      case "build": {
-        if (terminalBusy) {
-          write("A command is already running.");
-          break;
-        }
-        setTerminalBusy(true);
-        write("Saving workspace files and running server-side validation...");
-        try {
-          const payloadFiles: Record<string, string> = {};
-          if (activePath && content !== undefined) payloadFiles[activePath] = content;
-          const res = await fetch("/api/buildos/run", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              userId,
-              problemId,
-              taskId: activeMission.id,
-              runId: Date.now(),
-              files: payloadFiles,
-            }),
-          });
-          const data = await res.json().catch(() => ({}));
-          const out = Array.isArray(data.logs) ? data.logs : [];
-          if (out.length) write(out.join("\n"));
-          if (!data.ok) {
-            write(data.error || "Build failed (no detail returned).");
-          } else {
-            write("✓ Build/validation completed successfully.");
-          }
-        } catch (err: unknown) {
-          write(`Error: ${err instanceof Error ? err.message : String(err)}`);
-        } finally {
-          setTerminalBusy(false);
-        }
-        break;
-      }
-      default:
-        write(`Unknown command: ${cmd} — type 'help' for supported commands.`);
-    }
-  }, [tree, activePath, content, userId, problemId, activeMission.id, terminalBusy]);
-
-  // Handle postMessage events from preview iframe sandbox
-  useEffect(() => {
-    const handlePreviewMessage = (event: MessageEvent) => {
-      const data = event.data;
-      if (!data || data.source !== "makemistakes-buildos-preview") return;
-      if (!previewRef.current || event.source !== previewRef.current.contentWindow) return;
-
-      // Filter out stale events from previous run executions
-      if (data.runId && activeRunIdRef.current > 0 && String(data.runId) !== String(activeRunIdRef.current)) return;
-
-      if (data.type === "ready") {
-        setRuntimeState("RUNNING");
-        pushLog("✓ Project running");
-        pushLog("✓ Preview ready");
-        void fetch("/api/nova/activity", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            problemId,
-            taskId: activeRunTaskIdRef.current,
-            type: "preview_ready",
-            runId: String(data.runId || ""),
-          }),
-        }).then(async (response) => {
-          if (!response.ok) console.warn("[BuildOS] Could not persist preview-ready history.");
-        }).catch((error) => console.warn("[BuildOS] Could not persist preview-ready history.", error));
-      } else if (data.type === "error") {
-        setRuntimeState("FAILED");
-        setActiveConsoleTab("problems");
-        const name = data.name || "RuntimeError";
-        const msg = data.message || "An unhandled JavaScript exception occurred in preview.";
-        const fullErr = `Runtime Error (${name}): ${msg}`;
-        setRunError(fullErr);
-        pushLog(`Error: ${fullErr}`);
-        void fetch("/api/nova/activity", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            problemId,
-            taskId: activeRunTaskIdRef.current,
-            type: "runtime_error",
-            runId: String(data.runId || ""),
-            error: fullErr,
-          }),
-        }).then(async (response) => {
-          if (!response.ok) console.warn("[BuildOS] Could not persist preview runtime error.");
-        }).catch((error) => console.warn("[BuildOS] Could not persist preview runtime error.", error));
-      }
-    };
-
-    window.addEventListener("message", handlePreviewMessage);
-    return () => window.removeEventListener("message", handlePreviewMessage);
-  }, [problemId, pushLog, workspace.missions]);
 
   const ensure = useCallback(async (forceReinstall = false) => {
     setPhase("booting");
@@ -1693,10 +1339,8 @@ export default function BuildOS({ problemId, productName: propName, problemData,
           pushLog("The selected task could not be saved; Nova may report the active task as unknown.");
         }
       }
-
-      // STRICT REQUIREMENT: DO NOT CALL runProject() AUTOMATICALLY!
-    } catch (err: any) {
-      const message = err?.message || String(err);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
       setInitError(message);
       setPhase("error");
       pushLog(message);
@@ -1714,7 +1358,6 @@ export default function BuildOS({ problemId, productName: propName, problemData,
       setActivePath(filePath);
       updateEditorContent(unsavedChangesRef.current[filePath], filePath);
       setDirty(true);
-      setOpenTabs((prev) => (prev.includes(filePath) ? prev : [...prev, filePath]));
       return true;
     }
     const res = await fetch(
@@ -1728,18 +1371,8 @@ export default function BuildOS({ problemId, productName: propName, problemData,
     setActivePath(filePath);
     updateEditorContent(data.content || "", filePath);
     setDirty(false);
-    setOpenTabs((prev) => (prev.includes(filePath) ? prev : [...prev, filePath]));
     return true;
   }
-
-  const closeTab = (path: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    const remaining = openTabs.filter((t) => t !== path);
-    setOpenTabs(remaining);
-    if (activePath === path && remaining.length > 0) {
-      openFile(remaining[remaining.length - 1], true);
-    }
-  };
 
   async function loadStepFiles(stepIdx: number) {
     const mission = workspace.missions[stepIdx];
@@ -1793,11 +1426,9 @@ export default function BuildOS({ problemId, productName: propName, problemData,
       return;
     }
     delete unsavedChangesRef.current[deletedPath];
-    const remainingTabs = openTabs.filter((t) => t !== deletedPath);
-    setOpenTabs(remainingTabs);
     setTree(data.tree || []);
     const treeFiles = flattenFiles(data.tree || []);
-    const next = remainingTabs[remainingTabs.length - 1] || treeFiles[0];
+    const next = treeFiles[0];
     if (next) {
       await openFile(next, true);
     } else {
@@ -1830,8 +1461,8 @@ export default function BuildOS({ problemId, productName: propName, problemData,
       }
       setTree(data.tree || []);
       pushLog(`Created folder ${clean}`);
-    } catch (err: any) {
-      pushLog(err.message || "Create folder failed");
+    } catch (err: unknown) {
+      pushLog(err instanceof Error ? err.message : "Create folder failed");
     }
   };
 
@@ -1869,11 +1500,10 @@ export default function BuildOS({ problemId, productName: propName, problemData,
         unsavedChangesRef.current[cleanNew] = unsavedChangesRef.current[activePath];
         delete unsavedChangesRef.current[activePath];
       }
-      setOpenTabs((prev) => prev.map((t) => (t === activePath ? cleanNew : t)));
       setActivePath(cleanNew);
       pushLog(`Renamed ${activePath} → ${cleanNew}`);
-    } catch (err: any) {
-      pushLog(err.message || "Rename failed");
+    } catch (err: unknown) {
+      pushLog(err instanceof Error ? err.message : "Rename failed");
     }
   };
 
@@ -1950,11 +1580,34 @@ export default function BuildOS({ problemId, productName: propName, problemData,
           setActivePlanStepId(progress.activeMissionId);
         }
       } else if (data.reviewStatus) {
-        // Non-approving verdicts return the review outcome without a new plan;
-        // report feedback via Nova by reloading the mission's evidence state.
-        if (data.feedback && typeof data.feedback === "string") {
-          void sendNovaMessage(data.feedback, "PLAN", undefined, currentImplementationStep);
-        }
+        // Non-approving verdicts update the step's evidence status/feedback directly
+        // and post the deterministic review feedback locally without spending AI credits.
+        const reviewStatus = data.reviewStatus as NovaImplementationStep["evidence"] extends infer E
+          ? E extends { reviewStatus?: infer S }
+            ? S
+            : never
+          : never;
+        const feedbackText = typeof data.feedback === "string" ? data.feedback : "Review completed — additional evidence is needed.";
+        setImplementationPlan((prev) =>
+          prev
+            ? {
+                ...prev,
+                steps: prev.steps.map((s) =>
+                  s.id === stepId && s.evidence
+                    ? { ...s, evidence: { ...s.evidence, reviewStatus, feedback: feedbackText } }
+                    : s
+                ),
+              }
+            : prev
+        );
+        const missingList = Array.isArray(data.missingCriteria) && data.missingCriteria.length > 0
+          ? `\n\n**Missing criteria:**\n${data.missingCriteria.map((c: string) => `- ${c}`).join("\n")}`
+          : "";
+        shouldAutoScrollChatRef.current = true;
+        setNovaMessages((prev) => [
+          ...prev,
+          { role: "assistant", content: `### Review Feedback\n\n${feedbackText}${missingList}` },
+        ]);
       }
     } catch (error) {
       setSubmissionError(error instanceof Error ? error.message : "Could not review evidence. Check your connection and try again.");
@@ -2012,7 +1665,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          message: addSelectedMissionContext(userMsg.content, missionContext || currentImplementationStep),
+          message: userMsg.content,
           conversationId: activeNovaConversationId,
           clientMessageId,
           context: {
@@ -2022,8 +1675,6 @@ export default function BuildOS({ problemId, productName: propName, problemData,
             activePlanStepId: missionContext?.id || currentImplementationStep?.id || activePlanStepId,
             mentorMode: resolvedMode,
             execution: {
-              runtimeState,
-              previewError: runError,
               saveError,
               logs: logs.slice(-16),
             },
@@ -2031,7 +1682,14 @@ export default function BuildOS({ problemId, productName: propName, problemData,
         }),
       });
 
-      let data: any = null;
+      let data: {
+        ok?: boolean;
+        message?: string;
+        conversationId?: string;
+        implementationPlan?: unknown;
+        deliveryStatus?: string;
+        error?: string;
+      } | null = null;
       try {
         data = await res.json();
       } catch {
@@ -2045,13 +1703,14 @@ export default function BuildOS({ problemId, productName: propName, problemData,
           : null;
         const selectedResponsePlan = responsePlan ? selectFirstIncompleteUnlockedStep(responsePlan) : null;
         if (selectedResponsePlan) setImplementationPlan(selectedResponsePlan);
+        const responseMessage = String(data.message);
         setNovaMessages((prev) => [...prev, {
           role: "assistant",
-          content: data.message,
+          content: responseMessage,
           deliveryStatus: data.deliveryStatus === "failed" ? "failed" : "ok",
           linkedClientMessageId: data.deliveryStatus === "failed" ? clientMessageId : undefined,
         }]);
-        const proposals = parseNovaProposals(data.message, novaMessages.length + 1);
+        const proposals = parseNovaProposals(responseMessage, novaMessages.length + 1);
         const proposalPlan = selectedResponsePlan || implementationPlan;
         const proposalStepId = proposalPlan?.currentStepId;
         for (const proposal of proposals) {
@@ -2148,27 +1807,21 @@ export default function BuildOS({ problemId, productName: propName, problemData,
     void sendNovaMessage(failedUser.content, undefined, linkedClientMessageId);
   };
 
-  const handleCopyCode = () => {
-    navigator.clipboard.writeText(content);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  };
-
   const askNovaAboutStep = useCallback((
     step: NovaImplementationStep,
-    question: string,
-    mode: NovaMode
+    kind: "explain" | "next_actions" | "criteria"
   ) => {
     if (!isDesktop) {
       setMobileNovaPanelOpen(true);
       setMobileExplorerOpen(false);
     }
     const status = implementationPlan ? getMissionStatus(implementationPlan, step) : "upcoming";
-    const instruction = status === "blocked"
-      ? "This mission is blocked by its prerequisites. Explain what must be completed first; do not guide me to start blocked work."
-      : "Use the selected mission's objective, guide, files, and acceptance criteria in your answer.";
-    void sendNovaMessage(`${question}\n\n${instruction}`, mode, undefined, step);
-  }, [isDesktop, sendNovaMessage, implementationPlan]);
+    shouldAutoScrollChatRef.current = true;
+    setNovaMessages((prev) => [
+      ...prev,
+      { role: "assistant", content: buildLocalMissionHelpMessage(step, kind, status) },
+    ]);
+  }, [isDesktop, implementationPlan]);
 
   const retryProjectInitialization = useCallback(async () => {
     if (retryingInitRef.current) return;
@@ -2186,10 +1839,10 @@ export default function BuildOS({ problemId, productName: propName, problemData,
           problemStatement: problemData?.problemStatement,
         }),
       });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !(data as any)?.ok) {
+      const data = (await res.json().catch(() => null)) as { ok?: unknown; error?: unknown } | null;
+      if (!res.ok || !data?.ok) {
         const errMsg = sanitizeInitializationError(
-          (data as any)?.error ||
+          data?.error ||
             "Nova could not generate your build roadmap right now. Check your connection or API configuration and click Retry."
         );
         const missingTarget = parseMissingPrerequisiteInfo(data, errMsg);
@@ -2238,25 +1891,11 @@ export default function BuildOS({ problemId, productName: propName, problemData,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [content, dirty]);
 
-  const isRunInProgress = runtimeState === "SAVING" || runtimeState === "STARTING";
-
-  useEffect(() => {
-    if (!previewHtml || runtimeState !== "STARTING") return;
-    const timer = window.setTimeout(() => {
-      setRuntimeState((current) => current === "STARTING" ? "FAILED" : current);
-      setRunError((current) => current || "Preview did not send a ready signal. Check the Console and try again.");
-    }, 15_000);
-    return () => window.clearTimeout(timer);
-  }, [previewHtml, previewKey, runtimeState]);
-
   useEffect(() => {
     const handleWorkspaceShortcut = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
         if (dirty) void saveFile();
-      } else if ((event.ctrlKey || event.metaKey) && (event.key === "`" || event.key === "~")) {
-        event.preventDefault();
-        setBottomPanelOpen((open) => !open);
       }
     };
 
@@ -2650,9 +2289,9 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                 <div className="shrink-0 border-b border-zinc-200 px-3 py-2.5">
                   <p className="mb-1.5 px-1 text-[9px] font-medium uppercase tracking-wide text-zinc-500">Ask about this mission</p>
                   <div className="flex flex-wrap gap-1.5">
-                    <button type="button" onClick={() => askNovaAboutStep(currentImplementationStep, "Explain the objective and why this mission matters.", "UNDERSTAND")} className="rounded-full border border-zinc-200 bg-white px-2.5 py-1.5 text-[9px] text-zinc-700 hover:border-emerald-300 hover:text-emerald-800">Explain it</button>
-                    <button type="button" onClick={() => askNovaAboutStep(currentImplementationStep, "Break the execution guide into clear next actions.", "PLAN")} className="rounded-full border border-zinc-200 bg-white px-2.5 py-1.5 text-[9px] text-zinc-700 hover:border-emerald-300 hover:text-emerald-800">Next actions</button>
-                    <button type="button" onClick={() => askNovaAboutStep(currentImplementationStep, "Help me understand how this mission will be evaluated.", "VERIFY")} className="rounded-full border border-zinc-200 bg-white px-2.5 py-1.5 text-[9px] text-zinc-700 hover:border-emerald-300 hover:text-emerald-800">Review criteria</button>
+                    <button type="button" onClick={() => askNovaAboutStep(currentImplementationStep, "explain")} className="rounded-full border border-zinc-200 bg-white px-2.5 py-1.5 text-[9px] text-zinc-700 hover:border-emerald-300 hover:text-emerald-800">Explain it</button>
+                    <button type="button" onClick={() => askNovaAboutStep(currentImplementationStep, "next_actions")} className="rounded-full border border-zinc-200 bg-white px-2.5 py-1.5 text-[9px] text-zinc-700 hover:border-emerald-300 hover:text-emerald-800">Next actions</button>
+                    <button type="button" onClick={() => askNovaAboutStep(currentImplementationStep, "criteria")} className="rounded-full border border-zinc-200 bg-white px-2.5 py-1.5 text-[9px] text-zinc-700 hover:border-emerald-300 hover:text-emerald-800">Review criteria</button>
                   </div>
                 </div>
               )}
@@ -2789,687 +2428,6 @@ export default function BuildOS({ problemId, productName: propName, problemData,
         </div>
       )}
 
-      {/* Retained legacy workspace code is deliberately not rendered in this mission-focused experience. */}
-      {false && phase === "ready" && (
-        <div ref={workspaceLayoutRef} className="relative flex min-h-0 flex-1 overflow-hidden">
-          {!isDesktop && (showExplorer || showNovaPanel) && (
-            <button
-              type="button"
-              aria-label="Close open workspace panel"
-              onClick={() => {
-                setMobileExplorerOpen(false);
-                setMobileNovaPanelOpen(false);
-              }}
-              className="absolute inset-0 z-10 bg-black/50 lg:hidden"
-            />
-          )}
-
-          {/* ==================== 1. PROJECT EXPLORER ==================== */}
-          {showExplorer && (
-            <aside
-              id="buildos-explorer"
-              className="absolute inset-y-0 left-0 z-20 flex w-[min(88vw,480px)] min-h-0 shrink-0 select-none flex-col border-r border-[#252D27] bg-[#101310] shadow-2xl lg:relative lg:inset-auto lg:z-auto lg:w-auto lg:shadow-none"
-              style={isDesktop ? { width: displayedExplorerWidth, flexBasis: displayedExplorerWidth } : undefined}
-            >
-              <section className="flex min-h-0 flex-1 flex-col">
-                {/* Project Explorer */}
-                <div className="flex h-9 shrink-0 items-center justify-between border-b border-zinc-800/80 px-3 text-xs font-semibold text-zinc-300">
-                  {showMissionWorkspace ? (
-                    <div className="flex items-center gap-1" role="tablist" aria-label="Workspace panels">
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={explorerTab === "files"}
-                        onClick={() => setExplorerTab("files")}
-                        className={`rounded px-2 py-1 text-[10px] font-semibold uppercase tracking-wider transition-colors ${explorerTab === "files" ? "bg-emerald-950 text-emerald-300" : "text-zinc-400 hover:text-zinc-200"}`}
-                      >
-                        Files
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={explorerTab === "roadmap"}
-                        onClick={() => setExplorerTab("roadmap")}
-                        className={`rounded px-2 py-1 text-[10px] font-semibold uppercase tracking-wider transition-colors ${explorerTab === "roadmap" ? "bg-emerald-950 text-emerald-300" : "text-zinc-400 hover:text-zinc-200"}`}
-                      >
-                        Roadmap
-                      </button>
-                    </div>
-                  ) : (
-                    <span className="uppercase tracking-wider text-[10px] text-zinc-400 font-mono">PROJECT EXPLORER</span>
-                  )}
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setMobileExplorerOpen(false)}
-                      aria-label="Close project explorer"
-                      className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 lg:hidden"
-                    >
-                      <PanelLeftClose className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={createFile}
-                      className="p-1 text-zinc-400 hover:text-green-300 hover:bg-zinc-800/60 rounded"
-                      aria-label="Create file"
-                      title="New File"
-                    >
-                      <FilePlus className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={createFolder}
-                      className="p-1 text-zinc-400 hover:text-green-300 hover:bg-zinc-800/60 rounded"
-                      aria-label="Create folder"
-                      title="New Folder"
-                    >
-                      <FolderPlus className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={renameFile}
-                      className="p-1 text-zinc-400 hover:text-amber-300 hover:bg-zinc-800/60 rounded"
-                      aria-label="Rename active file"
-                      title="Rename Active File"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={deleteFile}
-                      className="p-1 text-zinc-400 hover:text-rose-400 hover:bg-zinc-800/60 rounded"
-                      aria-label="Delete active file"
-                      title="Delete File"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-                <div className="min-h-0 flex-1 overflow-y-auto p-2">
-                  {explorerTab === "roadmap" && implementationPlan ? (
-                    <NovaImplementationRoadmap
-                      plan={implementationPlan}
-                      onSelectStep={selectPlanStep}
-                      onAskNova={(step) => {
-                        selectPlanStep(step);
-                        void sendNovaMessage(
-                          `Help me with the mission \"${step.title}\". What exactly should I build, why, and how will it be evaluated?`,
-                          "PLAN",
-                          undefined,
-                          step
-                        );
-                      }}
-                    />
-                  ) : (
-                    <FileTree
-                      nodes={tree}
-                      active={activePath}
-                      onOpen={(path) => openFile(path)}
-                      collapsedPaths={collapsedFolders}
-                      onToggleCollapse={toggleFolderCollapse}
-                    />
-                  )}
-                </div>
-              </section>
-            </aside>
-          )}
-
-          {isDesktop && showExplorer && (
-            <PanelResizeHandle
-              orientation="vertical"
-              label="Resize project explorer"
-              value={displayedExplorerWidth}
-              min={260}
-              max={maxExplorerWidth}
-              onResizeStart={(event) => beginPanelResize("explorer", event)}
-              onResizeBy={(delta) => resizePanelBy("explorer", delta)}
-              onReset={() => setExplorerWidth(320)}
-            />
-          )}
-
-          {/* ==================== 2. CENTRAL CODE EDITOR & BOTTOM PANEL ==================== */}
-          <main ref={mainWorkspaceRef} className="flex min-w-[320px] flex-1 flex-col bg-[#090B0A]">
-            <div className="flex shrink-0 items-center gap-2 border-b border-zinc-800/80 bg-[#101310] px-2 py-1 lg:hidden">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileNovaPanelOpen(false);
-                  setMobileExplorerOpen(true);
-                }}
-                aria-controls="buildos-explorer"
-                className="rounded border border-zinc-700 px-2 py-1 text-[10px] font-medium text-zinc-300 hover:bg-zinc-800"
-              >
-                Project Explorer
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileExplorerOpen(false);
-                  setMobileNovaPanelOpen(true);
-                }}
-                aria-controls="buildos-nova"
-                className="rounded border border-zinc-700 px-2 py-1 text-[10px] font-medium text-zinc-300 hover:bg-zinc-800"
-              >
-                Nova Chat
-              </button>
-            </div>
-            {implementationPlan && currentImplementationStep ? (
-              <NovaMissionWorkspace
-                plan={implementationPlan!}
-                step={currentImplementationStep!}
-                stepIndex={implementationPlan!.steps.findIndex((s) => s.id === currentImplementationStep!.id)}
-                progressLabel={`${implementationPlan!.steps.filter((s) => s.status === "completed").length}/${implementationPlan!.steps.length}`}
-                evidence={currentImplementationStep!.evidence}
-                onSubmit={(stepId, evidence) => void handleSubmitStepEvidence(stepId, evidence)}
-                onReview={(stepId) => void handleReviewStep(stepId)}
-                reviewBusy={Boolean(reviewingStepId)}
-                busy={isRunInProgress}
-                reviewStatus={
-                  currentImplementationStep!.status === "completed"
-                    ? "approved"
-                    : currentImplementationStep!.status === "validation_failed"
-                    ? "changes_required"
-                    : currentImplementationStep!.evidence?.value
-                    ? "submitted"
-                    : "not_submitted"
-                }
-              />
-            ) : (
-              <>
-                {/* Multi-Tab Bar */}
-            <div className="flex items-center h-8 bg-[#101310] border-b border-zinc-800/80 overflow-x-auto shrink-0 select-none">
-              {openTabs.map((tabPath) => {
-                const isActive = activePath === tabPath;
-                const fileName = tabPath.split("/").pop() || tabPath;
-                return (
-                  <div
-                    key={tabPath}
-                    onClick={() => openFile(tabPath)}
-                    className={`group flex items-center gap-2 px-3 py-1.5 border-r border-zinc-800/80 text-xs font-mono cursor-pointer transition-colors ${
-                      isActive
-                        ? "bg-[#090B0A] text-green-300 font-semibold border-t-2 border-t-green-500"
-                        : "bg-[#151A16] text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
-                    }`}
-                  >
-                    <FileCode className="h-3.5 w-3.5 text-green-500/80 shrink-0" />
-                    <span className="truncate max-w-[130px]">{fileName}</span>
-                    {isActive && dirty && <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />}
-                    {openTabs.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={(e) => closeTab(tabPath, e)}
-                        className="opacity-0 group-hover:opacity-100 hover:text-rose-400 p-0.5 rounded text-zinc-500"
-                      >
-                        ×
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 bg-[#101310] px-2 sm:px-3">
-              <div className="flex min-w-0 items-center gap-2 truncate text-[10px] text-zinc-500">
-                <span className="hidden sm:inline">app</span>
-                <span className="hidden sm:inline">›</span>
-                <span className="truncate font-mono text-zinc-300">{activePath}</span>
-              </div>
-              <div className="flex shrink-0 items-center gap-1 rounded-md border border-zinc-800 bg-[#090B0A] p-0.5" role="group" aria-label="Workspace view">
-                {(["code", "preview", "split"] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => setWorkspaceMode(mode)}
-                    aria-pressed={workspaceMode === mode}
-                    className={`rounded px-2 py-1 text-[10px] font-medium capitalize transition-colors ${
-                      workspaceMode === mode
-                        ? "bg-emerald-950 text-emerald-300 ring-1 ring-inset ring-emerald-700/70"
-                        : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
-                    }`}
-                  >
-                    {mode}
-                  </button>
-                ))}
-              </div>
-              {workspaceMode !== "code" && (
-                <div className="hidden shrink-0 items-center gap-1 rounded border border-zinc-800 bg-zinc-900 p-0.5 sm:flex">
-                  <button
-                    type="button"
-                    onClick={() => setDeviceMode("desktop")}
-                    aria-label="Desktop preview viewport"
-                    aria-pressed={deviceMode === "desktop"}
-                    className={`rounded p-1 ${deviceMode === "desktop" ? "bg-zinc-800 text-green-300" : "text-zinc-400 hover:text-zinc-200"}`}
-                  >
-                    <Monitor className="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeviceMode("tablet")}
-                    aria-label="Tablet preview viewport"
-                    aria-pressed={deviceMode === "tablet"}
-                    className={`rounded p-1 ${deviceMode === "tablet" ? "bg-zinc-800 text-green-300" : "text-zinc-400 hover:text-zinc-200"}`}
-                  >
-                    <Tablet className="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeviceMode("mobile")}
-                    aria-label="Mobile preview viewport"
-                    aria-pressed={deviceMode === "mobile"}
-                    className={`rounded p-1 ${deviceMode === "mobile" ? "bg-zinc-800 text-green-300" : "text-zinc-400 hover:text-zinc-200"}`}
-                  >
-                    <Smartphone className="h-3 w-3" />
-                  </button>
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={runProject}
-                disabled={isRunInProgress}
-                aria-label="Run project"
-                title="Run project"
-                className="inline-flex shrink-0 items-center gap-1 rounded bg-emerald-500 px-2 py-1 text-[10px] font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:cursor-wait disabled:opacity-50"
-              >
-                {isRunInProgress ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3 fill-current" />}
-                <span>Run</span>
-              </button>
-            </div>
-
-            <div className="flex min-h-0 flex-1 overflow-hidden">
-              <section
-                aria-label="Code editor"
-                className={`relative min-h-0 min-w-0 flex-1 bg-[#090B0A] ${workspaceMode === "preview" ? "hidden" : ""}`}
-                style={workspaceMode === "split" ? { flexBasis: `${splitRatio}%`, flexGrow: 0 } : undefined}
-              >
-                  <textarea
-                    value={content}
-                    onChange={(e) => {
-                      updateEditorContent(e.target.value);
-                      setDirty(true);
-                    }}
-                    spellCheck={false}
-                    aria-label={`Code editor: ${activePath}`}
-                    className="h-full w-full resize-none border-none bg-[#090B0A] p-4 font-mono text-xs leading-relaxed text-zinc-100 outline-none selection:bg-green-900/60"
-                    placeholder="// Write your component code here..."
-                  />
-                  <div className="absolute right-3 top-2 flex items-center gap-2 rounded border border-zinc-800 bg-zinc-900/80 px-2.5 py-1 font-mono text-[10px] text-zinc-400 backdrop-blur">
-                    <span>{activePath}</span>
-                    <button
-                      type="button"
-                      onClick={handleCopyCode}
-                      className="text-zinc-400 hover:text-zinc-200"
-                      title="Copy Code"
-                    >
-                      {copied ? "Copied!" : <Copy className="h-3 w-3" />}
-                    </button>
-                  </div>
-              </section>
-              {workspaceMode === "split" && (
-                <PanelResizeHandle
-                  orientation="vertical"
-                  label="Resize code editor and live preview"
-                  value={splitRatio}
-                  min={30}
-                  max={70}
-                  onResizeStart={(event) => beginPanelResize("split", event)}
-                  onResizeBy={(delta) => resizePanelBy("split", delta)}
-                  onReset={() => setSplitRatio(50)}
-                />
-              )}
-              <section
-                aria-label="Live preview"
-                className={`min-h-0 min-w-0 flex-1 bg-[#090B0A] ${workspaceMode === "code" ? "hidden" : ""} ${workspaceMode === "split" ? "border-l border-[#252D27]" : ""}`}
-              >
-                <PreviewPane
-                  previewHtml={previewHtml}
-                  runtimeState={runtimeState}
-                  runError={runError}
-                  isRunInProgress={isRunInProgress}
-                  previewKey={previewKey}
-                  previewRef={previewRef}
-                  deviceMode={deviceMode}
-                  runProject={runProject}
-                  refreshPreview={() => {
-                    if (!previewHtml) return;
-                    setRunError(null);
-                    setRuntimeState("STARTING");
-                    setPreviewKey(Date.now());
-                  }}
-                />
-              </section>
-            </div>
-
-            {/* ==================== 3. BOTTOM DOCK (PREVIEW / CONSOLE / TESTS) ==================== */}
-            {bottomPanelOpen && (
-              <PanelResizeHandle
-                orientation="horizontal"
-                label="Resize developer console"
-                value={bottomPanelHeight}
-                min={150}
-                max={Math.max(150, Math.min(520, (mainWorkspaceRef.current?.clientHeight ?? 800) - 180))}
-                onResizeStart={(event) => beginPanelResize("console", event)}
-                onResizeBy={(delta) => resizePanelBy("console", delta)}
-                onReset={() => setBottomPanelHeight(200)}
-              />
-            )}
-            <div
-              className="flex min-h-0 shrink-0 flex-col border-t border-[#252D27] bg-[#101310]"
-              id="buildos-bottom-panel"
-              style={{
-                height: bottomPanelOpen ? bottomPanelHeight : 36,
-                flexBasis: bottomPanelOpen ? bottomPanelHeight : 36,
-              }}
-            >
-              {/* Dock Tab Header Bar */}
-              <div className="flex items-center justify-between gap-1 h-8 px-2 sm:px-3 bg-[#101310] border-b border-zinc-800/80 text-xs shrink-0">
-                <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
-                  {(showMissionWorkspace
-                    ? ([
-                        ["problems", `Problems (${Number(Boolean(runError)) + Number(Boolean(saveError))})`],
-                        ["console", `Console (${logs.length})`],
-                        ["tests", `Tests (${activeMission.tests.length})`],
-                      ] as const)
-                    : ([
-                        ["problems", `Problems (${Number(Boolean(runError)) + Number(Boolean(saveError))})`],
-                        ["console", `Console (${logs.length})`],
-                        ["terminal", "Terminal"],
-                        ["tests", `Tests (${activeMission.tests.length})`],
-                        ["build", "Build Output"],
-                      ] as const)
-                  ).map(([tab, label]) => (
-                    <button
-                      key={tab}
-                      type="button"
-                      onClick={() => setActiveConsoleTab(tab)}
-                      aria-pressed={activeConsoleTab === tab}
-                      className={`shrink-0 px-1.5 sm:px-3 py-1 text-[10px] sm:text-xs font-semibold rounded-t border-b-2 transition-colors ${
-                        activeConsoleTab === tab
-                          ? "border-green-500 text-green-300 bg-[#101310]"
-                          : "border-transparent text-zinc-400 hover:text-zinc-200"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setBottomPanelOpen((open) => !open)}
-                  aria-label={bottomPanelOpen ? "Collapse developer console" : "Expand developer console"}
-                  aria-expanded={bottomPanelOpen}
-                  aria-controls="buildos-bottom-panel"
-                  title={bottomPanelOpen ? "Collapse console (Ctrl+`)" : "Expand console (Ctrl+`)"}
-                  className="ml-2 rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
-                >
-                  {bottomPanelOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
-                </button>
-              </div>
-
-              {bottomPanelOpen && (
-                <div className="min-h-0 flex-1 overflow-y-auto bg-[#090B0A] p-3">
-                  {activeConsoleTab === "problems" && (
-                    <div className="space-y-2 text-[11px]">
-                      {runError && <p className="rounded border border-rose-900/70 bg-rose-950/30 p-2 text-rose-300">Build/preview: {runError}</p>}
-                      {saveError && <p className="rounded border border-rose-900/70 bg-rose-950/30 p-2 text-rose-300">Save: {saveError}</p>}
-                      {!runError && !saveError && (
-                        <p className="text-zinc-500">No problems detected.</p>
-                      )}
-                    </div>
-                  )}
-
-                  {activeConsoleTab === "console" && (
-                    <div className="space-y-1 font-mono text-xs">
-                      <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500">$ BuildOS Diagnostic Console</div>
-                      {logs.map((log, index) => (
-                        <div
-                          key={`${index}-${log}`}
-                          className={`text-[11px] leading-relaxed ${
-                            log.startsWith("Error:") || log.startsWith("Build failed") || log.startsWith("✗")
-                              ? "font-semibold text-rose-400"
-                              : log.startsWith("✓")
-                              ? "text-emerald-400"
-                              : log.startsWith("---")
-                              ? "font-bold text-green-400"
-                              : "text-zinc-300"
-                          }`}
-                        >
-                          {log}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {!showMissionWorkspace && activeConsoleTab === "terminal" && (
-                    <div className="flex h-full min-h-16 flex-col font-mono text-[11px]">
-                      <div className="min-h-0 flex-1 overflow-y-auto space-y-0.5 pb-2">
-                        {terminalLines.map((line, index) => (
-                          <pre
-                            key={`${index}-${line}`}
-                            className={`whitespace-pre-wrap break-words leading-relaxed ${
-                              line.startsWith("$")
-                                ? "text-zinc-200"
-                                : line.startsWith("Error:") || line.startsWith("Unknown command")
-                                ? "text-rose-400"
-                                : line.startsWith("✓")
-                                ? "text-emerald-400"
-                                : line.startsWith("Usage:") || line.startsWith("Cannot")
-                                ? "text-amber-300"
-                                : "text-zinc-400"
-                            }`}
-                          >
-                            {line}
-                          </pre>
-                        ))}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2 border-t border-zinc-800/80 pt-1.5">
-                        <span className="text-emerald-500">$</span>
-                        <input
-                          value={terminalInput}
-                          onChange={(e) => setTerminalInput(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              void runTerminalCommand(terminalInput);
-                              setTerminalInput("");
-                            }
-                          }}
-                          placeholder="type 'help' for commands"
-                          aria-label="Integration terminal input"
-                          spellCheck={false}
-                          autoComplete="off"
-                          autoFocus={bottomPanelOpen}
-                          className="h-6 w-full bg-transparent text-[11px] text-zinc-200 outline-none placeholder:text-zinc-600"
-                        />
-                        {terminalBusy && <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />}
-                      </div>
-                    </div>
-                  )}
-
-                  {activeConsoleTab === "tests" && (
-                    <div className="space-y-3">
-                      <div className="text-xs font-bold uppercase tracking-wider text-zinc-300">
-                        Mission criteria · {activeMission.title}
-                      </div>
-                      <p className="text-[10px] text-zinc-500">Guidance criteria; BuildOS checks code markers and preview state locally.</p>
-                      <div className="space-y-1.5">
-                        {activeMission.tests.map((test, index) => (
-                          <div key={index} className="flex items-center gap-2 rounded border border-zinc-800/80 bg-zinc-900/60 p-2 text-xs text-zinc-300">
-                            <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-500" />
-                            <span>{test}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {!showMissionWorkspace && activeConsoleTab === "build" && (
-                    <div className="space-y-1 font-mono text-[11px]">
-                      {(logs.filter((log) => /build|compil|install|workspace|failed|error|preview/i.test(log)).length
-                        ? logs.filter((log) => /build|compil|install|workspace|failed|error|preview/i.test(log))
-                        : logs
-                      ).map((log, index) => (
-                        <div key={`${index}-${log}`} className={/failed|error/i.test(log) ? "text-rose-400" : "text-zinc-300"}>
-                          {log}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-              </>
-            )}
-          </main>
-
-          {isDesktop && showNovaPanel && (
-            <PanelResizeHandle
-              orientation="vertical"
-              label="Resize Nova mentor panel"
-              reverseKeyboard
-              value={displayedNovaPanelWidth}
-              min={280}
-              max={maxNovaPanelWidth}
-              onResizeStart={(event) => beginPanelResize("nova", event)}
-              onResizeBy={(delta) => resizePanelBy("nova", delta)}
-              onReset={() => setNovaPanelWidth(300)}
-            />
-          )}
-
-          {/* ==================== 4. RIGHT NOVA AI COACH SIDEBAR ==================== */}
-          {showNovaPanel && (
-            <aside
-              id="buildos-nova"
-              className="absolute inset-y-0 right-0 z-20 flex w-[min(90vw,480px)] min-h-0 shrink-0 flex-col overflow-hidden border-l border-[#252D27] bg-[#101310] shadow-2xl lg:relative lg:inset-auto lg:z-auto lg:w-auto lg:shadow-none"
-              style={isDesktop ? { width: displayedNovaPanelWidth, flexBasis: displayedNovaPanelWidth } : undefined}
-            >
-              {/* Nova chat header */}
-              <div className="shrink-0 border-b border-zinc-800/80 bg-[#151A16]">
-                <div className="flex items-center justify-between gap-2 px-3 py-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-green-400" />
-                    <span className="truncate font-semibold text-sm text-zinc-100">Nova</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setMobileNovaPanelOpen(false)}
-                    aria-label="Close Nova chat"
-                    className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 lg:hidden"
-                  >
-                    <PanelRightClose className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="order-3 shrink-0 border-t border-zinc-800/80 bg-[#101310] p-2.5">
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    sendNovaMessage();
-                  }}
-                  className="flex items-end gap-2"
-                >
-                  <textarea
-                    rows={2}
-                    value={novaInput}
-                    disabled={novaLoading || !novaConversationReady}
-                    onChange={(e) => setNovaInput(e.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                        event.preventDefault();
-                        event.currentTarget.form?.requestSubmit();
-                      }
-                    }}
-                    aria-label="Message Nova"
-                    placeholder="Ask Nova to explain, build, or debug..."
-                    className="min-h-10 max-h-28 flex-1 resize-y overflow-y-auto rounded-md border border-zinc-700 bg-[#090B0A] px-3 py-2 text-xs leading-relaxed text-zinc-200 placeholder-zinc-500 outline-none transition-colors focus:border-emerald-600/80 focus:ring-1 focus:ring-emerald-700/40 disabled:opacity-50"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!novaInput.trim() || novaLoading || !novaConversationReady}
-                    aria-label={!novaConversationReady ? "Loading conversation" : novaLoading ? "Nova is responding" : "Send message"}
-                    className="mb-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-emerald-500 text-zinc-950 transition-colors hover:bg-emerald-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    {novaLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                  </button>
-                </form>
-
-              </div>
-
-              {/* Independently scrolling conversation */}
-              <div
-                ref={chatScrollRef}
-                onScroll={(event) => {
-                  const container = event.currentTarget;
-                  shouldAutoScrollChatRef.current =
-                    container.scrollHeight - container.scrollTop - container.clientHeight < 96;
-                }}
-                aria-label="Nova conversation"
-                aria-live="polite"
-                className="order-2 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#090B0A] p-3"
-              >
-                {displayedNovaMessages.map((msg, i) => {
-                  const proposals = msg.role === "assistant" ? parseNovaProposals(msg.content, i) : [];
-                  return (
-                    <div key={i} className={`flex flex-col gap-2 ${msg.role === "user" ? "items-end" : "items-stretch"}`}>
-                      <div
-                        className={`p-2.5 rounded-lg text-xs leading-relaxed ${
-                          msg.role === "user"
-                            ? "ml-8 max-w-[90%] border border-emerald-800/60 bg-emerald-950/50 text-emerald-50"
-                            : "w-full border border-zinc-800/80 bg-[#121613] text-zinc-200"
-                        }`}
-                      >
-                        <NovaMessageContent content={msg.content} omitCodeBlocks={proposals.length > 0} />
-                      </div>
-
-                      {msg.role === "assistant" && msg.deliveryStatus === "failed" && msg.linkedClientMessageId && (
-                        <div className="flex items-center justify-between gap-2 rounded-md border border-rose-800/50 bg-rose-950/30 px-2.5 py-1.5 text-[11px] text-rose-200">
-                          <span>Nova&apos;s AI provider was unavailable, so this reply is a local fallback. You can retry to get a full answer.</span>
-                          <button
-                            type="button"
-                            onClick={() => retryNovaMessage(msg.linkedClientMessageId!)}
-                            disabled={novaLoading}
-                            className="shrink-0 rounded border border-rose-700/60 bg-rose-900/40 px-2 py-1 font-medium text-rose-100 transition-colors hover:bg-rose-800/60 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            Retry
-                          </button>
-                        </div>
-                      )}
-
-                      {proposals.map((prop) => {
-                        return (
-                          <CodeProposal
-                            key={prop.id}
-                            filePath={prop.filePath}
-                            code={prop.code}
-                            baseContent={proposalBases[prop.id]}
-                            baseError={proposalBaseErrors[prop.id]}
-                            status={proposalStatuses[prop.id] || "pending"}
-                            applying={applyingProposal === prop.id}
-                            onApply={() => applyNovaProposal(prop)}
-                            onReject={() => rejectNovaProposal(prop.filePath, prop.id)}
-                            onRequestRevision={() => {
-                              rejectNovaProposal(prop.filePath, prop.id);
-                              void sendNovaMessage(
-                                `Please revise the proposal for ${prop.filePath}. Keep the change focused and explain what you changed.`,
-                                "BUILD"
-                              );
-                            }}
-                          />
-                        );
-                      })}
-                    </div>
-                  );
-                })}
-                {novaLoading && (
-                  <div className="flex items-center gap-2 rounded-md border border-zinc-800/80 bg-[#121613] p-2.5 text-xs text-zinc-400">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-green-400" />
-                    <span>Nova is thinking...</span>
-                  </div>
-                )}
-              </div>
-            </aside>
-          )}
-        </div>
-      )}
     </div>
   );
 }

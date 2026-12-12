@@ -21,7 +21,7 @@ export async function getNovaUsageAnalytics(
   db: Db,
   filter: { startDate?: Date; endDate?: Date; userId?: string } = {}
 ): Promise<NovaUsageAnalyticsSummary> {
-  const match: Record<string, any> = {};
+  const match: { userId?: string; timestamp?: { $gte?: Date; $lte?: Date } } = {};
   if (filter.userId) match.userId = filter.userId;
   if (filter.startDate || filter.endDate) {
     match.timestamp = {};

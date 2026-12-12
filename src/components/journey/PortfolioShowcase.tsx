@@ -1,26 +1,19 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Award,
   CheckCircle2,
   ShieldCheck,
   ArrowRight,
-  Sparkles,
-  Layers,
-  Search,
-  Layout,
-  FileCode2,
-  CheckSquare,
-  TrendingUp,
   Calendar,
   Share2,
-  ExternalLink,
+  GitBranch,
+  Globe,
 } from "lucide-react";
 
 import { ProblemData } from "@/lib/problemContent";
+import { getJourneyUserId } from "@/lib/journeyUser";
 
 interface PortfolioShowcaseProps {
   onBackToDashboard?: () => void;
@@ -35,44 +28,100 @@ export default function PortfolioShowcase({
 }: PortfolioShowcaseProps) {
   const router = useRouter();
   const pid = problemData?.problemId ?? "";
+  const effectiveUserId = (userId || getJourneyUserId()).toString().trim().toLowerCase();
 
-  // Loaded user data from previous phases
-  const [researchData, setResearchData] = useState<any>(null);
-  const [designData, setDesignData] = useState<any>(null);
-  const [planData, setPlanData] = useState<any>(null);
-  const [testData, setTestData] = useState<any>(null);
-  const [improveData, setImproveData] = useState<any>(null);
-  const [validateData, setValidateData] = useState<any>(null);
+  // Loaded user data from previous phases (server-first with local fallback)
+  const [researchData, setResearchData] = useState<{
+    sources?: string[];
+    answers?: { q5?: string; q6?: string };
+  } | null>(null);
+  const [designData, setDesignData] = useState<{
+    productGoal?: string;
+    v1Features?: string[];
+    designDecisions?: string;
+  } | null>(null);
+  const [planData, setPlanData] = useState<{
+    modules?: Array<{ name?: string }>;
+    techDecisions?: Record<string, unknown>;
+  } | null>(null);
+  const [deployData, setDeployData] = useState<{
+    hostingPlatform?: string;
+    liveUrl?: string;
+    environmentType?: string;
+    githubRepoUrl?: string;
+    defaultBranch?: string;
+  } | null>(null);
 
   useEffect(() => {
-    // Reset all portfolio data first (clears previous problem's data)
-    setResearchData(null);
-    setDesignData(null);
-    setPlanData(null);
-    setTestData(null);
-    setImproveData(null);
-    setValidateData(null);
+    let active = true;
 
-    // Only load data scoped to this specific problemId
-    if (!pid) return;
-    try {
-      const r = localStorage.getItem(`makemistakes_research_v2_data_${pid}`);
-      const d = localStorage.getItem(`makemistakes_design_v2_data_${pid}`);
-      const p = localStorage.getItem(`makemistakes_plan_v2_data_${pid}`);
-      const t = localStorage.getItem(`makemistakes_test_v2_data_${pid}`);
-      const i = localStorage.getItem(`makemistakes_improve_v2_data_${pid}`);
-      const v = localStorage.getItem(`makemistakes_validate_v2_data_${pid}`);
+    async function loadPortfolioArtifacts() {
+      await Promise.resolve();
+      if (!active) return;
 
-      if (r) setResearchData(JSON.parse(r));
-      if (d) setDesignData(JSON.parse(d));
-      if (p) setPlanData(JSON.parse(p));
-      if (t) setTestData(JSON.parse(t));
-      if (i) setImproveData(JSON.parse(i));
-      if (v) setValidateData(JSON.parse(v));
-    } catch (e) {
-      console.warn("Failed to load portfolio artifacts:", e);
+      setResearchData(null);
+      setDesignData(null);
+      setPlanData(null);
+      setDeployData(null);
+
+      if (!pid) return;
+
+      try {
+        const res = await fetch(
+          `/api/journey/user-data?userId=${encodeURIComponent(effectiveUserId)}&problemId=${encodeURIComponent(pid)}`
+        );
+        if (res.ok && active) {
+          const json = await res.json();
+          const phases = json?.phases || {};
+          if (phases.research) setResearchData(phases.research);
+          if (phases.design) setDesignData(phases.design);
+          if (phases.plan) setPlanData(phases.plan);
+          if (phases.deploy) setDeployData(phases.deploy);
+          return;
+        }
+      } catch (e) {
+        console.warn("Failed to load server portfolio artifacts:", e);
+      }
+
+      try {
+        const r = localStorage.getItem(`makemistakes_research_${effectiveUserId}_${pid}`);
+        const d = localStorage.getItem(`makemistakes_design_${effectiveUserId}_${pid}`);
+        const p = localStorage.getItem(`makemistakes_plan_${effectiveUserId}_${pid}`);
+        const dep = localStorage.getItem(`makemistakes_deploy_${effectiveUserId}_${pid}`);
+
+        if (r && active) setResearchData(JSON.parse(r));
+        if (d && active) setDesignData(JSON.parse(d));
+        if (p && active) setPlanData(JSON.parse(p));
+        if (dep && active) setDeployData(JSON.parse(dep));
+      } catch (e) {
+        console.warn("Failed to load local portfolio artifacts:", e);
+      }
     }
-  }, [pid]); // Re-runs whenever the problem changes
+
+    void loadPortfolioArtifacts();
+    return () => {
+      active = false;
+    };
+  }, [pid, effectiveUserId]);
+
+  const projectTitle = problemData?.title || "Completed Product";
+  const problemStatement =
+    problemData?.problemStatement ||
+    designData?.productGoal ||
+    "Built and shipped end-to-end through the 7-phase MakeMistakes Product Journey.";
+  const researchSources = Array.isArray(researchData?.sources) ? researchData.sources : [];
+  const researchSummary =
+    researchData?.answers?.q6 ||
+    researchData?.answers?.q5 ||
+    (researchSources.length > 0 ? `${researchSources.length} verified research source(s) recorded.` : "Market research completed.");
+  const v1Features = Array.isArray(designData?.v1Features) ? designData.v1Features : [];
+  const designDecisions = designData?.designDecisions || designData?.productGoal || "Core product design scoped and finalized.";
+  const modules = Array.isArray(planData?.modules)
+    ? planData.modules.map((m) => m?.name).filter((n): n is string => Boolean(n))
+    : [];
+  const techList = planData?.techDecisions && typeof planData.techDecisions === "object"
+    ? Object.values(planData.techDecisions).filter((v) => typeof v === "string" && v.trim())
+    : [];
 
   const completionDate = new Date().toLocaleDateString("en-US", {
     month: "long",
@@ -95,11 +144,11 @@ export default function PortfolioShowcase({
           </div>
 
           <h1 className="font-serif text-3xl sm:text-5xl font-bold tracking-tight leading-tight text-white">
-            Medication Reminder App
+            {projectTitle}
           </h1>
 
           <p className="text-sm sm:text-base text-zinc-200 font-sans leading-relaxed">
-            You have successfully completed the entire 7-phase MakeMistakes Product Engineering Journey — taking an idea from discovery, research, design, engineering planning, building, and quality assurance to continuous improvement.
+            You have completed the 7-phase MakeMistakes Product Engineering Journey — taking this product from discovery, research, design, and planning through BuildOS implementation, GitHub publishing, and deployment.
           </p>
 
           <div className="pt-2 flex flex-wrap items-center gap-4 text-xs font-mono text-zinc-300">
@@ -132,7 +181,7 @@ export default function PortfolioShowcase({
             </h2>
           </div>
           <p className="text-xs text-zinc-600 leading-relaxed font-sans">
-            Elderly patients taking multiple daily prescriptions frequently forget doses or accidentally double-medicate. Existing reminder apps fail because they require tedious manual input and lack caregiver oversight fallback alerts.
+            {problemStatement}
           </p>
         </div>
 
@@ -145,15 +194,16 @@ export default function PortfolioShowcase({
               02
             </div>
             <h2 className="font-serif text-lg font-bold text-zinc-900">
-              Research Evidence & Competitor Analysis
+              Research Evidence &amp; Insights
             </h2>
           </div>
           <div className="space-y-2 text-xs text-zinc-600 font-sans">
             <p>
-              <strong className="text-zinc-800 font-mono">Market Gap:</strong> 68% of chronic illness patients report missing at least one dose per week due to reminder friction.
+              <strong className="text-zinc-800 font-mono">Summary:</strong> {researchSummary}
             </p>
             <p>
-              <strong className="text-zinc-800 font-mono">Validated Source:</strong> Analyzed clinical medication adherence studies and medical app review benchmarks.
+              <strong className="text-zinc-800 font-mono">Sources Recorded:</strong>{" "}
+              {researchSources.length > 0 ? researchSources.slice(0, 3).join(", ") : "Completed"}
             </p>
           </div>
         </div>
@@ -167,15 +217,17 @@ export default function PortfolioShowcase({
               03
             </div>
             <h2 className="font-serif text-lg font-bold text-zinc-900">
-              Design Decisions & Blueprint
+              Design Decisions &amp; Blueprint
             </h2>
           </div>
           <div className="space-y-2 text-xs text-zinc-600 font-sans">
             <p>
-              <strong className="text-zinc-800 font-mono font-bold">V1 Core Features:</strong> Single-Tap Dose Logging, Persistent Alarm Triggers, Caregiver SMS Alert Fallback, Refill Alerts.
+              <strong className="text-zinc-800 font-mono font-bold">V1 Core Features:</strong>{" "}
+              {v1Features.length > 0 ? v1Features.join(" • ") : "Version 1 scope defined"}
             </p>
             <p>
-              <strong className="text-zinc-800 font-mono font-bold">Design Tradeoff:</strong> Prioritized high-contrast UI typography & large touch targets over complex multi-step navigation for accessibility.
+              <strong className="text-zinc-800 font-mono font-bold">Design Rationale:</strong>{" "}
+              {designDecisions}
             </p>
           </div>
         </div>
@@ -194,94 +246,78 @@ export default function PortfolioShowcase({
           </div>
           <div className="space-y-2 text-xs text-zinc-600 font-sans">
             <p>
-              <strong className="text-zinc-800 font-mono">Tech Stack:</strong> Next.js App Router, TypeScript, Prisma ORM, PostgreSQL, Web Push API, Tailwind CSS.
+              <strong className="text-zinc-800 font-mono">Tech Stack:</strong>{" "}
+              {techList.length > 0 ? techList.join(", ") : "Configured during Plan phase"}
             </p>
             <p>
-              <strong className="text-zinc-800 font-mono">Database Schema:</strong> Optimized User, Medication, ScheduleTrigger, and CaregiverNotification tables.
+              <strong className="text-zinc-800 font-mono">Core Modules:</strong>{" "}
+              {modules.length > 0 ? modules.join(" • ") : "Architecture modules scoped"}
             </p>
           </div>
         </div>
 
         {/* ------------------------------------------------------------ */}
-        {/* 5. BUILD MISSIONS COMPLETED                                  */}
+        {/* 5. GITHUB REPOSITORY                                         */}
         {/* ------------------------------------------------------------ */}
-        <div className="lg:col-span-4 bg-white border border-zinc-200/80 rounded-2xl p-7 shadow-xs space-y-3">
+        <div className="lg:col-span-6 bg-white border border-zinc-200/80 rounded-2xl p-7 shadow-xs space-y-3">
           <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-            <span className="font-serif text-base font-bold text-zinc-900">
-              Build Workspace
+            <span className="font-serif text-base font-bold text-zinc-900 flex items-center gap-2">
+              <GitBranch className="h-4 w-4 text-teal-700" />
+              GitHub Repository
             </span>
             <span className="text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded">
-              8 / 8 Missions
-            </span>
-          </div>
-          <div className="space-y-1.5 text-xs text-zinc-600 font-mono">
-            <p className="flex items-center gap-2">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              <span>1. Environment Setup</span>
-            </p>
-            <p className="flex items-center gap-2">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              <span>2. Database Schema</span>
-            </p>
-            <p className="flex items-center gap-2">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              <span>3. Reminder Scheduler Engine</span>
-            </p>
-            <p className="flex items-center gap-2">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              <span>4. Caregiver Notification API</span>
-            </p>
-          </div>
-        </div>
-
-        {/* ------------------------------------------------------------ */}
-        {/* 6. QA TESTING SUMMARY                                         */}
-        {/* ------------------------------------------------------------ */}
-        <div className="lg:col-span-4 bg-white border border-zinc-200/80 rounded-2xl p-7 shadow-xs space-y-3">
-          <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-            <span className="font-serif text-base font-bold text-zinc-900">
-              QA Audit Summary
-            </span>
-            <span className="text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded">
-              Verified
+              {deployData?.githubRepoUrl ? "Linked" : "Recorded"}
             </span>
           </div>
           <div className="space-y-1.5 text-xs text-zinc-600 font-sans">
-            <p><strong className="font-mono text-zinc-800">Tests Executed:</strong> 6 Test Scenarios</p>
-            <p><strong className="font-mono text-zinc-800">Status:</strong> All Critical Tests Passed</p>
-            <p><strong className="font-mono text-zinc-800">Environment:</strong> Mobile (iOS/Android) & Web</p>
-          </div>
-        </div>
-
-        {/* ------------------------------------------------------------ */}
-        {/* 7. LIVE PRODUCTION VALIDATION (PHASE 8)                      */}
-        {/* ------------------------------------------------------------ */}
-        <div className="lg:col-span-4 bg-white border border-zinc-200/80 rounded-2xl p-7 shadow-xs space-y-3">
-          <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-            <span className="font-serif text-base font-bold text-zinc-900">
-              Production Validation
-            </span>
-            <span className="text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded">
-              Vercel Verified
-            </span>
-          </div>
-          <div className="space-y-1.5 text-xs text-zinc-600 font-sans">
-            <p><strong className="font-mono text-zinc-800">Platform:</strong> Vercel Global Edge</p>
-            <p><strong className="font-mono text-zinc-800">Status:</strong> {validateData?.deploymentStatus === "verified" ? "Verified Live in Production" : "Validated & Ready to Deploy"}</p>
-            {validateData?.liveUrl ? (
+            <p><strong className="font-mono text-zinc-800">Branch:</strong> {deployData?.defaultBranch || "main"}</p>
+            {deployData?.githubRepoUrl ? (
               <p className="truncate">
-                <strong className="font-mono text-zinc-800">Live URL:</strong>{" "}
+                <strong className="font-mono text-zinc-800">Repo URL:</strong>{" "}
                 <a
-                  href={validateData.liveUrl}
+                  href={deployData.githubRepoUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-teal-700 hover:text-teal-900 font-mono underline"
                 >
-                  {validateData.liveUrl.replace(/^https?:\/\//, "")}
+                  {deployData.githubRepoUrl.replace(/^https?:\/\//, "")}
                 </a>
               </p>
             ) : (
-              <p><strong className="font-mono text-zinc-800">Deployment:</strong> 1-Click Vercel Pipeline Active</p>
+              <p>Repository link can be added anytime in Phase 6.</p>
+            )}
+          </div>
+        </div>
+
+        {/* ------------------------------------------------------------ */}
+        {/* 6. LIVE PRODUCTION DEPLOYMENT (PHASE 7)                      */}
+        {/* ------------------------------------------------------------ */}
+        <div className="lg:col-span-6 bg-white border border-zinc-200/80 rounded-2xl p-7 shadow-xs space-y-3">
+          <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+            <span className="font-serif text-base font-bold text-zinc-900 flex items-center gap-2">
+              <Globe className="h-4 w-4 text-teal-700" />
+              Production Deployment
+            </span>
+            <span className="text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded">
+              {deployData?.liveUrl ? "Live URL Saved" : "Configured"}
+            </span>
+          </div>
+          <div className="space-y-1.5 text-xs text-zinc-600 font-sans">
+            <p><strong className="font-mono text-zinc-800">Platform:</strong> {deployData?.hostingPlatform || "Configured"}</p>
+            {deployData?.liveUrl ? (
+              <p className="truncate">
+                <strong className="font-mono text-zinc-800">Live URL:</strong>{" "}
+                <a
+                  href={deployData.liveUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-teal-700 hover:text-teal-900 font-mono underline"
+                >
+                  {deployData.liveUrl.replace(/^https?:\/\//, "")}
+                </a>
+              </p>
+            ) : (
+              <p><strong className="font-mono text-zinc-800">Environment:</strong> {deployData?.environmentType || "Production"}</p>
             )}
           </div>
         </div>

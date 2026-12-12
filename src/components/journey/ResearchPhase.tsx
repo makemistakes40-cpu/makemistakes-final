@@ -12,7 +12,6 @@ import {
   Upload,
   FilePlus,
   CheckCircle2,
-  Sparkles,
   Link as LinkIcon,
   Image as ImageIcon,
   StickyNote,
@@ -20,7 +19,6 @@ import {
   Trash2,
   Edit2,
   ExternalLink,
-  ShieldCheck,
 } from "lucide-react";
 
 import { ProblemData } from "@/lib/problemContent";
@@ -46,7 +44,7 @@ const RESEARCH_QUESTIONS: ResearchQuestion[] = [
     number: "01",
     title: "What products already exist that solve this problem?",
     helperText:
-      "Research existing applications, websites, or products related to medication reminders.",
+      "Research existing applications, websites, or products related to this problem.",
     placeholder: "Type your research here...",
     limit: 1000,
   },
@@ -165,23 +163,26 @@ export default function ResearchPhase({
 
   // Load saved data from Server API + localStorage fallback
   useEffect(() => {
-    // Step 1: Reset ALL state to empty defaults (clears previous problem's data)
-    setSources([]);
-    setUrlInput("");
-    setUrlError("");
-    setEditingIndex(null);
-    setAnswers({});
-    setChecklist(INITIAL_CHECKLIST);
-    setAttachedResources([]);
-    setIsSaved(false);
-    setShowResourceInput(null);
-    setResourceValue("");
-
-    if (!pid) return;
-
     let isSubscribed = true;
 
     async function loadData() {
+      await Promise.resolve();
+      if (!isSubscribed) return;
+
+      // Step 1: Reset ALL state to empty defaults (clears previous problem's data)
+      setSources([]);
+      setUrlInput("");
+      setUrlError("");
+      setEditingIndex(null);
+      setAnswers({});
+      setChecklist(INITIAL_CHECKLIST);
+      setAttachedResources([]);
+      setIsSaved(false);
+      setShowResourceInput(null);
+      setResourceValue("");
+
+      if (!pid) return;
+
       try {
         const res = await fetch(`/api/journey/user-data?userId=${encodeURIComponent(effectiveUserId)}&problemId=${encodeURIComponent(pid)}`);
         if (res.ok) {
@@ -221,12 +222,18 @@ export default function ResearchPhase({
     };
   }, [pid, effectiveUserId, storageKey]);
 
+  const saveDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const persistData = (
     srcs: string[],
     ans: Record<string, string>,
     chk: typeof INITIAL_CHECKLIST,
     res: typeof attachedResources
   ) => {
+    if (saveDebounceRef.current) {
+      clearTimeout(saveDebounceRef.current);
+      saveDebounceRef.current = null;
+    }
     if (!pid) return;
     const payload = {
       sources: srcs,
@@ -304,7 +311,18 @@ export default function ResearchPhase({
   const handleAnswerChange = (id: string, val: string) => {
     const updated = { ...answers, [id]: val };
     setAnswers(updated);
-    persistData(sources, updated, checklist, attachedResources);
+    if (storageKey) {
+      try {
+        localStorage.setItem(
+          storageKey,
+          JSON.stringify({ problemId: pid, userId: effectiveUserId, sources, answers: updated, checklist, attachedResources })
+        );
+      } catch {}
+    }
+    if (saveDebounceRef.current) clearTimeout(saveDebounceRef.current);
+    saveDebounceRef.current = setTimeout(() => {
+      persistData(sources, updated, checklist, attachedResources);
+    }, 600);
   };
 
   const handleToggleChecklist = (id: string) => {
@@ -318,7 +336,7 @@ export default function ResearchPhase({
   const handleAddResource = () => {
     if (!showResourceInput || !resourceValue.trim()) return;
     const newRes = {
-      id: Date.now().toString(),
+      id: `${attachedResources.length + 1}-${resourceValue.trim().slice(0, 12)}`,
       type: showResourceInput,
       title: resourceValue.trim(),
     };
@@ -370,7 +388,7 @@ export default function ResearchPhase({
         <div className="lg:col-span-8 space-y-6 text-left">
           <div>
             <span className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold tracking-wider text-teal-800 bg-teal-50 border border-teal-100 px-3 py-1 rounded-full uppercase">
-              PHASE 2 OF 8 • RESEARCH
+              PHASE 2 OF 7 • RESEARCH
             </span>
           </div>
 

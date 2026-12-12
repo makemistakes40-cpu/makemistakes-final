@@ -16,7 +16,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Sparkles,
-  ArrowRight,
   MoveLeft,
   MoveRight,
   PenTool,
@@ -224,29 +223,33 @@ export default function DesignPhase({
 
   // Load from Server API + localStorage fallback
   useEffect(() => {
-    // Step 1: Reset ALL state to empty/generic defaults (clears previous problem's data)
-    setProductGoal("");
-    setSelectedUsers([]);
-    setCustomUserRole("");
-    setShowCustomRoleInput(false);
-    setUserImportance("");
-    setV1Features([]);
-    setScreens(EMPTY_SCREENS);
-    setJourneySteps(EMPTY_JOURNEY);
-    setSketches(EMPTY_SKETCHES);
-    setDesignDecisions("");
-    setIsSaved(false);
-    setSaveError(null);
     if (savedTimerRef.current) {
       clearTimeout(savedTimerRef.current);
       savedTimerRef.current = null;
     }
 
-    if (!pid) return;
-
     let isSubscribed = true;
 
     async function loadData() {
+      await Promise.resolve();
+      if (!isSubscribed) return;
+
+      // Step 1: Reset ALL state to empty/generic defaults (clears previous problem's data)
+      setProductGoal("");
+      setSelectedUsers([]);
+      setCustomUserRole("");
+      setShowCustomRoleInput(false);
+      setUserImportance("");
+      setV1Features([]);
+      setScreens(EMPTY_SCREENS);
+      setJourneySteps(EMPTY_JOURNEY);
+      setSketches(EMPTY_SKETCHES);
+      setDesignDecisions("");
+      setIsSaved(false);
+      setSaveError(null);
+
+      if (!pid) return;
+
       try {
         const res = await fetch(`/api/journey/user-data?userId=${encodeURIComponent(effectiveUserId)}&problemId=${encodeURIComponent(pid)}`);
         if (res.ok) {
@@ -573,7 +576,7 @@ export default function DesignPhase({
         <div className="lg:col-span-7 space-y-6 text-left">
           <div>
             <span className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold tracking-wider text-teal-800 bg-teal-50 border border-teal-100 px-3 py-1 rounded-full uppercase">
-              PHASE 3 OF 8 • DESIGN
+              PHASE 3 OF 7 • DESIGN
             </span>
           </div>
 
@@ -1308,10 +1311,10 @@ export default function DesignPhase({
           {/* Expandable Accordions */}
           <div className="space-y-3">
             {[
-              { id: "a1", question: "Why did you choose this flow?", hint: "Focus on single-tap dose confirmation to eliminate senior cognitive friction." },
-              { id: "a2", question: "Why these features for Version 1?", hint: "Targeting high-impact essentials: 1-tap logging, dose reminders, and caregiver escalation." },
-              { id: "a3", question: "Why this navigation?", hint: "Simple 3-screen linear flow prioritizing daily doses over complex settings." },
-              { id: "a4", question: "What problem does this design solve?", hint: "Solves forgotten doses, double-dosing hazards, and caregiver check-in anxiety." },
+              { id: "a1", question: "Why did you choose this flow?", hint: "Explain how the primary flow minimizes user friction and guides users to the main outcome." },
+              { id: "a2", question: "Why these features for Version 1?", hint: "Focus on the highest-impact essentials needed to solve the core user pain point in V1." },
+              { id: "a3", question: "Why this navigation?", hint: "Keep screen transitions clear so new users always know their next action." },
+              { id: "a4", question: "What problem does this design solve?", hint: "Connect each design choice directly back to the core user struggle and project goal." },
             ].map((acc) => {
               const isExpanded = expandedAccordions[acc.id];
               return (
@@ -1393,7 +1396,7 @@ export default function DesignPhase({
             <div className="p-6 bg-teal-50/40 border border-teal-200/80 rounded-2xl space-y-4 text-xs font-sans">
               <div className="flex items-center justify-between border-b border-teal-200/60 pb-3">
                 <span className="font-bold text-sm text-teal-950 font-serif">
-                  Medication Reminder App — Version 1 Blueprint
+                  {problemData?.title || "Product"} — Version 1 Blueprint
                 </span>
                 <span className="text-[10px] font-mono text-teal-800 font-bold bg-teal-100 px-2 py-0.5 rounded uppercase">
                   VERIFIED DESIGN SCOPE

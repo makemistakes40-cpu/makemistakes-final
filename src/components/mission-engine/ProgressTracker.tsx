@@ -14,7 +14,7 @@ export default function ProgressTracker({ currentStep, onStepClick }: ProgressTr
     { id: "WORKSPACE", label: "2. Work", icon: Code2 },
     { id: "REVIEW", label: "3. Nova Review", icon: Bot },
     { id: "COMPLETED", label: "4. Complete", icon: Trophy },
-  ];
+  ] as const;
 
   const getStepStatus = (stepId: string) => {
     const order = ["BRIEF", "WORKSPACE", "SUBMITTING", "REVIEW", "COMPLETED"];
@@ -36,7 +36,7 @@ export default function ProgressTracker({ currentStep, onStepClick }: ProgressTr
         return (
           <React.Fragment key={step.id}>
             <button
-              onClick={() => isClickable && onStepClick(step.id as any)}
+              onClick={() => isClickable && onStepClick(step.id)}
               disabled={!isClickable}
               className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border transition-all ${
                 status === "completed"

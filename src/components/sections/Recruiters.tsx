@@ -108,7 +108,7 @@ export default function Recruiters() {
               why recruiters care
             </span>
             <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-zinc-50 leading-[1.1]">
-              Recruiters don't trust certificates. They trust evidence.
+              Recruiters don&apos;t trust certificates. They trust evidence.
             </h2>
             <p className="text-zinc-400 font-sans text-sm sm:text-base leading-relaxed">
               In a market saturated with generic certificates, hiring managers struggle to verify if candidates can actually build software. MakeMistakes gives them raw, verifiable proof of execution.

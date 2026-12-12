@@ -60,7 +60,7 @@ export default function AICoach() {
               A virtual senior engineer, not a copy-paste generator.
             </h2>
             <p className="text-zinc-400 font-sans text-sm sm:text-base leading-relaxed">
-              If an AI writes the code for you, your brain learns nothing. The MakeMistakes Coach is designed to act like a senior engineer reviewing a junior's PR.
+              If an AI writes the code for you, your brain learns nothing. The MakeMistakes Coach is designed to act like a senior engineer reviewing a junior&apos;s PR.
             </p>
 
             <ul className="space-y-3 font-sans text-xs sm:text-sm">

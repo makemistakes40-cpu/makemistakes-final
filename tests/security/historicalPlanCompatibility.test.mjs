@@ -39,15 +39,15 @@ test("PRO config: ₹1,499 = 149,900 paise, 4 months, Pro-level Nova credits", (
   const pro = getPlanConfig("PRO");
   assert.equal(pro.amountInPaise, 149900);
   assert.equal(pro.accessMonths, 4);
-  assert.equal(pro.dailyAllocation, 1900);
-  assert.equal(pro.aiCreditsPerMonth, 57000);
+  assert.equal(pro.dailyAllocation, 0);
+  assert.equal(pro.aiCreditsPerMonth, 60000);
 });
 
-test("BUILDER config: ₹499 = 49,900 paise, 30 days, 950/28,500 credits", () => {
+test("BUILDER config: ₹499 = 49,900 paise, 30 days, 30,000 monthly credits", () => {
   const builder = getPlanConfig("BUILDER");
   assert.equal(builder.amountInPaise, 49900);
-  assert.equal(builder.dailyAllocation, 950);
-  assert.equal(builder.aiCreditsPerMonth, 28500);
+  assert.equal(builder.dailyAllocation, 0);
+  assert.equal(builder.aiCreditsPerMonth, 30000);
 });
 
 test("MAX remains a recognized legacy alias with Pro-level entitlements", () => {
@@ -55,6 +55,6 @@ test("MAX remains a recognized legacy alias with Pro-level entitlements", () => 
   assert.equal(max.id, "MAX");
   assert.equal(max.amountInPaise, 149900);
   assert.equal(max.accessMonths, 4);
-  assert.equal(max.dailyAllocation, 1900);
-  assert.equal(max.aiCreditsPerMonth, 57000);
+  assert.equal(max.dailyAllocation, 0);
+  assert.equal(max.aiCreditsPerMonth, 60000);
 });

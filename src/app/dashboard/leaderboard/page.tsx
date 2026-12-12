@@ -23,6 +23,7 @@ export default function LeadPointPage() {
   const requestIdRef = useRef(0);
 
   const load = useCallback(async () => {
+    await Promise.resolve();
     const requestId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
@@ -38,9 +39,9 @@ export default function LeadPointPage() {
       }
       const result = (await res.json()) as LeaderboardResult;
       if (requestId === requestIdRef.current) setData(result);
-    } catch (e: any) {
+    } catch (e: unknown) {
       if (requestId === requestIdRef.current) {
-        setError(e.message || "Failed to load leaderboard.");
+        setError(e instanceof Error ? e.message : "Failed to load leaderboard.");
       }
     } finally {
       if (requestId === requestIdRef.current) setLoading(false);
@@ -48,7 +49,13 @@ export default function LeadPointPage() {
   }, [windowKind, month]);
 
   useEffect(() => {
-    load();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void load();
+    });
+    return () => {
+      active = false;
+    };
   }, [load]);
 
   const currentEntry = useMemo(() => {

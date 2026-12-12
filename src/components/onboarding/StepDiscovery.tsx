@@ -131,7 +131,7 @@ export default function StepDiscovery({
                 Why We Ask These 3 Quick Questions
               </h3>
               <p className="text-xs sm:text-sm text-zinc-300 font-sans leading-relaxed">
-                This isn't a pass/fail exam—it's an intelligent assessment to customize your starting challenge and eliminate wasted time on concepts you've already mastered.
+                This isn&apos;t a pass/fail exam—it&apos;s an intelligent assessment to customize your starting challenge and eliminate wasted time on concepts you&apos;ve already mastered.
               </p>
             </div>
 

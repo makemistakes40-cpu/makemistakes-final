@@ -73,7 +73,7 @@ export default function TerminalPanel({ logs, onClearLogs, onRunCustomCommand }:
       <div className="flex-1 p-3 overflow-y-auto space-y-1 bg-zinc-950/95 font-mono text-[11px] leading-relaxed">
         {logs.length === 0 ? (
           <div className="text-zinc-600 italic py-2">
-            Terminal output ready. Click <strong>"Run Tests"</strong> or type <code>npm test</code> to execute assertions.
+            Terminal output ready. Click <strong>&ldquo;Run Tests&rdquo;</strong> or type <code>npm test</code> to execute assertions.
           </div>
         ) : (
           logs.map((log, idx) => {

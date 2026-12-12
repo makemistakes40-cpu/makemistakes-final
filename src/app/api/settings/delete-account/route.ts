@@ -82,11 +82,12 @@ export async function POST(req: Request) {
     response.cookies.delete(SESSION_COOKIE_NAME);
 
     return applyNoStoreHeaders(response);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Error in POST /api/settings/delete-account:", err);
+    const message = err instanceof Error ? err.message : "Failed to delete account";
     return applyNoStoreHeaders(
       NextResponse.json(
-        { error: err.message || "Failed to delete account" },
+        { error: message },
         { status: 500 }
       )
     );

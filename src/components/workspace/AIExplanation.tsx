@@ -46,7 +46,7 @@ export default function AIExplanation({
             {/* What it is */}
             <div className="p-3 rounded-lg bg-zinc-950/80 border border-zinc-800/80 space-y-1">
               <div className="text-amber-400 font-bold uppercase text-[10px] flex items-center gap-1.5">
-                <HelpCircle className="h-3.5 w-3.5" /> What You're Building
+                <HelpCircle className="h-3.5 w-3.5" /> What You&apos;re Building
               </div>
               <p className="text-zinc-200 leading-relaxed font-sans text-xs">{what}</p>
             </div>

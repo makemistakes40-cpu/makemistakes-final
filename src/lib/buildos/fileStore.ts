@@ -170,9 +170,10 @@ async function ensureQuota(
   try {
     await quotas.insertOne(doc, { session });
     return doc;
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const mongoErr = err as { code?: unknown; codeName?: unknown };
     // Concurrent first-time init: another writer created it first.
-    if (err?.code === 11000 || err?.codeName === "DuplicateKey") {
+    if (mongoErr?.code === 11000 || mongoErr?.codeName === "DuplicateKey") {
       const winner = await quotas.findOne(filter, { session });
       if (winner) return winner;
     }
@@ -347,8 +348,9 @@ export async function createFile(
     };
     try {
       await activeBackend.files.insertOne(doc, { session });
-    } catch (err: any) {
-      if (err?.code === 11000 || err?.codeName === "DuplicateKey") {
+    } catch (err: unknown) {
+      const mongoErr = err as { code?: unknown; codeName?: unknown };
+      if (mongoErr?.code === 11000 || mongoErr?.codeName === "DuplicateKey") {
         const existing = await activeBackend.files.findOne(
           { userId, problemId, path: normalized },
           { session }

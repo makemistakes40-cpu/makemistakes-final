@@ -29,7 +29,7 @@ const [
   import("../../src/lib/authSession.ts"),
   import("../../src/lib/nova/implementationPlan.ts"),
   import("../../src/lib/nova/preparation.ts"),
-  import("../../src/lib/sandpackFiles.ts"),
+  import("../../src/lib/nova/localFallback.ts"),
   import("../../src/lib/nova/conversations.ts"),
 ]);
 

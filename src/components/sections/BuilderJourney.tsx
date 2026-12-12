@@ -8,7 +8,7 @@ interface TimelineItem {
   stage: string;
   title: string;
   description: string;
-  icon: React.ComponentType<any>;
+  icon: React.ComponentType<{ className?: string }>;
 }
 
 export default function BuilderJourney() {
@@ -64,7 +64,7 @@ export default function BuilderJourney() {
             The student builder timeline.
           </h2>
           <p className="text-zinc-400 font-sans text-sm sm:text-base leading-relaxed">
-            Hiring isn't about credentials. It is about progress. Here is the step-by-step evolution of a student developer on MakeMistakes.
+            Hiring isn&apos;t about credentials. It is about progress. Here is the step-by-step evolution of a student developer on MakeMistakes.
           </p>
         </div>
 

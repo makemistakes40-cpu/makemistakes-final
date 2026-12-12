@@ -205,9 +205,11 @@ export async function POST(req: Request) {
       repoUrl,
       message: `Successfully created and pushed repository to ${repoUrl}`,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[GitHub Push Error]:", err);
-    const status = typeof err?.status === "number" ? err.status : 500;
+    const status = typeof err === "object" && err !== null && "status" in err && typeof (err as { status?: unknown }).status === "number"
+      ? (err as { status: number }).status
+      : 500;
     return NextResponse.json({ error: status === 404 ? "Workspace not found" : "Failed to push repository" }, { status });
   }
 }

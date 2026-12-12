@@ -97,6 +97,34 @@ const normalizeIndianMobile = (raw: string | undefined | null): string => {
   return /^[6-9]\d{9}$/.test(n) ? n : "";
 };
 
+interface CheckoutOrderData {
+  orderId: string;
+  amount: number;
+  currency?: string;
+  planName?: string;
+  keyId?: string;
+  gatewayOrderId?: string;
+  userEmail?: string;
+  gateway?: string;
+  paymentSessionId?: string;
+  cashfreeMode?: string;
+  sandboxPaymentId?: string;
+  sandboxSignature?: string;
+}
+
+type CashfreeSdkConstructor = new (opts: { mode: "production" | "sandbox" }) => {
+  checkout: (opts: {
+    paymentSessionId: string;
+    redirectTarget: string;
+    onCancel: () => void;
+    onFailure: () => void;
+  }) => void;
+};
+
+interface WindowWithCashfree extends Window {
+  Cashfree?: CashfreeSdkConstructor;
+}
+
 export default function CheckoutModal({
   isOpen,
   onClose,
@@ -110,15 +138,18 @@ export default function CheckoutModal({
   const [fullName, setFullName] = useState<string>("");
   const [phoneNumber, setPhoneNumber] = useState<string>("");
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethodType>("UPI");
-  const [orderData, setOrderData] = useState<any>(null);
-  const [activationResult, setActivationResult] = useState<any>(null);
+  const [orderData, setOrderData] = useState<CheckoutOrderData | null>(null);
+  const [activationResult, setActivationResult] = useState<PaymentActivationResult | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [savedProfile, setSavedProfile] = useState<CheckoutProfile | null>(null);
 
   const plan: PlanConfig = PLANS[selectedPlan] || PLANS.PRO;
 
   useEffect(() => {
-    if (isOpen) {
+    if (!isOpen) return;
+    let active = true;
+    Promise.resolve().then(async () => {
+      if (!active) return;
       setStep("REVIEW");
       setErrorMessage(null);
       setActivationResult(null);
@@ -130,30 +161,31 @@ export default function CheckoutModal({
       // Prefill missing profile fields (fullName etc.) so users don't have to
       // re-enter what's already saved, and cache the current profile so a
       // successful upgrade can merge new info in without clobbering other fields.
-      (async () => {
-        try {
-          const headers: Record<string, string> = {};
-          const token = localStorage.getItem("auth_token") || localStorage.getItem("token");
-          if (token) headers["Authorization"] = `Bearer ${token}`;
-          const res = await fetch("/api/settings/profile", {
-            headers,
-            credentials: "same-origin",
-          });
-          if (!res.ok) return;
-          const data = await res.json();
-          if (data.profile) {
-            setSavedProfile(data.profile);
-            setFullName((prev) => prev || data.profile.fullName || "");
-            setPhoneNumber((prev) => prev || data.profile.phone || "");
-            if (data.profile.email) {
-              setVerifiedEmail(data.profile.email);
-            }
+      try {
+        const headers: Record<string, string> = {};
+        const token = localStorage.getItem("auth_token") || localStorage.getItem("token");
+        if (token) headers["Authorization"] = `Bearer ${token}`;
+        const res = await fetch("/api/settings/profile", {
+          headers,
+          credentials: "same-origin",
+        });
+        if (!res.ok || !active) return;
+        const data = await res.json();
+        if (data.profile) {
+          setSavedProfile(data.profile);
+          setFullName((prev) => prev || data.profile.fullName || "");
+          setPhoneNumber((prev) => prev || data.profile.phone || "");
+          if (data.profile.email) {
+            setVerifiedEmail(data.profile.email);
           }
-        } catch {
-          /* non-fatal */
         }
-      })();
-    }
+      } catch {
+        /* non-fatal */
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [isOpen, selectedPlan]);
 
   // Persist upgrade-collected info (full name / email) into the existing user
@@ -238,9 +270,9 @@ export default function CheckoutModal({
       setOrderData(data.order);
       setVerifiedEmail(data.order.userEmail || verifiedEmail);
       setStep("PAYMENT_OPTIONS");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Payment initiation error:", err);
-      setErrorMessage(err.message || "Failed to initiate payment.");
+      setErrorMessage(err instanceof Error ? err.message : "Failed to initiate payment.");
       setStep("FAILED");
     }
   };
@@ -287,9 +319,9 @@ export default function CheckoutModal({
       }
 
       await completeSuccessfulPayment(data);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Verification error:", err);
-      setErrorMessage(err.message || "Payment verification could not be completed.");
+      setErrorMessage(err instanceof Error ? err.message : "Payment verification could not be completed.");
       setStep("FAILED");
     }
   };
@@ -330,7 +362,8 @@ export default function CheckoutModal({
 
       try {
         // Load official Cashfree JS SDK v3.
-        if (!(window as any).Cashfree) {
+        const win = window as WindowWithCashfree;
+        if (!win.Cashfree) {
           await new Promise<void>((resolve, reject) => {
             const script = document.createElement("script");
             script.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
@@ -340,7 +373,7 @@ export default function CheckoutModal({
           });
         }
 
-        const CashfreeSDK = (window as any).Cashfree;
+        const CashfreeSDK = win.Cashfree;
         if (typeof CashfreeSDK !== "function") {
           throw new Error("Secure payment checkout is unavailable.");
         }
@@ -361,9 +394,9 @@ export default function CheckoutModal({
             setStep("FAILED");
           },
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("Cashfree checkout could not be opened:", err);
-        setErrorMessage(err.message || "Unable to open secure payment checkout. Please try again.");
+        setErrorMessage(err instanceof Error ? err.message : "Unable to open secure payment checkout. Please try again.");
         setStep("FAILED");
       }
       return;
@@ -406,9 +439,9 @@ export default function CheckoutModal({
       const checkout = new window.Razorpay({
         key: orderData.keyId,
         amount: orderData.amount,
-        currency: orderData.currency,
+        currency: orderData.currency || "INR",
         name: "MakeMistakes",
-        description: orderData.planName,
+        description: orderData.planName || plan.name,
         order_id: orderData.gatewayOrderId,
         prefill: {
           name: fullName,

@@ -75,7 +75,7 @@ export default function HintPanel({ currentStep }: HintPanelProps) {
           {unlockedLevel >= 1 ? (
             <p className="text-zinc-300 font-sans text-xs">{currentHints.level1}</p>
           ) : (
-            <p className="text-zinc-600 italic text-[11px]">Click 'Unlock Hint 1' to reveal initial clue.</p>
+            <p className="text-zinc-600 italic text-[11px]">Click &apos;Unlock Hint 1&apos; to reveal initial clue.</p>
           )}
         </div>
 

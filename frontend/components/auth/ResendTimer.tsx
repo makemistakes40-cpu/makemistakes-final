@@ -32,7 +32,7 @@ export const ResendTimer: React.FC<ResendTimerProps> = ({
 
   return (
     <div className="text-center font-sans text-xs text-zinc-500 flex items-center justify-center gap-1.5">
-      <span>Didn't get a code?</span>
+      <span>Didn&apos;t get a code?</span>
       {seconds > 0 ? (
         <span className="font-mono text-zinc-400 font-medium">
           Resend code in <strong className="text-amber-500 font-semibold">{seconds}s</strong>

@@ -76,10 +76,17 @@ export default function MissionDetailPage() {
   };
 
   useEffect(() => {
-    setIsLoading(true);
-    refreshState();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      setIsLoading(true);
+      refreshState();
+    });
     const timer = setTimeout(() => setIsLoading(false), 200);
-    return () => clearTimeout(timer);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [id]);
 
   const handleViewPOW = (pow: ProofOfWorkRecord) => {

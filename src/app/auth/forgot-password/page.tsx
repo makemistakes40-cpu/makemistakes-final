@@ -46,7 +46,7 @@ export default function ForgotPassword() {
           Reset Password
         </h2>
         <p className="text-xs sm:text-sm text-zinc-400 font-sans leading-relaxed">
-          Enter your email address and we'll send you instructions to reset your password.
+          Enter your email address and we&apos;ll send you instructions to reset your password.
         </p>
       </div>
 
@@ -55,14 +55,14 @@ export default function ForgotPassword() {
           <CheckCircle2 className="h-8 w-8 text-amber-500 mx-auto" />
           <h4 className="font-display font-semibold text-zinc-100 text-sm">Reset Link Sent</h4>
           <p className="text-xs text-zinc-400 font-sans leading-relaxed">
-            We've sent a password reset link to <span className="font-mono text-zinc-200">{email}</span>. Please check your inbox.
+            We&apos;ve sent a password reset link to <span className="font-mono text-zinc-200">{email}</span>. Please check your inbox.
           </p>
           <div className="pt-2">
             <button
               onClick={() => setSent(false)}
               className="text-xs text-amber-500 hover:text-amber-400 font-semibold bg-transparent border-none cursor-pointer"
             >
-              Didn't receive email? Try again
+              Didn&apos;t receive email? Try again
             </button>
           </div>
         </div>

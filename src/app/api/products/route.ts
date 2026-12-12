@@ -75,7 +75,7 @@ export async function GET(req: Request) {
     const completionsCollection = db.collection("problem_completions");
 
     // Build MongoDB query filter matching existing search & filter semantics
-    const conditions: any[] = [];
+    const conditions: Record<string, unknown>[] = [];
 
     if (difficulty && difficulty !== "All") {
       const diffRegex = new RegExp(`^${escapeRegex(difficulty)}$`, "i");
@@ -175,8 +175,24 @@ export async function GET(req: Request) {
       inProgressCount,
     } = unlockData;
 
+    interface CatalogProblemDoc {
+      problemId: string;
+      title?: string;
+      problemStatement?: string;
+      problemDescription?: string;
+      description?: string;
+      category?: string;
+      difficulty?: string;
+      learning?: { level?: string };
+      country?: string;
+      source?: { name?: string; type?: string };
+      relatedInformation?: { context?: string };
+      skills?: unknown;
+      estimatedHours?: unknown;
+    }
+
     // Map raw problems to product catalog format with lean payload fields
-    const products = rawProblems.map((p: any) => {
+    const products = (rawProblems as unknown as CatalogProblemDoc[]).map((p) => {
       const pid = p.problemId;
       const journey = journeysMap.get(pid);
       const isCompleted =
@@ -289,11 +305,12 @@ export async function GET(req: Request) {
     return hasAuthSession
       ? applyNoStoreHeaders(response)
       : applyPublicCatalogCacheHeaders(response);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Error in GET /api/products:", err);
+    const message = err instanceof Error ? err.message : "Failed to load product catalog";
     return applyNoStoreHeaders(
       NextResponse.json(
-        { error: err.message || "Failed to load product catalog" },
+        { error: message },
         { status: 500 }
       )
     );

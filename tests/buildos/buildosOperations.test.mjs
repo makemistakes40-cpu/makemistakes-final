@@ -15,7 +15,6 @@ import {
 } from "../../src/lib/buildos/files.ts";
 import { resolveWorkspaceFile } from "../../src/lib/buildos/workspacePath.ts";
 import { validateWorkspaceDependencies } from "../../src/lib/buildos/validator.ts";
-import { buildBuildOsPreviewHtml } from "../../src/lib/buildos/previewRuntime.ts";
 
 function createTestWorkspace() {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "buildos-ops-test-"));
@@ -250,53 +249,5 @@ export default function Page() { return <div />; }`,
   }, "Beginner");
   assert.equal(unapprovedResult.valid, false);
   assert.equal(unapprovedResult.errors.some((e) => e.type === "MISSING_PACKAGE"), true);
-});
-
-test("BuildOS Preview Runtime: builds sandboxed HTML payload with error boundary and postMessage bridge", () => {
-  const files = {
-    "app/page.tsx": `export default function Page() { return <h1>Hello Preview</h1>; }`,
-    "app/globals.css": "body { background: #000; }",
-  };
-  const html = buildBuildOsPreviewHtml(files, { problemId: "P000001", runId: 12345 });
-
-  assert.equal(typeof html, "string");
-  assert.equal(html.includes("react@18.3.1"), true);
-  assert.equal(html.includes("@babel/standalone"), true);
-  assert.equal(html.includes("makemistakes-buildos-preview"), true);
-  assert.equal(html.includes("PreviewErrorBoundary"), true);
-  assert.equal(html.includes("runId:12345"), true);
-});
-
-test("BuildOS Preview Runtime: handles arrow function and variable page exports", () => {
-  // Arrow function with default export
-  const arrowDefaultFiles = {
-    "app/page.tsx": `const Page = () => { return <div>Arrow Page</div>; }; export default Page;`,
-  };
-  const html1 = buildBuildOsPreviewHtml(arrowDefaultFiles, { problemId: "P000001", runId: 101 });
-  assert.equal(html1.includes('window.__BUILDOS_PAGE_APP__ = (typeof Page !== \\"undefined\\" ? Page : window.Page)'), true);
-
-  // Arrow function with named export
-  const arrowConstFiles = {
-    "app/page.tsx": `export const Page = () => <div>Exported Const</div>;`,
-  };
-  const html2 = buildBuildOsPreviewHtml(arrowConstFiles, { problemId: "P000001", runId: 102 });
-  assert.equal(html2.includes("window.__BUILDOS_PAGE_APP__ = Page"), true);
-
-  // Fallback checks include Page and App without TDZ self-shadowing (`const App = ... typeof App`)
-  assert.equal(html1.includes('typeof Page !== \\"undefined\\"'), true);
-  assert.equal(html1.includes('typeof App !== \\"undefined\\"'), true);
-  assert.equal(html1.includes('const App = window.__BUILDOS_PAGE_APP__'), false);
-  assert.equal(html1.includes('const ResolvedApp = window.__BUILDOS_PAGE_APP__'), true);
-
-  // Non-component script should report missing React component, not ReferenceError TDZ
-  const scriptOnlyHtml = buildBuildOsPreviewHtml(
-    { "app/page.tsx": `const x = 1; console.log(x);` },
-    { problemId: "P000001", runId: 103 }
-  );
-  const rawMatch = scriptOnlyHtml.match(/var rawJsx = ("[\s\S]*?");\n/);
-  assert.ok(rawMatch, "expected rawJsx payload");
-  const rawJsx = JSON.parse(rawMatch[1]);
-  assert.equal(rawJsx.includes("const App ="), false);
-  assert.equal(rawJsx.includes("const ResolvedApp ="), true);
 });
 

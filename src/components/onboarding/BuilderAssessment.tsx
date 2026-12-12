@@ -329,11 +329,6 @@ export default function BuilderAssessment({
 
   const currentScenario = scenarios[currentScenarioIndex];
 
-  // Sync selection when step changes
-  useEffect(() => {
-    setSelectedOptionId(null);
-  }, [currentScenarioIndex]);
-
   const handleSelectOption = (option: ScenarioOption) => {
     setSelectedOptionId(option.id);
   };
@@ -351,6 +346,7 @@ export default function BuilderAssessment({
     }
 
     if (currentScenarioIndex < scenarios.length - 1) {
+      setSelectedOptionId(null);
       setCurrentScenarioIndex((prev) => prev + 1);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } else {
@@ -375,6 +371,7 @@ export default function BuilderAssessment({
 
   const handleBack = () => {
     if (currentScenarioIndex > 0) {
+      setSelectedOptionId(null);
       setCurrentScenarioIndex((prev) => prev - 1);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } else {

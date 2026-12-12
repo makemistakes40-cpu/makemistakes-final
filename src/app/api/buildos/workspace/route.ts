@@ -26,8 +26,9 @@ export async function GET(req: Request) {
     const meta = owned?.meta;
     if (!meta) return NextResponse.json({ exists: false });
     return NextResponse.json({ exists: true, workspace: meta });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Failed to check workspace";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -81,8 +82,9 @@ export async function POST(req: Request) {
       logs: result.provisionLogs,
       environmentReady: result.workspace.status === "ready",
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("BuildOS workspace error:", err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    const message = err instanceof Error ? err.message : "Failed to initialize workspace";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

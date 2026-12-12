@@ -13,15 +13,22 @@ export default function CookieConsentBanner() {
   });
 
   useEffect(() => {
-    const consent = getConsentPreferencesFromDocument();
-    setPreferences({
-      functional: consent.functional,
-      analytics: consent.analytics,
-      marketing: consent.marketing,
-    });
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      const consent = getConsentPreferencesFromDocument();
+      setPreferences({
+        functional: consent.functional,
+        analytics: consent.analytics,
+        marketing: consent.marketing,
+      });
 
-    const hasPreviouslyChosen = typeof document !== "undefined" && document.cookie.includes("mm_cookie_consent=");
-    setIsVisible(!hasPreviouslyChosen);
+      const hasPreviouslyChosen = typeof document !== "undefined" && document.cookie.includes("mm_cookie_consent=");
+      setIsVisible(!hasPreviouslyChosen);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const applyPreferences = (nextPreferences: typeof preferences) => {

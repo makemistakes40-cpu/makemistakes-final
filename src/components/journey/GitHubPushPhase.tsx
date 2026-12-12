@@ -19,8 +19,6 @@ import {
   ShieldCheck,
   FileCode,
   ArrowRight,
-  Terminal,
-  Share2,
 } from "lucide-react";
 import { ProblemData } from "@/lib/problemContent";
 import { deriveBuildWorkspace } from "@/lib/buildWorkspace";
@@ -103,7 +101,7 @@ Built with **MakeMistakes BuildOS** — an isolated cloud development environmen
 
 ## 💡 Key Features
 - **Problem Pitch & Hero**: ${workspace.tagline}
-- **Component Architecture**: Modular React components (\`app/page.tsx\`, \`Navbar\`, \`Hero\`)
+- **Core Product Flow**: End-to-end MVP architecture built and verified in MakeMistakes BuildOS
 
 ## 🛠️ Local Setup
 \`\`\`bash
@@ -146,9 +144,9 @@ npm run dev
         setPushState("ERROR");
         setErrorMessage(data.error || "Failed to push repository to GitHub.");
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setPushState("ERROR");
-      setErrorMessage(err.message || "Network error while pushing code.");
+      setErrorMessage(err instanceof Error ? err.message : "Network error while pushing code.");
     }
   };
 
@@ -193,9 +191,9 @@ npm run dev
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="px-3 py-1 rounded-full bg-teal-100 text-teal-800 font-mono font-bold text-xs uppercase tracking-wider">
-              Phase 7 — GitHub Push
+              Phase 6 — GitHub Push
             </span>
-            <span className="text-xs font-mono text-zinc-400">Step 7 of 8</span>
+            <span className="text-xs font-mono text-zinc-400">Step 6 of 7</span>
           </div>
           <h1 className="text-3xl font-extrabold text-zinc-900 tracking-tight">
             Publish Code to GitHub
@@ -353,7 +351,7 @@ npm run dev
                 Ready to Publish
               </h4>
               <p className="text-xs text-zinc-400 leading-relaxed">
-                Your BuildOS codebase contains 6 verified component files ready to be committed and pushed to your personal GitHub account.
+                Your project codebase is ready to be committed and pushed to your personal GitHub account.
               </p>
             </div>
 
@@ -482,7 +480,7 @@ npm run dev
       {/* FOOTER NAVIGATION */}
       <div className="flex justify-between items-center border-t border-zinc-200 pt-6">
         <span className="text-xs text-zinc-400 font-mono">
-          Phase 7 of 8 · Push to GitHub
+          Phase 6 of 7 · Push to GitHub
         </span>
 
         <button
@@ -490,7 +488,7 @@ npm run dev
           onClick={onComplete}
           className="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full bg-teal-800 hover:bg-teal-700 text-white font-bold text-sm transition-all shadow-md cursor-pointer hover:scale-105"
         >
-          <span>Continue to Improve →</span>
+          <span>Continue to Deploy →</span>
           <ArrowRight className="h-4 w-4" />
         </button>
       </div>

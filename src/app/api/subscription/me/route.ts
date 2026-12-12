@@ -19,7 +19,7 @@ export async function GET(req: Request) {
       authenticated: true,
       ...subscriptionData,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[Subscription Status Error]:", err);
     return NextResponse.json(
       { error: "Failed to fetch subscription status" },

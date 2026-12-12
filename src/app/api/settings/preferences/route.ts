@@ -76,11 +76,12 @@ export async function GET(req: Request) {
         },
       })
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Error in GET /api/settings/preferences:", err);
+    const message = err instanceof Error ? err.message : "Failed to load preferences";
     return applyNoStoreHeaders(
       NextResponse.json(
-        { error: err.message || "Failed to load preferences" },
+        { error: message },
         { status: 500 }
       )
     );
@@ -190,11 +191,12 @@ export async function POST(req: Request) {
         updatedAt: now,
       })
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Error in POST /api/settings/preferences:", err);
+    const message = err instanceof Error ? err.message : "Failed to save preferences";
     return applyNoStoreHeaders(
       NextResponse.json(
-        { error: err.message || "Failed to save preferences" },
+        { error: message },
         { status: 500 }
       )
     );

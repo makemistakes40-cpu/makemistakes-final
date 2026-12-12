@@ -46,7 +46,7 @@ export default function StepAICodeReview({ code, fileName, stepTitle, onContinue
 
       {/* Description */}
       <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed font-sans bg-zinc-950 p-4 rounded-xl border border-zinc-850">
-        Before running the automated tests, let's review your implementation together. Great engineers understand <strong>why</strong> their code works—not just that it compiles.
+        Before running the automated tests, let&apos;s review your implementation together. Great engineers understand <strong>why</strong> their code works—not just that it compiles.
       </p>
 
       {/* Dynamic Code Explanation Card */}
@@ -94,7 +94,7 @@ export default function StepAICodeReview({ code, fileName, stepTitle, onContinue
             Senior Engineer Observation:
           </span>
           <p className="text-xs text-amber-200 font-sans leading-relaxed">
-            "Overall your implementation is logically correct. However, I'm curious how this specific conditional structure behaves under heavy concurrent traffic."
+            &ldquo;Overall your implementation is logically correct. However, I&apos;m curious how this specific conditional structure behaves under heavy concurrent traffic.&rdquo;
           </p>
         </div>
       </div>

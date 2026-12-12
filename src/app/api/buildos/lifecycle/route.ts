@@ -28,8 +28,10 @@ export async function POST(req: Request) {
 
     const ws = await stopWorkspace(userId, problemId);
     return NextResponse.json({ ok: true, workspace: ws });
-  } catch (err: any) {
-    const status = typeof err?.status === "number" ? err.status : 500;
+  } catch (err: unknown) {
+    const status = typeof err === "object" && err !== null && "status" in err && typeof (err as { status?: unknown }).status === "number"
+      ? (err as { status: number }).status
+      : 500;
     return NextResponse.json(
       { error: status === 404 ? "Workspace not found" : "Unable to update workspace lifecycle" },
       { status }

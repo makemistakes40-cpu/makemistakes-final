@@ -64,7 +64,7 @@ export default function ProofOfWorkPreview({ pow, techStack }: ProofOfWorkPrevie
         <div className="space-y-1 text-xs">
           <span className="font-mono text-zinc-400 font-bold uppercase text-[10px]">Engineering Reflection</span>
           <p className="text-zinc-300 font-sans leading-relaxed italic">
-            "{pow.reflectionSummary}"
+            &ldquo;{pow.reflectionSummary}&rdquo;
           </p>
         </div>
 

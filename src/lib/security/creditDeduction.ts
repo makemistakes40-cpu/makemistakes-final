@@ -137,7 +137,7 @@ export async function deductCreditsAtomically(
         reason: "INSUFFICIENT_CREDITS",
         remainingCredits: balance.remainingCredits,
       };
-    } catch (err: any) {
+    } catch {
       attempt++;
       if (attempt <= maxRetries) {
         if (retryDelayMs > 0) {

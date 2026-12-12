@@ -85,11 +85,12 @@ export async function GET(req: Request) {
       profile: rest,
     })
   );
-} catch (err: any) {
+} catch (err: unknown) {
   console.error("Error in GET /api/settings/profile:", err);
+  const message = err instanceof Error ? err.message : "Failed to load profile";
   return applyNoStoreHeaders(
     NextResponse.json(
-      { error: err.message || "Failed to load profile" },
+      { error: message },
       { status: 500 }
     )
   );
@@ -207,11 +208,12 @@ export async function POST(req: Request) {
         updatedAt: now,
       })
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Error in POST /api/settings/profile:", err);
+    const message = err instanceof Error ? err.message : "Failed to save profile";
     return applyNoStoreHeaders(
       NextResponse.json(
-        { error: err.message || "Failed to save profile" },
+        { error: message },
         { status: 500 }
       )
     );

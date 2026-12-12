@@ -122,9 +122,9 @@ export default function PortfolioPage() {
           const errData = await res.json().catch(() => ({}));
           setError(errData.error || "Unable to load portfolio.");
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (reqId === activeRequestId.current) {
-          setError(err.message || "Failed to load portfolio data.");
+          setError(err instanceof Error ? err.message : "Failed to load portfolio data.");
         }
       } finally {
         if (reqId === activeRequestId.current) {

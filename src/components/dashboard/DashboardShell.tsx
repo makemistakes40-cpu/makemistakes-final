@@ -35,8 +35,15 @@ function DashboardSidebar() {
   const [userInitial, setUserInitial] = useState("B");
 
   useEffect(() => {
-    const role = getOnboardingProfile()?.whoAreYouRole;
-    if (role) setUserInitial(role.charAt(0).toUpperCase());
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      const role = getOnboardingProfile()?.whoAreYouRole;
+      if (role) setUserInitial(role.charAt(0).toUpperCase());
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (

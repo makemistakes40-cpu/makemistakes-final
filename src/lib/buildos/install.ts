@@ -47,7 +47,10 @@ function moduleInstalled(nodeModulesRoot: string, name: string) {
   return fs.existsSync(parentNm);
 }
 
-function detectLevelFromPackage(pkg: Record<string, any>): BuildLevel {
+function detectLevelFromPackage(pkg: {
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+}): BuildLevel {
   const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
   if (deps.axios || deps["react-hook-form"] || deps.xlsx) return "Advanced";
   if (deps.zod || deps.zustand || deps["@tanstack/react-query"]) return "Intermediate";
@@ -255,8 +258,9 @@ function linkNodeModules(cacheNm: string, workspaceRoot: string, logs: string[])
     fs.symlinkSync(cacheNm, target, process.platform === "win32" ? "junction" : "dir");
     logs.push("Linked workspace node_modules → isolated BuildOS cache");
     return true;
-  } catch (err: any) {
-    logs.push(`Symlink failed (${err.message}); falling back to workspace npm install`);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    logs.push(`Symlink failed (${message}); falling back to workspace npm install`);
     return false;
   }
 }
@@ -324,8 +328,9 @@ export async function installWorkspaceDependencies(
           if (!linked) {
             linked = provisionBrowserSandboxMarker(workspaceRoot, level, logs);
           }
-        } catch (err: any) {
-          throw new Error(`Dependency provisioning failed: ${err.message}`);
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          throw new Error(`Dependency provisioning failed: ${message}`);
         }
       }
     }
@@ -344,8 +349,8 @@ export async function installWorkspaceDependencies(
       logs: [...logs, verify.message],
       error: undefined,
     };
-  } catch (err: any) {
-    const message = err?.message || String(err);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
     logs.push(`Environment error (${message})`);
     return { ok: false, logs, error: message };
   }

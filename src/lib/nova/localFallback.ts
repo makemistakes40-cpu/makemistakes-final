@@ -1,98 +1,3 @@
-/**
- * Convert BuildOS mission stubs into Sandpack-runnable React files.
- */
-
-export type EditorFiles = Record<string, string>;
-
-function toRelativeImports(code: string): string {
-  return code
-    .replace(/from ['"]@\/components\/ui\/([^'"]+)['"]/g, 'from "./$1"')
-    .replace(/from ['"]@\/components\/([^'"]+)['"]/g, 'from "./$1"')
-    .replace(/from ['"]@\/([^'"]+)['"]/g, 'from "./$1"');
-}
-
-function ensureFeatures(productName: string): string {
-  return `export function Features() {
-  return (
-    <section id="features" className="py-12 px-6 bg-zinc-50">
-      <h2 className="text-2xl font-bold text-center mb-8">Why ${productName}</h2>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-4xl mx-auto">
-        {["Trust", "Speed", "Clarity"].map((t) => (
-          <div key={t} className="p-4 border rounded-xl bg-white">
-            <h3 className="font-bold mb-1">{t}</h3>
-            <p className="text-sm text-zinc-600">Built into the ${productName} MVP.</p>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-`;
-}
-
-/**
- * Build a file map Sandpack can compile.
- * react-ts template uses /App.tsx as the preview root.
- */
-export function buildSandpackFiles(
-  files: EditorFiles,
-  opts: { productName: string; entryFile?: string }
-): Record<string, { code: string }> {
-  const sandpack: Record<string, { code: string }> = {};
-  const entries = Object.entries(files);
-
-  for (const [name, code] of entries) {
-    const path = name.startsWith("/") ? name : `/${name}`;
-    sandpack[path] = { code: toRelativeImports(code) };
-  }
-
-  const joined = Object.values(files).join("\n");
-  if (/Features/.test(joined) && !files["Features.tsx"] && !sandpack["/Features.tsx"]) {
-    sandpack["/Features.tsx"] = { code: ensureFeatures(opts.productName) };
-  }
-
-  // Prefer page.tsx as the screen; otherwise first file
-  const entryName =
-    opts.entryFile ||
-    (files["page.tsx"] ? "page.tsx" : entries[0]?.[0] || "page.tsx");
-  const importPath = "./" + entryName.replace(/\.tsx?$/, "");
-
-  // Ensure default export on entry
-  const entryPath = entryName.startsWith("/") ? entryName : `/${entryName}`;
-  if (sandpack[entryPath] && !/export\s+default/.test(sandpack[entryPath].code)) {
-    // If only named exports, wrap a default
-    const named = sandpack[entryPath].code.match(/export\s+function\s+([A-Za-z0-9_]+)/);
-    if (named) {
-      sandpack[entryPath].code += `\nexport default ${named[1]};\n`;
-    } else {
-      sandpack[entryPath].code += `\nexport default function Page() {\n  return <div>Empty page</div>;\n}\n`;
-    }
-  }
-
-  // App.tsx is what Sandpack react-ts actually mounts in the preview iframe
-  sandpack["/App.tsx"] = {
-    code: `import Page from "${importPath}";
-
-export default function App() {
-  return (
-    <div style={{ minHeight: "100%", background: "#fff", color: "#18181b" }}>
-      <Page />
-    </div>
-  );
-}
-`,
-  };
-
-  // Keep styles.css empty so template CSS doesn't fight us
-  sandpack["/styles.css"] = {
-    code: `html, body, #root { margin: 0; padding: 0; height: 100%; }
-* { box-sizing: border-box; }
-`,
-  };
-
-  return sandpack;
-}
-
 export function localNovaFallback(opts: {
   question: string;
   productName: string;
@@ -105,11 +10,10 @@ export function localNovaFallback(opts: {
   mode?: string;
   problemStatement?: string;
   difficulty?: string;
-  design?: any;
-  plan?: any;
+  design?: { productGoal?: string; selectedUsers?: string[]; customUserRole?: string };
+  plan?: { techDecisions?: Record<string, unknown> };
 }): string {
   const q = (opts.question || "").trim().toLowerCase();
-  const code = opts.fileCode || "";
   const rawDifficulty = (opts.difficulty || opts.responsibilityLevel || "beginner").toLowerCase();
   const isAdvanced = rawDifficulty.includes("adv") || rawDifficulty.includes("expert");
   const isIntermediate = rawDifficulty.includes("inter");

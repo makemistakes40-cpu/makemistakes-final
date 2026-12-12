@@ -38,7 +38,13 @@ export default function FeaturedMissionCard({ mission, onSelect }: FeaturedMissi
   const [stateDetails, setStateDetails] = useState<MissionStateDetails | null>(null);
 
   useEffect(() => {
-    setStateDetails(getMissionStateDetails(mission.id));
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) setStateDetails(getMissionStateDetails(mission.id));
+    });
+    return () => {
+      active = false;
+    };
   }, [mission.id]);
 
   const handleStart = (e: React.MouseEvent) => {
@@ -193,7 +199,7 @@ export default function FeaturedMissionCard({ mission, onSelect }: FeaturedMissi
 
       {/* "You'll Build" Section */}
       <div className="space-y-2 font-mono text-xs">
-        <span className="text-zinc-500 uppercase text-[10px] font-bold tracking-wider">You'll Build</span>
+        <span className="text-zinc-500 uppercase text-[10px] font-bold tracking-wider">You&apos;ll Build</span>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-sans text-xs">
           {deliverables.map((item, idx) => (
             <div key={idx} className="flex items-center gap-2 text-zinc-300">

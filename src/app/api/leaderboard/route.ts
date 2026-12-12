@@ -50,11 +50,12 @@ export async function GET(req: Request) {
     );
 
     return applyNoStoreHeaders(NextResponse.json(result));
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Error in /api/leaderboard:", err);
+    const message = err instanceof Error ? err.message : "Failed to compute leaderboard";
     return applyNoStoreHeaders(
       NextResponse.json(
-        { error: err.message || "Failed to compute leaderboard" },
+        { error: message },
         { status: 500 }
       )
     );

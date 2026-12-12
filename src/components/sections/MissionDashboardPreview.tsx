@@ -122,12 +122,12 @@ export default function MissionDashboardPreview() {
                   <span className="text-zinc-400 text-[10px]">1d</span>
                 </div>
                 <p className="text-zinc-800 leading-relaxed max-w-xl">
-                  "Notice your current rate limiter reads from Redis, compares in JS memory, and then increments Redis. What happens if 50 requests arrive simultaneously between line 4 and line 7?"
+                  &ldquo;Notice your current rate limiter reads from Redis, compares in JS memory, and then increments Redis. What happens if 50 requests arrive simultaneously between line 4 and line 7?&rdquo;
                 </p>
                 <div className="p-3 bg-zinc-950 text-emerald-400 rounded-xl font-mono text-[11px] space-y-1 max-w-lg">
                   <div><span className="text-purple-400">const</span> current = <span className="text-cyan-300">await</span> redis.get(key);</div>
-                  <div className="text-rose-400">// ⚠️ Non-atomic read/write race condition under 500 RPS</div>
-                  <div><span className="text-purple-400">await</span> redis.eval(LUA_SCRIPT, 1, key); <span className="text-zinc-500">// Fixed!</span></div>
+                  <div className="text-rose-400">{"// ⚠️ Non-atomic read/write race condition under 500 RPS"}</div>
+                  <div><span className="text-purple-400">await</span> redis.eval(LUA_SCRIPT, 1, key); <span className="text-zinc-500">{"// Fixed!"}</span></div>
                 </div>
               </div>
             </div>

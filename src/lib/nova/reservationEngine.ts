@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Db } from "mongodb";
+import type { ClientSession, Db } from "mongodb";
 import { reconcileAndGetWallet, type NovaWalletDocument } from "./allocationEngine";
 import {
   calculateActualCostAndCredits,
@@ -138,11 +138,22 @@ async function ensureWalletAccountingFields(
  * Fail-closed policy: returns false if client is missing, startSession is not a function,
  * topology description is missing, or topology type is unknown/unsupported.
  */
-export function isClientTransactionCapable(client: any): boolean {
-  if (!client || typeof client.startSession !== "function") {
+interface MongoClientLike {
+  startSession?: () => ClientSession;
+  topology?: { description?: { type?: string } };
+}
+
+function getClientFromDb(db: Db): MongoClientLike | null {
+  const candidate = db as unknown as { client?: MongoClientLike; s?: { client?: MongoClientLike } } & MongoClientLike;
+  return candidate.client || candidate.s?.client || candidate;
+}
+
+export function isClientTransactionCapable(client: unknown): boolean {
+  const c = client as MongoClientLike | null | undefined;
+  if (!c || typeof c.startSession !== "function") {
     return false;
   }
-  const topologyType = client.topology?.description?.type;
+  const topologyType = c.topology?.description?.type;
   if (!topologyType) {
     return false;
   }
@@ -420,7 +431,7 @@ export async function settleReservation(
   }
 
   const estimatedCredits = targetReservation.estimatedCredits;
-  let currentWallet = await ensureWalletAccountingFields(db, await wallets.findOne({ userId }));
+  const currentWallet = await ensureWalletAccountingFields(db, await wallets.findOne({ userId }));
   const currentDaily = currentWallet?.dailyRemaining ?? 0;
 
   // Cycle-aware accounting: a reservation settled after its original daily allocation cycle
@@ -439,10 +450,10 @@ export async function settleReservation(
   }
 
   // 4. Verify transaction capability on the actual MongoDB client topology
-  const client = (db as any).client || (db as any).s?.client || (db as any);
+  const client = getClientFromDb(db);
   const isTransactionCapable = isClientTransactionCapable(client);
 
-  if (!isTransactionCapable) {
+  if (!isTransactionCapable || !client?.startSession) {
     // Fail closed: Never silently execute unconfirmed, non-transactional settlement.
     // Preserve full reservation and token usage data on the document so settlement can be recovered.
     await reservations.updateOne(
@@ -544,8 +555,8 @@ export async function settleReservation(
         { session }
       );
     });
-  } catch (txnErr: any) {
-    if (txnErr?.code === 11000) {
+  } catch (txnErr: unknown) {
+    if ((txnErr as { code?: unknown })?.code === 11000) {
       // Concurrent transaction already inserted receipt
       const r = await receipts.findOne({ reservationId });
       return {
@@ -625,7 +636,7 @@ export async function recoverSettlement(
   const receipts = db.collection<NovaDeductionReceiptDocument>(DEDUCTION_RECEIPTS_COLLECTION);
   const wallets = db.collection<NovaWalletDocument>(WALLET_COLLECTION);
 
-  const query: any = { reservationId };
+  const query: { reservationId: string; userId?: string } = { reservationId };
   if (userId) query.userId = userId;
 
   const reservation = await reservations.findOne(query);
@@ -713,7 +724,7 @@ export async function recoverStaleSettlingReservations(
   const reservations = db.collection<NovaReservationDocument>(RESERVATION_COLLECTION);
   const cutoff = new Date(Date.now() - staleThresholdMs);
 
-  const query: any = {
+  const query: { status: "SETTLING"; settlingAt: { $lte: Date }; userId?: string } = {
     status: "SETTLING",
     settlingAt: { $lte: cutoff },
   };
@@ -727,8 +738,8 @@ export async function recoverStaleSettlingReservations(
     try {
       await recoverSettlement(db, item.reservationId, item.userId);
       recoveredCount++;
-    } catch (err: any) {
-      errors.push({ reservationId: item.reservationId, error: err?.message || String(err) });
+    } catch (err: unknown) {
+      errors.push({ reservationId: item.reservationId, error: err instanceof Error ? err.message : String(err) });
     }
   }
 
@@ -812,7 +823,7 @@ export async function expireStaleReservations(
   const wallets = db.collection<NovaWalletDocument>(WALLET_COLLECTION);
   const now = opts?.now || new Date();
 
-  const query: any = {
+  const query: { status: "RESERVED"; expiresAt: { $lt: Date }; userId?: string } = {
     status: "RESERVED",
     expiresAt: { $lt: now },
   };
@@ -820,7 +831,7 @@ export async function expireStaleReservations(
 
   const staleList = await reservations.find(query).toArray();
 
-  const client = (db as any).client || (db as any).s?.client || (db as any);
+  const client = getClientFromDb(db);
   const isTransactionCapable = isClientTransactionCapable(client);
 
   let expiredCount = 0;
@@ -851,7 +862,7 @@ export async function expireStaleReservations(
 
       if (!transitioned) return false; // concurrent worker already handled it
 
-      let wallet = await ensureWalletAccountingFields(
+      const wallet = await ensureWalletAccountingFields(
         db,
         await wallets.findOne({ userId: reservation.userId })
       );
@@ -876,7 +887,7 @@ export async function expireStaleReservations(
 
     try {
       let released = false;
-      if (!isTransactionCapable) {
+      if (!isTransactionCapable || !client?.startSession) {
         // Fail closed: expiration is a financial operation and must only run inside a
         // transaction. When transactions are unavailable we DO NOT change the reservation
         // status or any wallet balance; the reservation remains RESERVED so a later sweep
@@ -896,10 +907,10 @@ export async function expireStaleReservations(
         await session.endSession();
       }
       if (released) expiredCount++;
-    } catch (err: any) {
+    } catch (err: unknown) {
       errors.push({
         reservationId: reservation.reservationId,
-        error: err?.message || String(err),
+        error: err instanceof Error ? err.message : String(err),
       });
     }
   }

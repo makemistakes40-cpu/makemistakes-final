@@ -39,7 +39,7 @@ export default function AbandonAttemptModal({
         {/* Mandatory prompt text per specification */}
         <div className="p-4 rounded-2xl bg-[#181818] border border-[#262626] space-y-2">
           <p className="font-display text-sm font-semibold text-zinc-200">
-            "Are you sure?"
+            &ldquo;Are you sure?&rdquo;
           </p>
           <p className="text-xs font-sans text-zinc-300 leading-relaxed">
             Your progress will be saved, but this attempt will be marked as abandoned.

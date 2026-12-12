@@ -111,7 +111,7 @@ export default function BrandingPanel() {
               <span className="text-amber-300">initializeDeveloperIdentity</span>(
               <span className="text-teal-200">user</span>) {"{"}
             </div>
-            <div className="pl-4 text-teal-300/70 italic">// Mission #001: Resolve memory leak in queue</div>
+            <div className="pl-4 text-teal-300/70 italic">{"// Mission #001: Resolve memory leak in queue"}</div>
             <div className="pl-4">
               <span className="text-teal-300">const</span> <span className="text-white">academy</span> ={" "}
               <span className="text-teal-300">await</span> <span className="text-amber-300">joinMakeMistakes</span>();

@@ -4,10 +4,8 @@ export const PERSISTED_JOURNEY_PHASES = [
   "Design",
   "Plan",
   "Build",
-  "Test",
   "Push to GitHub",
   "Deploy",
-  "Validate",
 ] as const;
 
 export type ProjectTaskStatus = "completed" | "in_progress" | "blocked" | "pending";
@@ -37,12 +35,12 @@ export function hasUnresolvedTaskFailure(outcome: TaskOutcomeTimes): boolean {
 }
 
 /**
- * Map a legacy stored journey phase number onto the approved nine-phase sequence.
+ * Map a legacy stored journey phase number onto the seven-phase sequence.
  *
- * The previously persisted model used a eight-phase numbering where 7 = Deploy
- * and 8 = Validate. The approved nine-phase model is:
+ * Legacy models used 8-phase or 9-phase numbering (with Test at 6 and
+ * Validate at 8/9). The seven-phase model is:
  *   1 Discover, 2 Research, 3 Design, 4 Plan, 5 Build,
- *   6 Test, 7 Push to GitHub, 8 Deploy, 9 Validate
+ *   6 Push to GitHub, 7 Deploy
  *
  * This function is deterministic and repeatable; it rewrites no persisted data.
  * It only interprets evidence already present in the phase document.
@@ -52,10 +50,12 @@ export function migrateStoredJourneyPhase(
   phases: unknown
 ): number {
   if (storedPhase == null) return 1;
-  const p = (phases && typeof phases === "object" && !Array.isArray(phases) ? phases : {}) as Record<string, any>;
-  const isValidateDone = Boolean(p.validate?.liveUrl);
+  const p = (phases && typeof phases === "object" && !Array.isArray(phases) ? phases : {}) as {
+    validate?: { liveUrl?: unknown };
+    deploy?: { liveUrl?: unknown; deploymentStatus?: unknown; githubRepoUrl?: unknown; isPushed?: unknown; connected?: unknown };
+  };
   const isDeployDone =
-    isValidateDone ||
+    Boolean(p.validate?.liveUrl) ||
     Boolean(p.deploy?.liveUrl) ||
     Boolean(p.deploy?.deploymentStatus && p.deploy.deploymentStatus !== "pending");
   const isPushDone =
@@ -64,17 +64,18 @@ export function migrateStoredJourneyPhase(
     Boolean(p.deploy?.connected);
 
   if (storedPhase >= 8) {
-    if (isValidateDone) return 9;
-    if (isDeployDone) return 8;
-    if (isPushDone) return 7;
-    return 8;
-  }
-  if (storedPhase === 7) {
-    if (isValidateDone) return 9;
-    if (isDeployDone) return 8;
     return 7;
   }
-  return Math.max(1, Math.min(9, storedPhase));
+  if (storedPhase === 7) {
+    if (isDeployDone || isPushDone) return 7;
+    return 6;
+  }
+  if (storedPhase === 6) {
+    if (isDeployDone) return 7;
+    if (isPushDone) return 6;
+    return 6;
+  }
+  return Math.max(1, Math.min(7, storedPhase));
 }
 
 export function projectActivityScope(userId: string, problemId: string) {

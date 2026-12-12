@@ -10,8 +10,8 @@ import {
   migrateWorkspaceToDurable,
   saveDurableFile,
   loadDurableFiles,
-} from "../../src/lib/buildos/persistence.js";
-import { isEditableRelativePath } from "../../src/lib/buildos/paths.js";
+} from "../../src/lib/buildos/persistence.ts";
+import { isEditableRelativePath } from "../../src/lib/buildos/paths.ts";
 
 function tmpRoot() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "buildos-persist-"));

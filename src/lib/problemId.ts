@@ -102,15 +102,21 @@ export function compareProblemIdsDesc(a: unknown, b: unknown): number {
 /**
  * Comparator for problem document objects having a `problemId` property (Ascending).
  */
-export function compareProblems<T extends Record<string, any>>(a: T, b: T): number {
-  return compareProblemIds(a?.problemId, b?.problemId);
+export function compareProblems<T extends object>(a: T, b: T): number {
+  return compareProblemIds(
+    (a as { problemId?: string | null })?.problemId,
+    (b as { problemId?: string | null })?.problemId
+  );
 }
 
 /**
  * Comparator for problem document objects having a `problemId` property (Descending).
  */
-export function compareProblemsDesc<T extends Record<string, any>>(a: T, b: T): number {
-  return compareProblemIdsDesc(a?.problemId, b?.problemId);
+export function compareProblemsDesc<T extends object>(a: T, b: T): number {
+  return compareProblemIdsDesc(
+    (a as { problemId?: string | null })?.problemId,
+    (b as { problemId?: string | null })?.problemId
+  );
 }
 
 /**
@@ -120,7 +126,7 @@ export function compareProblemsDesc<T extends Record<string, any>>(a: T, b: T): 
  * - `inPlace`: If false, returns a sorted shallow copy without mutating the original array (default: true).
  * - `descending`: If true, sorts in descending order (default: false).
  */
-export function sortProblemsNumerically<T extends Record<string, any>>(
+export function sortProblemsNumerically<T extends object>(
   problems: T[],
   options?: { inPlace?: boolean; descending?: boolean }
 ): T[] {

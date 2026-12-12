@@ -114,8 +114,8 @@ export function formatAdvancedLockError(progress: UnlockProgress): string {
  * Counts user completions across beginner and intermediate difficulties from raw database docs.
  */
 export function calculateUserCompletions(params: {
-  completions: Array<{ problemId?: string; [key: string]: any }>;
-  userJourneys: Array<{ problemId?: string; status?: string; currentPhase?: number; [key: string]: any }>;
+  completions: Array<{ problemId?: string; [key: string]: unknown }>;
+  userJourneys: Array<{ problemId?: string; status?: string; currentPhase?: number; [key: string]: unknown }>;
   problemDifficulties: Map<string, string>;
 }): UserCompletionsSummary {
   const completionsSet = new Set<string>();
@@ -169,7 +169,8 @@ export async function getCatalogMeta(db: Db): Promise<CatalogMeta> {
   const difficultiesSet = new Set<string>();
   const problemDifficulties = new Map<string, string>();
 
-  problems.forEach((p: any) => {
+  problems.forEach((doc) => {
+    const p = doc as { problemId?: string; category?: string; difficulty?: string; learning?: { level?: string } };
     if (p.category && typeof p.category === "string" && p.category.trim()) {
       categoriesSet.add(p.category.trim());
     }
@@ -211,13 +212,13 @@ export async function getCatalogMeta(db: Db): Promise<CatalogMeta> {
  */
 export async function evaluateUserUnlock(
   db: Db,
-  userFilter: Record<string, any> | null
+  userFilter: Record<string, unknown> | null
 ): Promise<{
   catalogMeta: CatalogMeta;
   unlockProgress: UnlockProgress;
-  userJourneys: any[];
-  completions: any[];
-  journeysMap: Map<string, any>;
+  userJourneys: Array<{ problemId?: string; status?: string; currentPhase?: number; [key: string]: unknown }>;
+  completions: Array<{ problemId?: string; [key: string]: unknown }>;
+  journeysMap: Map<string, { problemId?: string; status?: string; currentPhase?: number; [key: string]: unknown }>;
   completionsSet: Set<string>;
   inProgressCount: number;
 }> {
@@ -226,13 +227,17 @@ export async function evaluateUserUnlock(
 
   const [catalogMeta, userJourneys, completions] = await Promise.all([
     getCatalogMeta(db),
-    userFilter ? userJourneysCollection.find(userFilter).toArray() : Promise.resolve([]),
-    userFilter ? completionsCollection.find(userFilter).toArray() : Promise.resolve([]),
+    userFilter
+      ? userJourneysCollection.find(userFilter).toArray() as Promise<Array<{ problemId?: string; status?: string; currentPhase?: number; [key: string]: unknown }>>
+      : Promise.resolve([] as Array<{ problemId?: string; status?: string; currentPhase?: number; [key: string]: unknown }>),
+    userFilter
+      ? completionsCollection.find(userFilter).toArray() as Promise<Array<{ problemId?: string; [key: string]: unknown }>>
+      : Promise.resolve([] as Array<{ problemId?: string; [key: string]: unknown }>),
   ]);
 
-  const journeysMap = new Map<string, any>();
+  const journeysMap = new Map<string, { problemId?: string; status?: string; currentPhase?: number; [key: string]: unknown }>();
   let inProgressCount = 0;
-  userJourneys.forEach((j: any) => {
+  userJourneys.forEach((j) => {
     if (j.problemId) {
       journeysMap.set(j.problemId, j);
       if (
@@ -245,7 +250,7 @@ export async function evaluateUserUnlock(
   });
 
   const completionsSet = new Set<string>();
-  completions.forEach((c: any) => {
+  completions.forEach((c) => {
     if (c.problemId) completionsSet.add(c.problemId);
   });
 

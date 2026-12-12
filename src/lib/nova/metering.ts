@@ -34,7 +34,38 @@ export interface NovaUsageEvent {
  * Never assumes missing token usage means zero cost — applies a conservative fallback estimate.
  */
 export function extractNormalizedUsage(
-  rawResponseBody: any,
+  rawResponseBody: {
+    usage?: {
+      prompt_tokens?: unknown;
+      input_tokens?: unknown;
+      promptTokenCount?: unknown;
+      completion_tokens?: unknown;
+      output_tokens?: unknown;
+      candidatesTokenCount?: unknown;
+      cached_tokens?: unknown;
+      reasoning_tokens?: unknown;
+      prompt_tokens_details?: { cached_tokens?: unknown };
+      cachedContentTokenCount?: unknown;
+      completion_tokens_details?: { reasoning_tokens?: unknown };
+      thoughtsTokenCount?: unknown;
+    };
+    response?: {
+      usage?: {
+        prompt_tokens?: unknown;
+        input_tokens?: unknown;
+        promptTokenCount?: unknown;
+        completion_tokens?: unknown;
+        output_tokens?: unknown;
+        candidatesTokenCount?: unknown;
+        cached_tokens?: unknown;
+        reasoning_tokens?: unknown;
+        prompt_tokens_details?: { cached_tokens?: unknown };
+        cachedContentTokenCount?: unknown;
+        completion_tokens_details?: { reasoning_tokens?: unknown };
+        thoughtsTokenCount?: unknown;
+      };
+    };
+  } | null | undefined,
   fallbackInputChars = 0,
   fallbackOutputChars = 0
 ): TokenUsageCounts {

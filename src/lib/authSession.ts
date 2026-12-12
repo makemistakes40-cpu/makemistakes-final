@@ -219,8 +219,8 @@ async function _resolveOrCreateUserInternal(email: string): Promise<{
             remainingCredits: 100,
           },
         });
-      } catch (cErr: any) {
-        if (cErr?.code !== "P2002") throw cErr;
+      } catch (cErr: unknown) {
+        if ((cErr as { code?: unknown })?.code !== "P2002") throw cErr;
       }
     }
 
@@ -234,8 +234,8 @@ async function _resolveOrCreateUserInternal(email: string): Promise<{
             status: "ACTIVE",
           },
         });
-      } catch (sErr: any) {
-        if (sErr?.code !== "P2002") throw sErr;
+      } catch (sErr: unknown) {
+        if ((sErr as { code?: unknown })?.code !== "P2002") throw sErr;
       }
     }
 
@@ -257,9 +257,10 @@ async function _resolveOrCreateUserInternal(email: string): Promise<{
         role: "student",
       },
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const errObj = err as { code?: unknown; message?: string };
     // If concurrent registration hit a unique email race condition (Prisma P2002)
-    if (err?.code === "P2002" || err?.message?.includes("Unique constraint")) {
+    if (errObj?.code === "P2002" || errObj?.message?.includes("Unique constraint")) {
       const winnerUser = await prisma.user.findUnique({
         where: { email },
         include: {
@@ -279,8 +280,8 @@ async function _resolveOrCreateUserInternal(email: string): Promise<{
                 remainingCredits: 100,
               },
             });
-          } catch (cErr: any) {
-            if (cErr?.code !== "P2002") throw cErr;
+          } catch (cErr: unknown) {
+            if ((cErr as { code?: unknown })?.code !== "P2002") throw cErr;
           }
         }
 
@@ -293,8 +294,8 @@ async function _resolveOrCreateUserInternal(email: string): Promise<{
                 status: "ACTIVE",
               },
             });
-          } catch (sErr: any) {
-            if (sErr?.code !== "P2002") throw sErr;
+          } catch (sErr: unknown) {
+            if ((sErr as { code?: unknown })?.code !== "P2002") throw sErr;
           }
         }
 
@@ -319,8 +320,8 @@ async function _resolveOrCreateUserInternal(email: string): Promise<{
         remainingCredits: 100,
       },
     });
-  } catch (cErr: any) {
-    if (cErr?.code !== "P2002") throw cErr;
+  } catch (cErr: unknown) {
+    if ((cErr as { code?: unknown })?.code !== "P2002") throw cErr;
   }
 
   try {
@@ -331,8 +332,8 @@ async function _resolveOrCreateUserInternal(email: string): Promise<{
         status: "ACTIVE",
       },
     });
-  } catch (sErr: any) {
-    if (sErr?.code !== "P2002") throw sErr;
+  } catch (sErr: unknown) {
+    if ((sErr as { code?: unknown })?.code !== "P2002") throw sErr;
   }
 
   return {

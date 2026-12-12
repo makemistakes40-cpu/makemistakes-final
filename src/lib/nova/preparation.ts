@@ -6,9 +6,10 @@ import type {
   NovaImplementationStep,
   ProfessionalRole,
 } from "./implementationPlan";
-import { getDb } from "@/lib/mongodb";
 import { getOrCreateNovaConversation, saveNovaImplementationPlan } from "./conversations";
 import { parseNovaImplementationPlan } from "./implementationPlan";
+import { extractNormalizedUsage, recordNovaUsageEvent } from "./metering";
+import { calculateActualCostAndCredits, getEffectivePricingConfig } from "./pricingConfig";
 
 interface LlmProviderConfig {
   apiKey: string;
@@ -81,14 +82,22 @@ function buildPlanPrompt(inputs: PreparationInputs): string {
     : Array.isArray(plan.coreFeatures)
       ? (plan.coreFeatures as string[]).join("; ")
       : "core MVP functionality";
+  const techSummary = plan.techDecisions && typeof plan.techDecisions === "object"
+    ? Object.entries(plan.techDecisions).filter(([, v]) => Boolean(v)).map(([k, v]) => `${k}: ${v}`).join(", ")
+    : "";
+  const modulesSummary = Array.isArray(plan.modules) && plan.modules.length
+    ? (plan.modules as Array<{ name?: string }>).map((m) => m?.name).filter(Boolean).join(", ")
+    : "";
   return [
     "You are Nova, the AI Product Lead for a student's BuildOS project.",
-    "Generate a complete, project-specific implementation plan covering all seven phases: Product Strategy, Product Design, Technical Architecture, Product Development, Quality & Security, Deployment & Operations, Product Launch & Improvement.",
+    "Generate a concise, project-specific implementation plan covering all seven phases: Product Strategy, Product Design, Technical Architecture, Product Development, Quality & Security, Deployment & Operations, Product Launch & Improvement.",
     `Product name: ${productName}`,
     `Problem statement: ${problem}`,
     `Target users: ${targetUsers}`,
     `Core features: ${v1Features}`,
     `Design decisions: ${String(design.designDecisions || design.productGoal || "not recorded")}`,
+    techSummary ? `Tech stack: ${techSummary}` : "",
+    modulesSummary ? `Planned modules: ${modulesSummary}` : "",
     `Research sources: ${Array.isArray(research.sources) && research.sources.length ? (research.sources as string[]).join(", ") : "not recorded"}`,
     "Return exactly one <NOVA_IMPLEMENTATION_PLAN>{JSON}</NOVA_IMPLEMENTATION_PLAN> block (without markdown code fences).",
     "JSON fields: objective, existingFindings (string array), risks (string array), expectedOutcome, and steps (array of 7 complete ordered missions covering every one of the seven phases above).",
@@ -96,12 +105,19 @@ function buildPlanPrompt(inputs: PreparationInputs): string {
     "Every mission must have a professional role and a phase chosen from the seven phases above, and all seven phases must be represented.",
     "Dependencies (dependsOn) must reference only earlier step IDs step-1 through step-8; step-1 must have dependsOn: [].",
     "Never claim planned work is implemented. Do not generate code. Do not return conversational text instead of the structured block.",
-  ].join("\n");
+  ].filter(Boolean).join("\n");
 }
 
 interface NovaGenerationResult {
   plan: NovaImplementationPlan | null;
   error: string | null;
+  usage?: {
+    provider: string;
+    model: string;
+    tokens: { inputTokens: number; outputTokens: number; cachedTokens?: number; reasoningTokens?: number };
+    executionStatus: "SUCCESS" | "FAILED" | "TIMEOUT";
+    errorMessage?: string;
+  };
 }
 
 async function generatePlanViaNova(inputs: PreparationInputs): Promise<NovaGenerationResult> {
@@ -138,7 +154,7 @@ async function generatePlanViaNova(inputs: PreparationInputs): Promise<NovaGener
           model: provider.model,
           messages: [{ role: "system", content: systemPrompt }],
           temperature: 0.4,
-          max_tokens: 4096,
+          max_tokens: 3000,
           stream: false,
         }),
       }).finally(() => clearTimeout(timeoutId));
@@ -167,9 +183,19 @@ async function generatePlanViaNova(inputs: PreparationInputs): Promise<NovaGener
         failures.push(`${provider.provider} returned an empty response`);
         continue;
       }
+      const usageTokens = extractNormalizedUsage(data, systemPrompt.length, responseText.length);
       const parsed = parseNovaImplementationPlan(responseText);
       if (parsed.plan && parsed.plan.steps.length > 0) {
-        return { plan: parsed.plan, error: null };
+        return {
+          plan: parsed.plan,
+          error: null,
+          usage: {
+            provider: provider.provider,
+            model: provider.model,
+            tokens: usageTokens,
+            executionStatus: "SUCCESS",
+          },
+        };
       }
       console.error(`[Nova Prep] Provider ${provider.provider} response did not contain a valid implementation plan; discarding.`);
       failures.push(`${provider.provider} returned an incomplete or unparseable build plan`);
@@ -715,6 +741,39 @@ export async function runProjectPreparation(
     const generated = await generatePlanViaNova(inputs as PreparationInputs);
     modelPlan = generated.plan;
     generationError = generated.error;
+    if (generated.usage) {
+      try {
+        const config = await getEffectivePricingConfig(db);
+        const calc = calculateActualCostAndCredits(
+          generated.usage.provider,
+          generated.usage.model,
+          generated.usage.tokens,
+          config
+        );
+        await recordNovaUsageEvent(db, {
+          requestId: `prep_${preparationKey(userId, problemId)}_${Date.now()}`,
+          userId,
+          conversationId: conversation.conversationId,
+          problemId,
+          capability: "buildos_preparation",
+          provider: generated.usage.provider,
+          model: generated.usage.model,
+          inputTokens: generated.usage.tokens.inputTokens,
+          outputTokens: generated.usage.tokens.outputTokens,
+          cachedTokens: generated.usage.tokens.cachedTokens || 0,
+          reasoningTokens: generated.usage.tokens.reasoningTokens || 0,
+          actualCostUsd: calc.actualCostUsd,
+          actualCostInr: calc.actualCostInr,
+          inrExchangeRate: calc.usdToInrRate,
+          novaCreditsCharged: calc.creditsCharged,
+          pricingConfigVersion: calc.pricingConfigVersion,
+          executionStatus: generated.usage.executionStatus,
+          timestamp: new Date(),
+        });
+      } catch {
+        // Non-blocking metering for preparation analytics
+      }
+    }
   }
 
   if (!modelPlan) {

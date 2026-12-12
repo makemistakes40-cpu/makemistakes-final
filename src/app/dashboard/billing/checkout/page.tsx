@@ -33,6 +33,30 @@ const normalizeCheckoutPhone = (raw: string | undefined | null): string => {
   return /^\d{10}$/.test(phone) ? phone : "";
 };
 
+interface CheckoutOrderData {
+  orderId: string;
+  amount?: number;
+  userEmail?: string;
+  gateway?: string;
+  paymentSessionId?: string;
+  cashfreeMode?: string;
+  sandboxPaymentId?: string;
+  sandboxSignature?: string;
+}
+
+type CashfreeSdkConstructor = new (opts: { mode: "production" | "sandbox" }) => {
+  checkout: (opts: {
+    paymentSessionId: string;
+    redirectTarget: string;
+    onCancel: () => void;
+    onFailure: () => void;
+  }) => void;
+};
+
+interface WindowWithCashfree extends Window {
+  Cashfree?: CashfreeSdkConstructor;
+}
+
 type CheckoutStep =
   | "REVIEW"
   | "CREATING_ORDER"
@@ -129,7 +153,7 @@ function CheckoutContent() {
   const [draft, setDraft] = useState<DraftState>(loadDraft);
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [hasInvalidPhoneInput, setHasInvalidPhoneInput] = useState(false);
-  const [orderData, setOrderData] = useState<any>(null);
+  const [orderData, setOrderData] = useState<CheckoutOrderData | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Redirect invalid / unavailable plan IDs back to Billing.
@@ -244,14 +268,14 @@ function CheckoutContent() {
       if (data.order.userEmail) setDraft((p) => ({ ...p, email: data.order.userEmail }));
       setStepState("WAITING_GATEWAY");
       await openCashfreeCheckout(data.order);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Payment initiation error:", err);
-      setErrorMessage(err.message || "Failed to initiate payment.");
+      setErrorMessage(err instanceof Error ? err.message : "Failed to initiate payment.");
       setStepState("FAILED");
     }
   };
 
-  const completeSuccessfulPayment = async (result: any) => {
+  const completeSuccessfulPayment = async (result: { orderId?: string; plan?: string; status?: string }) => {
     setStepState("SUCCESS");
     try {
       const id = result?.orderId || orderData?.orderId;
@@ -261,7 +285,7 @@ function CheckoutContent() {
     }
   };
 
-  const openCashfreeCheckout = async (order: any) => {
+  const openCashfreeCheckout = async (order: CheckoutOrderData) => {
     if (order.gateway === "CASHFREE" && order.paymentSessionId) {
       try {
         const res = await fetch("/api/payment/cashfree-verify", {
@@ -279,7 +303,8 @@ function CheckoutContent() {
       }
 
       try {
-        if (!(window as any).Cashfree) {
+        const win = window as WindowWithCashfree;
+        if (!win.Cashfree) {
           await new Promise<void>((resolve, reject) => {
             const script = document.createElement("script");
             script.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
@@ -288,7 +313,7 @@ function CheckoutContent() {
             document.body.appendChild(script);
           });
         }
-        const CashfreeSDK = (window as any).Cashfree;
+        const CashfreeSDK = win.Cashfree;
         if (typeof CashfreeSDK !== "function") {
           throw new Error("Secure payment checkout is unavailable.");
         }
@@ -307,9 +332,9 @@ function CheckoutContent() {
             setStepState("FAILED");
           },
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("Cashfree checkout could not be opened:", err);
-        setErrorMessage(err.message || "Unable to open secure payment checkout. Please try again.");
+        setErrorMessage(err instanceof Error ? err.message : "Unable to open secure payment checkout. Please try again.");
         setStepState("FAILED");
       }
       return;
@@ -737,7 +762,7 @@ function CheckoutContent() {
               <div>
                 <h1 className="text-2xl font-bold font-serif text-zinc-900 tracking-tight">Secure Checkout Confirmation</h1>
                 <p className="text-sm text-zinc-600 mt-1.5">
-                  Confirm the details below, then proceed to Cashfree's hosted payment page.
+                  Confirm the details below, then proceed to Cashfree&apos;s hosted payment page.
                 </p>
               </div>
 
@@ -806,7 +831,7 @@ function CheckoutContent() {
                   <span>Payment Secured by Cashfree</span>
                 </div>
                 <p className="text-xs text-zinc-700 leading-relaxed">
-                  You will be redirected to Cashfree's hosted checkout to complete your payment securely. Your
+                  You will be redirected to Cashfree&apos;s hosted checkout to complete your payment securely. Your
                   subscription is activated only after successful verification.
                 </p>
               </div>

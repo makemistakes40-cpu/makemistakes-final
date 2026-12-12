@@ -202,7 +202,7 @@ export default function StepMissionOne({ onCompleteMission }: StepMissionOneProp
                 </div>
                 <h3 className="font-display text-base font-bold text-zinc-100">Step-by-Step Guidance</h3>
                 <p className="text-xs text-zinc-400 leading-relaxed">
-                  We'll guide you step by step with cards, personas, and prompts. Perfect if you're new to product building.
+                  We&apos;ll guide you step by step with cards, personas, and prompts. Perfect if you&apos;re new to product building.
                 </p>
               </div>
 
@@ -221,7 +221,7 @@ export default function StepMissionOne({ onCompleteMission }: StepMissionOneProp
                 </div>
                 <h3 className="font-display text-base font-bold text-zinc-100">Hints &amp; Frameworks</h3>
                 <p className="text-xs text-zinc-400 leading-relaxed">
-                  We'll provide hint cards and framework templates, but you'll make all product decisions.
+                  We&apos;ll provide hint cards and framework templates, but you&apos;ll make all product decisions.
                 </p>
               </div>
 
@@ -297,7 +297,7 @@ export default function StepMissionOne({ onCompleteMission }: StepMissionOneProp
                     <span>Real Product Team Example (Stripe &amp; Linear)</span>
                   </div>
                   <p className="leading-relaxed">
-                    "When product teams at Linear or Stripe begin discovery, they don't guess code features. They identify the root cause of friction, list user personas, and test hypotheses before writing code."
+                    &ldquo;When product teams at Linear or Stripe begin discovery, they don&apos;t guess code features. They identify the root cause of friction, list user personas, and test hypotheses before writing code.&rdquo;
                   </p>
                 </motion.div>
               )}
@@ -310,7 +310,7 @@ export default function StepMissionOne({ onCompleteMission }: StepMissionOneProp
                   <div className="bg-zinc-950 p-4 rounded-2xl border border-zinc-800 text-xs font-sans text-zinc-300 space-y-1">
                     <span className="font-mono text-[10px] text-amber-400 font-bold uppercase block">Product Brief Memo</span>
                     <p className="text-zinc-400">
-                      "We've spoken to hundreds of engineering students. Many complete tutorials but still struggle to build software independently. Your first assignment is to investigate why."
+                      &ldquo;We&apos;ve spoken to hundreds of engineering students. Many complete tutorials but still struggle to build software independently. Your first assignment is to investigate why.&rdquo;
                     </p>
                   </div>
 
@@ -361,7 +361,7 @@ export default function StepMissionOne({ onCompleteMission }: StepMissionOneProp
                       Why did you choose these problems?
                     </h3>
                     <p className="text-xs text-zinc-400 font-sans">
-                      Explain your reasoning in your own words (2–3 sentences). Don't worry about being perfect.
+                      Explain your reasoning in your own words (2–3 sentences). Don&apos;t worry about being perfect.
                     </p>
                   </div>
 

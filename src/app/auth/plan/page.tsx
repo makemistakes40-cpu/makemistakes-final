@@ -26,36 +26,43 @@ function PlanContent() {
   const [currentPlan, setCurrentPlan] = useState<{ plan: string; isPaid: boolean; credits?: number } | null>(null);
 
   useEffect(() => {
-    // 1. Resolve email from query parameter or localStorage
-    const queryEmail = searchParams.get("email");
-    let resolvedEmail = "";
-    if (queryEmail && /\S+@\S+\.\S+/.test(queryEmail)) {
-      resolvedEmail = queryEmail.trim().toLowerCase();
-    } else if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("user_email");
-      if (stored) resolvedEmail = stored.trim().toLowerCase();
-    }
-    setEmail(resolvedEmail);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      // 1. Resolve email from query parameter or localStorage
+      const queryEmail = searchParams.get("email");
+      let resolvedEmail = "";
+      if (queryEmail && /\S+@\S+\.\S+/.test(queryEmail)) {
+        resolvedEmail = queryEmail.trim().toLowerCase();
+      } else if (typeof window !== "undefined") {
+        const stored = localStorage.getItem("user_email");
+        if (stored) resolvedEmail = stored.trim().toLowerCase();
+      }
+      setEmail(resolvedEmail);
 
-    // 2. Check if user already has an active subscription
-    if (resolvedEmail) {
-      // Identity is derived exclusively from the authenticated session cookie;
-      // the server ignores any ?email= query param, so we do not send one.
-      fetch("/api/subscription/me", {
-        cache: "no-store",
-      })
-        .then((res) => res.json())
-        .then((data) => {
-          if (data && data.plan) {
-            setCurrentPlan({
-              plan: data.plan,
-              isPaid: Boolean(data.isPaid),
-              credits: data.credits?.remaining,
-            });
-          }
+      // 2. Check if user already has an active subscription
+      if (resolvedEmail) {
+        // Identity is derived exclusively from the authenticated session cookie;
+        // the server ignores any ?email= query param, so we do not send one.
+        fetch("/api/subscription/me", {
+          cache: "no-store",
         })
-        .catch(() => {});
-    }
+          .then((res) => res.json())
+          .then((data) => {
+            if (active && data && data.plan) {
+              setCurrentPlan({
+                plan: data.plan,
+                isPaid: Boolean(data.isPaid),
+                credits: data.credits?.remaining,
+              });
+            }
+          })
+          .catch(() => {});
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [searchParams]);
 
   const getNextDestination = async () => {

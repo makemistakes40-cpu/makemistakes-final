@@ -10,7 +10,6 @@ import {
   Trash2,
   GripVertical,
   ArrowDown,
-  Sparkles,
   ClipboardCheck,
   FileCheck,
   AlertCircle,
@@ -58,9 +57,9 @@ interface RoadmapPhaseItem {
 }
 
 const INITIAL_MODULES: ModuleItem[] = [
-  { id: "m1", name: "Module Name 1" },
-  { id: "m2", name: "Module Name 2" },
-  { id: "m3", name: "Module Name 3" },
+  { id: "m1", name: "" },
+  { id: "m2", name: "" },
+  { id: "m3", name: "" },
 ];
 
 const INITIAL_TECH: TechDecisions = {
@@ -95,18 +94,18 @@ const INITIAL_DB_ENTITIES: DatabaseEntityItem[] = [
 ];
 
 const INITIAL_FLOW_STEPS: ApplicationFlowStep[] = [
-  { id: "f1", text: "Step 1: e.g. User" },
-  { id: "f2", text: "Step 2: e.g. Frontend (Web / Mobile)" },
-  { id: "f3", text: "Step 3: e.g. Backend / API" },
-  { id: "f4", text: "Step 4: e.g. Database" },
-  { id: "f5", text: "Step 5: e.g. Response / Output" },
+  { id: "f1", text: "" },
+  { id: "f2", text: "" },
+  { id: "f3", text: "" },
+  { id: "f4", text: "" },
+  { id: "f5", text: "" },
 ];
 
 const INITIAL_ROADMAP: RoadmapPhaseItem[] = [
-  { id: "r1", name: "Phase 1" },
-  { id: "r2", name: "Phase 2" },
-  { id: "r3", name: "Phase 3" },
-  { id: "r4", name: "Phase 4" },
+  { id: "r1", name: "" },
+  { id: "r2", name: "" },
+  { id: "r3", name: "" },
+  { id: "r4", name: "" },
 ];
 
 import { getJourneyUserId } from "@/lib/journeyUser";
@@ -141,23 +140,28 @@ export default function PlanPhase({
 
   // Save State Indicator
   const [isSaved, setIsSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Load from Server API + localStorage fallback
   useEffect(() => {
-    // Step 1: Reset ALL state to empty defaults (clears previous problem's data)
-    setModules(INITIAL_MODULES);
-    setTechDecisions(INITIAL_TECH);
-    setDbEntities(INITIAL_DB_ENTITIES);
-    setFlowSteps(INITIAL_FLOW_STEPS);
-    setRoadmapPhases(INITIAL_ROADMAP);
-    setRisksText("");
-    setIsSaved(false);
-
-    if (!pid) return;
-
     let isSubscribed = true;
 
     async function loadData() {
+      await Promise.resolve();
+      if (!isSubscribed) return;
+
+      // Step 1: Reset ALL state to empty defaults (clears previous problem's data)
+      setModules(INITIAL_MODULES);
+      setTechDecisions(INITIAL_TECH);
+      setDbEntities(INITIAL_DB_ENTITIES);
+      setFlowSteps(INITIAL_FLOW_STEPS);
+      setRoadmapPhases(INITIAL_ROADMAP);
+      setRisksText("");
+      setIsSaved(false);
+
+      if (!pid) return;
+
       try {
         const res = await fetch(`/api/journey/user-data?userId=${encodeURIComponent(effectiveUserId)}&problemId=${encodeURIComponent(pid)}`);
         if (res.ok) {
@@ -201,15 +205,15 @@ export default function PlanPhase({
     };
   }, [pid, effectiveUserId, storageKey]);
 
-  const persistData = (
+  const persistData = async (
     mods: ModuleItem[],
     tech: TechDecisions,
     dbs: DatabaseEntityItem[],
     flow: ApplicationFlowStep[],
     rdm: RoadmapPhaseItem[],
     risks: string
-  ) => {
-    if (!pid) return;
+  ): Promise<boolean> => {
+    if (!pid) return false;
     const payload = {
       modules: mods,
       techDecisions: tech,
@@ -225,22 +229,54 @@ export default function PlanPhase({
       } catch {}
     }
 
-    fetch("/api/journey/user-data", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        userId: effectiveUserId,
-        problemId: pid,
-        phase: "plan",
-        data: payload,
-      }),
-    }).catch((err) => console.warn("[PlanPhase] Server save warning:", err));
+    try {
+      const res = await fetch("/api/journey/user-data", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: effectiveUserId,
+          problemId: pid,
+          phase: "plan",
+          data: payload,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || json?.success === false) {
+        setSaveError(json?.error || "Could not save your plan. Please try again.");
+        return false;
+      }
+      setSaveError(null);
+      return true;
+    } catch (err) {
+      console.warn("[PlanPhase] Server save warning:", err);
+      setSaveError("Network error while saving your plan. Please try again.");
+      return false;
+    }
   };
 
-  const handleSaveProgress = () => {
-    persistData(modules, techDecisions, dbEntities, flowSteps, roadmapPhases, risksText);
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 2500);
+  const handleSaveProgress = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+    try {
+      const ok = await persistData(modules, techDecisions, dbEntities, flowSteps, roadmapPhases, risksText);
+      if (ok) {
+        setIsSaved(true);
+        setTimeout(() => setIsSaved(false), 2500);
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleCompletePlan = async () => {
+    if (!isWorksheetComplete || isSaving) return;
+    setIsSaving(true);
+    try {
+      const ok = await persistData(modules, techDecisions, dbEntities, flowSteps, roadmapPhases, risksText);
+      if (ok) onComplete();
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   // Section 1: Modules Handlers
@@ -382,7 +418,7 @@ export default function PlanPhase({
         <div className="lg:col-span-8 space-y-6 text-left">
           <div>
             <span className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold tracking-wider text-teal-800 bg-teal-50 border border-teal-100 px-3 py-1 rounded-full uppercase">
-              PHASE 4 OF 8 • PLAN
+              PHASE 4 OF 7 • PLAN
             </span>
           </div>
 
@@ -867,21 +903,26 @@ export default function PlanPhase({
           </div>
         )}
 
+        {saveError && (
+          <div
+            role="alert"
+            className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 max-w-md w-full"
+          >
+            {saveError}
+          </div>
+        )}
+
         <button
           type="button"
-          onClick={() => {
-            if (!isWorksheetComplete) return;
-            handleSaveProgress();
-            onComplete();
-          }}
-          disabled={!isWorksheetComplete}
+          onClick={() => void handleCompletePlan()}
+          disabled={!isWorksheetComplete || isSaving}
           className={`inline-flex items-center gap-3 px-10 py-4 rounded-full font-semibold font-sans text-base transition-all shadow-md ${
-            isWorksheetComplete
+            isWorksheetComplete && !isSaving
               ? "bg-teal-800 hover:bg-teal-700 text-white cursor-pointer hover:shadow-lg hover:scale-105"
               : "bg-zinc-200 text-zinc-400 cursor-not-allowed border border-zinc-300 shadow-none"
           }`}
         >
-          <span>Continue to Build →</span>
+          <span>{isSaving ? "Preparing BuildOS..." : "Continue to Build →"}</span>
         </button>
       </footer>
     </div>

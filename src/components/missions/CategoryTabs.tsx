@@ -8,7 +8,7 @@ interface CategoryTabsProps {
   counts?: Record<string, number>;
 }
 
-const CATEGORIES: { id: Category; label: string; icon?: any }[] = [
+const CATEGORIES: { id: Category; label: string; icon?: React.ComponentType<{ className?: string }> }[] = [
   { id: "All", label: "All Missions", icon: Layers },
   { id: "Backend", label: "Backend", icon: Server },
   { id: "System Design", label: "System Design", icon: Cpu },

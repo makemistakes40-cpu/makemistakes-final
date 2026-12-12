@@ -139,7 +139,7 @@ export default function StudentLogin() {
 
       {/* Switcher Footer */}
       <div className="pt-4 border-t border-zinc-100 text-center text-xs text-zinc-500 font-sans">
-        Don't have an account?{" "}
+        Don&apos;t have an account?{" "}
         <Link href="/auth/student/signup" className="text-teal-700 hover:text-teal-800 font-semibold no-underline">
           Create Account
         </Link>

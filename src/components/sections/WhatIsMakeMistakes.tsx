@@ -50,7 +50,7 @@ export default function WhatIsMakeMistakes() {
                 The place where developers become software builders.
               </h2>
               <p className="text-zinc-400 font-sans text-sm sm:text-base leading-relaxed">
-                MakeMistakes isn't a coding course or a collection of videos. It is an active engineering sandbox where you write code to solve production-level problems.
+                MakeMistakes isn&apos;t a coding course or a collection of videos. It is an active engineering sandbox where you write code to solve production-level problems.
               </p>
             </div>
 
@@ -58,14 +58,14 @@ export default function WhatIsMakeMistakes() {
               <div className="space-y-2">
                 <h3 className="font-display text-base font-semibold text-zinc-200">What is MakeMistakes?</h3>
                 <p className="text-zinc-400 font-sans text-xs sm:text-sm leading-relaxed">
-                  It's a platform containing real startup-inspired engineering challenges. You develop solutions in your own local environment using Go, Rust, or Node.js.
+                  It&apos;s a platform containing real startup-inspired engineering challenges. You develop solutions in your own local environment using Go, Rust, or Node.js.
                 </p>
               </div>
 
               <div className="space-y-2">
                 <h3 className="font-display text-base font-semibold text-zinc-200">Why is it different?</h3>
                 <p className="text-zinc-400 font-sans text-xs sm:text-sm leading-relaxed">
-                  We don't offer certificates. Instead, our backend compiler spins up instances to test your service under extreme concurrent request spikes, simulating architectural bottlenecks and edge-case panics.
+                  We don&apos;t offer certificates. Instead, our backend compiler spins up instances to test your service under extreme concurrent request spikes, simulating architectural bottlenecks and edge-case panics.
                 </p>
               </div>
 
@@ -102,8 +102,8 @@ export default function WhatIsMakeMistakes() {
                 <div className="space-y-2">
                   {testState === "idle" && (
                     <div className="text-zinc-500 leading-relaxed">
-                      // Select a test suite configuration below to verify the local build.<br />
-                      // Ready for simulation execution...
+                      {"// Select a test suite configuration below to verify the local build."}<br />
+                      {"// Ready for simulation execution..."}
                     </div>
                   )}
 
@@ -123,7 +123,7 @@ export default function WhatIsMakeMistakes() {
                       <div className="text-red-400 font-bold">--- FAIL: TestConcurrentAccess (1.42s)</div>
                       <div className="text-red-500/90 pl-3">panic: Go runtime: concurrent map read and map write</div>
                       <div className="bg-zinc-900/60 border border-zinc-800 p-2.5 rounded text-[11px] text-zinc-400 leading-relaxed font-sans mt-2">
-                        <span className="text-amber-500 font-mono font-semibold">AI Coach:</span> "Go maps do not support concurrent operations natively. To fix this concurrent access crash, wrap your map read/write in a mutex or use a thread-safe implementation."
+                        <span className="text-amber-500 font-mono font-semibold">AI Coach:</span> &ldquo;Go maps do not support concurrent operations natively. To fix this concurrent access crash, wrap your map read/write in a mutex or use a thread-safe implementation.&rdquo;
                       </div>
                     </div>
                   )}

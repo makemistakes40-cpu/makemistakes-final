@@ -196,7 +196,7 @@ test("createFile rejects path traversal, absolute and dangerous paths", async ()
     "../escape.ts",
     "../../escape.ts",
     "app/../../escape.ts",
-    "app/..\../escape.ts",
+    "app/..\\../escape.ts",
     "/etc/passwd.ts",
     "C:/windows/evil.ts",
     "C:\\windows\\evil.ts",
@@ -327,14 +327,15 @@ test("workspace file-count cap of 400 is enforced", async () => {
 
 test("workspace total-size cap of 8MB is enforced across updates", async () => {
   const backend = makeBackend();
-  const chunk = "a".repeat(2 * 1024 * 1024); // 2MB
-  await createFile(USER, PROBLEM, "a.ts", chunk, backend);
-  await createFile(USER, PROBLEM, "b.ts", chunk, backend);
-  await createFile(USER, PROBLEM, "c.ts", chunk, backend);
+  const maxFile = "a".repeat(FILE_STORE_LIMITS.maxFileBytes); // 256KB
+  const filesNeeded = Math.floor(FILE_STORE_LIMITS.maxWorkspaceBytes / FILE_STORE_LIMITS.maxFileBytes); // 32 * 256KB = 8MB
+  for (let i = 0; i < filesNeeded; i++) {
+    await createFile(USER, PROBLEM, `chunk_${i}.ts`, maxFile, backend);
+  }
 
-  // Adding a 3rd full chunk would exceed 8MB (6MB + 3MB > 8MB).
+  // Adding one more byte would exceed 8MB while staying under the 400-file count cap.
   await assert.rejects(
-    () => createFile(USER, PROBLEM, "d.ts", chunk, backend),
+    () => createFile(USER, PROBLEM, "overflow_bytes.ts", "x", backend),
     (err) => err instanceof QuotaExceededError && err.limit === "maxWorkspaceBytes"
   );
 });

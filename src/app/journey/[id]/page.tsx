@@ -8,9 +8,7 @@ import {
   Map,
   Globe,
   ShieldCheck,
-  Users,
   Settings,
-  ArrowLeft,
   CheckCircle2,
   LayoutDashboard,
   Lock,
@@ -25,14 +23,11 @@ import ResearchPhase from "@/components/journey/ResearchPhase";
 import DesignPhase from "@/components/journey/DesignPhase";
 import PlanPhase from "@/components/journey/PlanPhase";
 import BuildPhase from "@/components/journey/BuildPhase";
-import TestPhase from "@/components/journey/TestPhase";
 import GitHubPushPhase from "@/components/journey/GitHubPushPhase";
 import DeployPhase from "@/components/journey/DeployPhase";
-import ValidatePhase from "@/components/journey/ValidatePhase";
 import PortfolioShowcase from "@/components/journey/PortfolioShowcase";
-import ProblemCompletionModal from "@/components/journey/ProblemCompletionModal";
 
-type JourneyStep = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+type JourneyStep = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 function journeyStepStorageKey(userId: string, problemId: string) {
   const cleanUser = (userId || "default_user").toString().trim().toLowerCase();
@@ -44,7 +39,7 @@ function loadJourneyStep(userId: string, problemId: string): JourneyStep {
   try {
     const raw = localStorage.getItem(journeyStepStorageKey(userId, problemId));
     const n = raw ? parseInt(raw, 10) : NaN;
-    if (n >= 1 && n <= 10) return n as JourneyStep;
+    if (n >= 1 && n <= 8) return n as JourneyStep;
   } catch {
     /* ignore */
   }
@@ -79,19 +74,6 @@ export default function GenericProblemJourneyPage() {
   // Problem details & error state from MongoDB (includes difficulty / learning / build when present)
   const [problemData, setProblemData] = useState<ProblemData | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
-
-  // Completion modal state
-  const [showCompletionModal, setShowCompletionModal] = useState(false);
-  const [completedProblemInfo, setCompletedProblemInfo] = useState<{ problemId: string; title: string }>({
-    problemId: rawId,
-    title: "Product Challenge"
-  });
-  const [nextProblemInfo, setNextProblemInfo] = useState<{
-    problemId: string;
-    title: string;
-    category?: string;
-    level?: string | null;
-  } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -143,6 +125,10 @@ export default function GenericProblemJourneyPage() {
     let isSubscribed = true;
 
     async function fetchProblemAndJourney() {
+      await Promise.resolve();
+      if (!isSubscribed) return;
+      setStepHydrated(false);
+      setProblemData(null);
       try {
         setFetchError(null);
 
@@ -163,7 +149,7 @@ export default function GenericProblemJourneyPage() {
             saveJourneyStep(userId, targetId!, 1);
           } else if (urlStep && !isNaN(parseInt(urlStep, 10))) {
             const parsed = parseInt(urlStep, 10);
-            if (parsed >= 1 && parsed <= 10) {
+            if (parsed >= 1 && parsed <= 8) {
               hasExplicitUrlStep = true;
               urlStepVal = parsed as JourneyStep;
             }
@@ -175,10 +161,6 @@ export default function GenericProblemJourneyPage() {
         if (res.ok && isSubscribed) {
           const data = await res.json();
           setProblemData(data);
-          setCompletedProblemInfo({
-            problemId: data.problemId || targetId!,
-            title: data.title || "Product Challenge",
-          });
         } else if (isSubscribed) {
           const errData = await res.json().catch(() => ({}));
           setFetchError(errData.error || `Problem '${targetId}' was not found.`);
@@ -193,35 +175,38 @@ export default function GenericProblemJourneyPage() {
             const uData = await uRes.json();
             const uPhases = uData?.phases || {};
 
-            const isValidateDone = Boolean(uPhases?.validate?.liveUrl);
-            const isDeployDone = isValidateDone || Boolean(uPhases?.deploy?.liveUrl) || Boolean(uPhases?.deploy?.deploymentStatus && uPhases.deploy.deploymentStatus !== "pending");
-            const isPushDone = isDeployDone || Boolean(uPhases?.deploy?.githubRepoUrl) || Boolean(uPhases?.deploy?.isPushed) || Boolean(uPhases?.deploy?.connected);
-            const isTestDone = isPushDone || Boolean(uPhases?.test?.finalSummary?.trim()) || (Array.isArray(uPhases?.test?.scenarios) && uPhases.test.scenarios.length > 0);
-            const isBuildDone = isTestDone || uPhases?.build?.status === "completed" || Boolean(uPhases?.build?.completed);
+            const isDeployDone =
+              Boolean(uPhases?.validate?.liveUrl) ||
+              Boolean(uPhases?.deploy?.liveUrl) ||
+              Boolean(uPhases?.deploy?.deploymentStatus && uPhases.deploy.deploymentStatus !== "pending");
+            const isPushDone =
+              isDeployDone ||
+              Boolean(uPhases?.deploy?.githubRepoUrl) ||
+              Boolean(uPhases?.deploy?.isPushed) ||
+              Boolean(uPhases?.deploy?.connected);
+            const isBuildDone = isPushDone || uPhases?.build?.status === "completed" || Boolean(uPhases?.build?.completed);
             const isPlanDone = isBuildDone || (Array.isArray(uPhases?.plan?.modules) && uPhases.plan.modules.length > 0);
             const isDesignDone = isPlanDone || Boolean(uPhases?.design?.productGoal?.trim());
             const isResearchDone = isDesignDone || (Array.isArray(uPhases?.research?.sources) && uPhases.research.sources.length > 0);
             const isDiscoverDone = isResearchDone || Boolean(uPhases?.discover?.completed);
 
             let maxPhase = 1;
-            if (isValidateDone) maxPhase = 9;
-            else if (isDeployDone) maxPhase = 8;
+            if (isDeployDone) maxPhase = 7;
             else if (isPushDone) maxPhase = 7;
-            else if (isTestDone) maxPhase = 6;
-            else if (isBuildDone) maxPhase = 5;
-            else if (isPlanDone) maxPhase = 4;
-            else if (isDesignDone) maxPhase = 3;
-            else if (isResearchDone) maxPhase = 2;
+            else if (isBuildDone) maxPhase = 6;
+            else if (isPlanDone) maxPhase = 5;
+            else if (isDesignDone) maxPhase = 4;
+            else if (isResearchDone) maxPhase = 3;
             else if (isDiscoverDone) maxPhase = 2;
 
-            if (typeof uData.currentPhase === "number" && uData.currentPhase >= 1 && uData.currentPhase <= 9) {
+            if (typeof uData.currentPhase === "number" && uData.currentPhase >= 1 && uData.currentPhase <= 7) {
               maxPhase = Math.max(maxPhase, uData.currentPhase);
             }
-            if (typeof uData.maxAllowedPhase === "number" && uData.maxAllowedPhase >= 1 && uData.maxAllowedPhase <= 9) {
+            if (typeof uData.maxAllowedPhase === "number" && uData.maxAllowedPhase >= 1 && uData.maxAllowedPhase <= 7) {
               maxPhase = Math.max(maxPhase, uData.maxAllowedPhase);
             }
 
-            unlockedStep = Math.max(1, Math.min(9, maxPhase)) as JourneyStep;
+            unlockedStep = Math.max(1, Math.min(7, maxPhase)) as JourneyStep;
 
             const rawCurrentPhase = typeof uData.currentPhase === "number" ? uData.currentPhase : 1;
             serverStep = Math.max(1, Math.min(unlockedStep, rawCurrentPhase)) as JourneyStep;
@@ -259,8 +244,6 @@ export default function GenericProblemJourneyPage() {
       }
     }
 
-    setStepHydrated(false);
-    setProblemData(null);
     fetchProblemAndJourney();
     window.scrollTo({ top: 0, behavior: "smooth" });
 
@@ -278,7 +261,7 @@ export default function GenericProblemJourneyPage() {
       const urlStep = urlParams.get("step");
       if (urlStep && !isNaN(parseInt(urlStep, 10))) {
         const parsed = parseInt(urlStep, 10);
-        if (parsed >= 1 && parsed <= 10) {
+        if (parsed >= 1 && parsed <= 8) {
           setCurrentStep(parsed as JourneyStep);
         }
       }
@@ -295,16 +278,18 @@ export default function GenericProblemJourneyPage() {
     if (!targetId || !stepHydrated) return;
     saveJourneyStep(userId, targetId, currentStep);
 
-    // Sync to Server MongoDB user_journeys record
-    fetch("/api/journey/user-data", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        userId,
-        problemId: targetId,
-        currentPhase: currentStep,
-      }),
-    }).catch((err) => console.warn("[JourneyPage] Server step sync warning:", err));
+    // Sync to Server MongoDB user_journeys record (phases 1..7)
+    if (currentStep <= 7) {
+      fetch("/api/journey/user-data", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId,
+          problemId: targetId,
+          currentPhase: currentStep,
+        }),
+      }).catch((err) => console.warn("[JourneyPage] Server step sync warning:", err));
+    }
 
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
@@ -328,10 +313,12 @@ export default function GenericProblemJourneyPage() {
 
   const nextStep = () => {
     setPrerequisiteNotice(null);
-    if (currentStep === 9) {
-      // Phase 9 (Validate) Complete — Handle Problem Completion
-      handleCompleteJourney();
-    } else if (currentStep < 10) {
+    if (currentStep === 7) {
+      // Phase 7 (Deploy) Complete — record completion and go straight to Portfolio Showcase
+      void handleCompleteJourney();
+      setCurrentStep(8);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (currentStep < 8) {
       const next = (currentStep + 1) as JourneyStep;
       setMaxUnlockedStep((prev) => Math.max(prev, next) as JourneyStep);
       setCurrentStep(next);
@@ -346,44 +333,17 @@ export default function GenericProblemJourneyPage() {
     }
   };
 
-  const redirectingRef = useRef(false);
-
   const handleCompleteJourney = async () => {
     try {
-      const res = await fetch("/api/journey/complete", {
+      await fetch("/api/journey/complete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ problemId: rawId, userId: getJourneyUserId() }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        setCompletedProblemInfo(
-          data.completedProblem || {
-            problemId: rawId,
-            title: problemData?.title || "Product Challenge",
-          }
-        );
-        setNextProblemInfo(data.nextProblem || null);
-        setShowCompletionModal(true);
-      } else {
-        setShowCompletionModal(true);
-      }
     } catch (e) {
       console.warn("Completion API call error:", e);
-      setShowCompletionModal(true);
     }
   };
-
-  const handleStartNextChallenge = useCallback((nextId: string) => {
-    if (!nextId || redirectingRef.current) return;
-    redirectingRef.current = true;
-    setShowCompletionModal(false);
-    // New problem always starts at Discover with clean slate
-    clearProblemJourneyData(nextId);
-    saveJourneyStep(userId, nextId, 1);
-    setCurrentStep(1);
-    window.location.href = `/journey/${nextId}?step=1&reset=true`;
-  }, []);
 
   const stepMeta = [
     { number: 1, title: "Discover", subtitle: "Discover the Problem" },
@@ -391,10 +351,8 @@ export default function GenericProblemJourneyPage() {
     { number: 3, title: "Design", subtitle: "Design the Solution" },
     { number: 4, title: "Plan", subtitle: "Plan the Engineering Work" },
     { number: 5, title: "Build", subtitle: "Build the Product" },
-    { number: 6, title: "Test", subtitle: "Validate the Product" },
-    { number: 7, title: "Push to GitHub", subtitle: "Publish Code to GitHub" },
-    { number: 8, title: "Deploy", subtitle: "Deploy the Product" },
-    { number: 9, title: "Validate", subtitle: "Verify the Deployed Application" },
+    { number: 6, title: "Push to GitHub", subtitle: "Publish Code to GitHub" },
+    { number: 7, title: "Deploy", subtitle: "Deploy the Product" },
   ];
 
   return (
@@ -472,7 +430,7 @@ export default function GenericProblemJourneyPage() {
               </span>
               <span className="text-zinc-300">•</span>
               <span className="text-xs font-mono text-zinc-500 font-medium">
-                Phase {currentStep > 9 ? "Complete" : `Phase ${currentStep} of 9`}
+                Phase {currentStep > 7 ? "Complete" : `Phase ${currentStep} of 7`}
               </span>
             </div>
 
@@ -614,7 +572,7 @@ export default function GenericProblemJourneyPage() {
                   onComplete={nextStep}
                   onBackToJourney={prevStep}
                   onGoToJourneyStep={(step, reason) => {
-                    if (step >= 1 && step <= 9) {
+                    if (step >= 1 && step <= 7) {
                       setPrerequisiteNotice(reason);
                       setCurrentStep(step as JourneyStep);
                       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -623,19 +581,8 @@ export default function GenericProblemJourneyPage() {
                 />
               )}
 
-              {/* SCREEN 6 — TEST */}
+              {/* SCREEN 6 — GITHUB PUSH */}
               {currentStep === 6 && (
-                <TestPhase
-                  key={rawId}
-                  userId={userId}
-                  problemData={problemData}
-                  onComplete={nextStep}
-                  onBackToJourney={prevStep}
-                />
-              )}
-
-              {/* SCREEN 7 — GITHUB PUSH */}
-              {currentStep === 7 && (
                 <GitHubPushPhase
                   key={rawId}
                   userId={userId}
@@ -645,8 +592,8 @@ export default function GenericProblemJourneyPage() {
                 />
               )}
 
-              {/* SCREEN 8 — DEPLOY */}
-              {currentStep === 8 && (
+              {/* SCREEN 7 — DEPLOY */}
+              {currentStep === 7 && (
                 <DeployPhase
                   key={rawId}
                   userId={userId}
@@ -656,19 +603,8 @@ export default function GenericProblemJourneyPage() {
                 />
               )}
 
-              {/* SCREEN 9 — VALIDATE */}
-              {currentStep === 9 && (
-                <ValidatePhase
-                  key={rawId}
-                  userId={userId}
-                  problemData={problemData}
-                  onComplete={nextStep}
-                  onBackToJourney={prevStep}
-                />
-              )}
-
-              {/* SCREEN 10 — PORTFOLIO SHOWCASE (post-completion, not a development phase) */}
-              {currentStep === 10 && (
+              {/* SCREEN 8 — PORTFOLIO SHOWCASE (post-completion, not a development phase) */}
+              {currentStep === 8 && (
                 <PortfolioShowcase
                   key={rawId}
                   userId={userId}
@@ -681,19 +617,6 @@ export default function GenericProblemJourneyPage() {
 
         </main>
       </div>
-
-      {/* PROBLEM COMPLETION & NEXT CHALLENGE MODAL */}
-      {showCompletionModal && (
-        <ProblemCompletionModal
-          completedProblem={completedProblemInfo}
-          nextProblem={nextProblemInfo}
-          onStartNextChallenge={handleStartNextChallenge}
-          onViewPortfolio={() => {
-            setShowCompletionModal(false);
-            router.push("/dashboard");
-          }}
-        />
-      )}
     </div>
   );
 }

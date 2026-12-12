@@ -139,7 +139,7 @@ export class PaymentService {
     }
 
     let gatewayOrderId = orderId;
-    let gatewayType = useCashfree ? "CASHFREE" : "SANDBOX";
+    const gatewayType = useCashfree ? "CASHFREE" : "SANDBOX";
     let cfPaymentSessionId: string | undefined;
 
     if (useCashfree) {
@@ -798,8 +798,8 @@ export class PaymentService {
             },
           });
           return true;
-        } catch (err: any) {
-          if (err?.code === "P2002") {
+        } catch (err: unknown) {
+          if ((err as { code?: unknown })?.code === "P2002") {
             return true;
           }
           throw err;

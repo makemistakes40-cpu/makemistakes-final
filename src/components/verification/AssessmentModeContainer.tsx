@@ -197,7 +197,7 @@ export default function AssessmentModeContainer({
             </div>
 
             <p className="text-xs sm:text-sm text-zinc-300 font-sans leading-relaxed bg-zinc-950 p-4 rounded-xl border border-zinc-800">
-              Now let's verify that you truly understand what you built. Professional engineers should be able to explain their own code without reading it line by line.
+              Now let&apos;s verify that you truly understand what you built. Professional engineers should be able to explain their own code without reading it line by line.
             </p>
 
             <button

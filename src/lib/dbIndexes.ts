@@ -1,4 +1,4 @@
-import type { Db, Document, IndexDescription } from "mongodb";
+import type { CreateIndexesOptions, Db, Document, IndexDescription, IndexSpecification } from "mongodb";
 import { getDb } from "./mongodb";
 
 export interface IndexDefinition {
@@ -159,12 +159,11 @@ export interface EnsureIndexesResult {
  * Checks whether an index matches the target key specification in both field names, values, and order.
  */
 export function matchesKeySpecAndOrder(
-  actualKey: Record<string, any> | undefined,
+  actualKey: Record<string, unknown> | Map<string, unknown> | undefined,
   targetSpec: Record<string, 1 | -1 | "text">
 ): boolean {
   if (!actualKey) return false;
-  const rawKey = actualKey as Record<string, any>;
-  const actEntries = Object.entries(rawKey);
+  const actEntries = actualKey instanceof Map ? Array.from(actualKey.entries()) : Object.entries(actualKey);
   const expEntries = Object.entries(targetSpec);
 
   if (actEntries.length !== expEntries.length) return false;
@@ -203,13 +202,14 @@ export async function ensureAppIndexes(targetDb?: Db): Promise<EnsureIndexesResu
       let existingIndexes: IndexDescription[] = [];
       try {
         existingIndexes = await collection.indexes();
-      } catch (indexErr: any) {
+      } catch (indexErr: unknown) {
+        const mongoErr = indexErr as { code?: unknown; codeName?: unknown; message?: unknown };
         if (
-          indexErr?.code === 26 ||
-          indexErr?.codeName === "NamespaceNotFound" ||
-          (typeof indexErr?.message === "string" &&
-            (indexErr.message.includes("ns does not exist") ||
-              indexErr.message.includes("NamespaceNotFound")))
+          mongoErr?.code === 26 ||
+          mongoErr?.codeName === "NamespaceNotFound" ||
+          (typeof mongoErr?.message === "string" &&
+            (mongoErr.message.includes("ns does not exist") ||
+              mongoErr.message.includes("NamespaceNotFound")))
         ) {
           existingIndexes = [];
         } else {
@@ -221,7 +221,7 @@ export async function ensureAppIndexes(targetDb?: Db): Promise<EnsureIndexesResu
       const existingByName = findIndexByName(existingIndexes, def.options.name);
       if (existingByName) {
         const keysMatch = matchesKeySpecAndOrder(
-          existingByName.key as Record<string, any>,
+          existingByName.key as Record<string, unknown> | Map<string, unknown> | undefined,
           def.spec
         );
         const uniqueMatch = !!existingByName.unique === !!def.options.unique;
@@ -299,14 +299,15 @@ export async function ensureAppIndexes(targetDb?: Db): Promise<EnsureIndexesResu
           { $limit: 1 }
         );
 
-        let duplicates: any[] = [];
+        let duplicates: Document[] = [];
         try {
           duplicates = await collection.aggregate(duplicateCheckPipeline).toArray();
-        } catch (aggErr: any) {
+        } catch (aggErr: unknown) {
+          const mongoErr = aggErr as { code?: unknown; codeName?: unknown; message?: unknown };
           if (
-            aggErr?.code === 26 ||
-            aggErr?.codeName === "NamespaceNotFound" ||
-            (typeof aggErr?.message === "string" && aggErr.message.includes("ns does not exist"))
+            mongoErr?.code === 26 ||
+            mongoErr?.codeName === "NamespaceNotFound" ||
+            (typeof mongoErr?.message === "string" && mongoErr.message.includes("ns does not exist"))
           ) {
             duplicates = [];
           } else {
@@ -328,19 +329,19 @@ export async function ensureAppIndexes(targetDb?: Db): Promise<EnsureIndexesResu
       }
 
       // Create index safely
-      await collection.createIndex(def.spec as any, def.options as any);
+      await collection.createIndex(def.spec as IndexSpecification, def.options as CreateIndexesOptions);
       results.push({
         collection: def.collection,
         name: def.options.name,
         status: "created",
         details: def.reason,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       results.push({
         collection: def.collection,
         name: def.options.name,
         status: "error",
-        details: err?.message || String(err),
+        details: err instanceof Error ? err.message : String(err),
       });
     }
   }

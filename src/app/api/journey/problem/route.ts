@@ -6,16 +6,17 @@ import { evaluateUserUnlock, formatAdvancedLockError } from "@/lib/unlockEligibi
 import { resolveProblemAccess } from "@/lib/problemAccess";
 
 /** Normalize Mongo problem docs for the Build engine (difficulty / learning / build). */
-function toProblemPayload(doc: Record<string, any>) {
+function toProblemPayload(doc: Record<string, unknown>) {
   const { _id, ...rest } = doc;
+  const learning = rest.learning as { level?: unknown } | undefined;
   return {
     ...rest,
     problemId: rest.problemId,
-    title: rest.title || "",
-    problemStatement: rest.problemStatement || rest.title || "",
+    title: (rest.title as string) || "",
+    problemStatement: (rest.problemStatement as string) || (rest.title as string) || "",
     category: rest.category,
-    difficulty: rest.difficulty ?? rest.learning?.level ?? null,
-    learning: rest.learning ?? (rest.difficulty ? { level: rest.difficulty } : null),
+    difficulty: rest.difficulty ?? learning?.level ?? null,
+    learning: learning ?? (rest.difficulty ? { level: rest.difficulty } : null),
     build: rest.build ?? undefined,
     relatedInformation: rest.relatedInformation,
     quiz: rest.quiz,
@@ -80,7 +81,9 @@ export async function GET(req: Request) {
       }
     }
 
-    const problem: any = await collection.findOne({ problemId: id });
+    const problem = (await collection.findOne({ problemId: id })) as
+      | (Record<string, unknown> & { difficulty?: unknown; learning?: { level?: unknown } })
+      | null;
 
     if (!problem) {
       return NextResponse.json(
@@ -124,9 +127,10 @@ export async function GET(req: Request) {
       }
     }
 
-    return NextResponse.json(toProblemPayload(problem as Record<string, any>));
-  } catch (err: any) {
+    return NextResponse.json(toProblemPayload(problem));
+  } catch (err: unknown) {
     console.error("Error in /api/journey/problem:", err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    const message = err instanceof Error ? err.message : "Failed to load problem";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

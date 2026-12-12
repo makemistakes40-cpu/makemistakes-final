@@ -121,8 +121,8 @@ export async function reconcileAndGetWallet(
     try {
       await collection.insertOne(initial);
       return initial;
-    } catch (err: any) {
-      if (err?.code === 11000) {
+    } catch (err: unknown) {
+      if ((err as { code?: unknown })?.code === 11000) {
         wallet = await collection.findOne({ userId });
       } else {
         throw err;

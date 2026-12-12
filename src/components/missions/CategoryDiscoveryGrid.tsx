@@ -18,7 +18,7 @@ import { Category } from "./types";
 interface CategoryItem {
   name: Category;
   count: number;
-  icon: React.ComponentType<any>;
+  icon: React.ComponentType<{ className?: string }>;
   description: string;
 }
 

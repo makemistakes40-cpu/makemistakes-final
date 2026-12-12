@@ -285,7 +285,7 @@ function checkRateLimit(userIp: string) {
               </h3>
 
               <p className="text-xs sm:text-sm text-zinc-300 font-sans leading-relaxed max-w-md mx-auto">
-                You've completed your first challenge, experienced the AI feedback loop, and unlocked the MakeMistakes learning dashboard.
+                You&apos;ve completed your first challenge, experienced the AI feedback loop, and unlocked the MakeMistakes learning dashboard.
               </p>
             </div>
 

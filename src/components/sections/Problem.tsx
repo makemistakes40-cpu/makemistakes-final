@@ -30,7 +30,7 @@ export default function Problem() {
             Stop wasting months in tutorial hell
           </h2>
           <p className="text-zinc-600 text-base sm:text-lg mt-3 font-sans">
-            Watching videos doesn't turn you into a software engineer. Active debugging does.
+            Watching videos doesn&apos;t turn you into a software engineer. Active debugging does.
           </p>
         </div>
 

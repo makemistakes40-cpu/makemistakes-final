@@ -67,7 +67,7 @@ export function VerifyEmailContent() {
       } else {
         setErrorMsg(data.message || "Failed to send verification code.");
       }
-    } catch (err: any) {
+    } catch {
       setResending(false);
       setErrorMsg("Network error sending verification code.");
     }
@@ -106,39 +106,46 @@ export function VerifyEmailContent() {
       } else {
         setErrorMsg(data.message || "Invalid or expired verification link.");
       }
-    } catch (err: any) {
+    } catch {
       setLoading(false);
       setErrorMsg("Network failure verifying link.");
     }
   };
 
   useEffect(() => {
-    let activeEmail = searchParams.get("email");
-    if (!activeEmail && typeof window !== "undefined") {
-      activeEmail = localStorage.getItem("user_email");
-    }
-
-    const finalTarget = "/philosophy";
-    setTargetPath(finalTarget);
-
-    if (activeEmail) {
-      setEmail(activeEmail);
-      setNewEmailInput(activeEmail);
-      setEditingEmail(false);
-
-      const urlOtp = searchParams.get("otp") || searchParams.get("code");
-      if (urlOtp && urlOtp.length === 6 && /^\d{6}$/.test(urlOtp)) {
-        setOtp(urlOtp.split(""));
-        autoVerifyOTP(activeEmail, urlOtp, finalTarget);
-      } else if (fetchedEmailRef.current !== activeEmail) {
-        fetchedEmailRef.current = activeEmail;
-        fetchOTP(activeEmail, false);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      let activeEmail = searchParams.get("email");
+      if (!activeEmail && typeof window !== "undefined") {
+        activeEmail = localStorage.getItem("user_email");
       }
-    } else {
-      setEmail("");
-      setNewEmailInput("");
-      setEditingEmail(true);
-    }
+
+      const finalTarget = "/philosophy";
+      setTargetPath(finalTarget);
+
+      if (activeEmail) {
+        setEmail(activeEmail);
+        setNewEmailInput(activeEmail);
+        setEditingEmail(false);
+
+        const urlOtp = searchParams.get("otp") || searchParams.get("code");
+        if (urlOtp && urlOtp.length === 6 && /^\d{6}$/.test(urlOtp)) {
+          setOtp(urlOtp.split(""));
+          autoVerifyOTP(activeEmail, urlOtp, finalTarget);
+        } else if (fetchedEmailRef.current !== activeEmail) {
+          fetchedEmailRef.current = activeEmail;
+          fetchOTP(activeEmail, false);
+        }
+      } else {
+        setEmail("");
+        setNewEmailInput("");
+        setEditingEmail(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [searchParams]);
 
   const handleResendOTP = async () => {
@@ -257,7 +264,7 @@ export function VerifyEmailContent() {
       } else {
         setErrorMsg(data.message || "Invalid OTP code.");
       }
-    } catch (err: any) {
+    } catch {
       setLoading(false);
       setErrorMsg("Network failure verifying OTP. Please try again.");
     }

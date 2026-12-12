@@ -283,7 +283,7 @@ export default function StepLearningPath({
 
                   <div className="space-y-1">
                     <h3 className="text-base font-bold font-display text-amber-400">
-                      I'm Not Sure
+                      I&apos;m Not Sure
                     </h3>
                     <p className="text-xs text-zinc-400 font-sans leading-relaxed">
                       Take our 30-second path discovery quiz to find your recommended discipline.

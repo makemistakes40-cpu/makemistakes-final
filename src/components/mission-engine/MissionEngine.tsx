@@ -33,10 +33,17 @@ export default function MissionEngine({ missionId }: MissionEngineProps) {
   const [submittingStepText, setSubmittingStepText] = useState("Submitting your solution...");
 
   useEffect(() => {
-    const loaded = getMissionById(missionId);
-    setMission(loaded);
-    const mState = getMissionState(missionId);
-    setState(mState);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      const loaded = getMissionById(missionId);
+      setMission(loaded);
+      const mState = getMissionState(missionId);
+      setState(mState);
+    });
+    return () => {
+      active = false;
+    };
   }, [missionId]);
 
   // Handle draft auto-saving

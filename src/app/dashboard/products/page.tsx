@@ -356,7 +356,8 @@ export default function ProductsPage() {
           console.warn("Background catalog revalidation error:", errData.error);
         }
       }
-    } catch (networkErr: any) {
+    } catch (networkErr: unknown) {
+      const errMsg = networkErr instanceof Error ? networkErr.message : "Failed to connect to problem database.";
       if (reqId === activeRequestId.current) {
         // Fall back to cached problem records if available offline
         try {
@@ -382,10 +383,10 @@ export default function ProductsPage() {
             setHasMore(cached.totalCount > mappedCached.length);
             setError(null);
           } else {
-            setError(networkErr.message || "Failed to connect to problem database.");
+            setError(errMsg);
           }
         } catch {
-          setError(networkErr.message || "Failed to connect to problem database.");
+          setError(errMsg);
         }
       }
     } finally {
@@ -444,7 +445,8 @@ export default function ProductsPage() {
         const errData = await res.json().catch(() => ({}));
         setLoadMoreError(errData.error || "Failed to load additional problems.");
       }
-    } catch (networkErr: any) {
+    } catch (networkErr: unknown) {
+      const errMsg = networkErr instanceof Error ? networkErr.message : "Failed to connect to problem database.";
       if (reqId === activeRequestId.current) {
         // Try reading next batch from IndexedDB cache if available offline
         try {
@@ -476,10 +478,10 @@ export default function ProductsPage() {
             });
             setLoadMoreError(null);
           } else {
-            setLoadMoreError(networkErr.message || "Network error loading more problems.");
+            setLoadMoreError(errMsg || "Network error loading more problems.");
           }
         } catch {
-          setLoadMoreError(networkErr.message || "Network error loading more problems.");
+          setLoadMoreError(errMsg || "Network error loading more problems.");
         }
       }
     } finally {

@@ -78,8 +78,8 @@ export function initDns(): DnsConfigStatus {
       : DEFAULT_DNS_SERVERS;
 
   try {
-    if (typeof (dns as any).setDefaultResultOrder === "function") {
-      (dns as any).setDefaultResultOrder("ipv4first");
+    if (typeof dns.setDefaultResultOrder === "function") {
+      dns.setDefaultResultOrder("ipv4first");
     }
     dns.setServers(targetServers);
     globalThis.__dnsConfigured = true;
@@ -121,8 +121,8 @@ export function getDnsStatus(): DnsConfigStatus {
 
 export type LookupFunction = (
   hostname: string,
-  options: any,
-  callback: (err: NodeJS.ErrnoException | null, address: any, family?: any) => void
+  options: dns.LookupOptions,
+  callback: (err: NodeJS.ErrnoException | null, address: string | dns.LookupAddress[], family?: number) => void
 ) => void;
 
 let fallbackResolver: dns.promises.Resolver | null = null;

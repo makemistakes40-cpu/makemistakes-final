@@ -29,6 +29,23 @@ interface MissionCardProps {
   onSelect: (mission: Mission) => void;
 }
 
+function CategoryIconView({ category, className }: { category: string; className: string }) {
+  switch (category) {
+    case "Backend":
+      return <Server className={className} />;
+    case "Database":
+      return <Database className={className} />;
+    case "Security":
+      return <ShieldCheck className={className} />;
+    case "AI":
+      return <Sparkles className={className} />;
+    case "Frontend":
+      return <Code2 className={className} />;
+    default:
+      return <Cpu className={className} />;
+  }
+}
+
 export default function MissionCard({
   mission,
   viewMode = "grid",
@@ -38,7 +55,13 @@ export default function MissionCard({
   const [stateDetails, setStateDetails] = useState<MissionStateDetails | null>(null);
 
   useEffect(() => {
-    setStateDetails(getMissionStateDetails(mission.id));
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) setStateDetails(getMissionStateDetails(mission.id));
+    });
+    return () => {
+      active = false;
+    };
   }, [mission.id]);
 
   const handleAction = (e: React.MouseEvent) => {
@@ -74,24 +97,6 @@ export default function MissionCard({
     }
   };
 
-  const getCategoryIcon = (category: string) => {
-    switch (category) {
-      case "Backend":
-        return Server;
-      case "Database":
-        return Database;
-      case "Security":
-        return ShieldCheck;
-      case "AI":
-        return Sparkles;
-      case "Frontend":
-        return Code2;
-      default:
-        return Cpu;
-    }
-  };
-
-  const CategoryIcon = getCategoryIcon(mission.category);
   const status = stateDetails?.status || mission.status;
   const isLocked = status === "Locked";
   const isCompleted = status === "Completed";
@@ -108,7 +113,7 @@ export default function MissionCard({
         {/* Left main info */}
         <div className="flex items-start gap-4 min-w-0 flex-1">
           <div className="h-11 w-11 rounded-xl bg-[#161616] border border-[#2a2a2a] group-hover:border-amber-500/30 flex items-center justify-center shrink-0 text-amber-400 group-hover:scale-105 transition-transform">
-            <CategoryIcon className="h-5.5 w-5.5" />
+            <CategoryIconView category={mission.category} className="h-5.5 w-5.5" />
           </div>
 
           <div className="space-y-1.5 min-w-0 flex-1">
@@ -212,7 +217,7 @@ export default function MissionCard({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className="h-8 w-8 rounded-lg bg-[#161616] border border-[#2a2a2a] group-hover:border-amber-500/30 flex items-center justify-center text-amber-400">
-            <CategoryIcon className="h-4 w-4" />
+            <CategoryIconView category={mission.category} className="h-4 w-4" />
           </div>
           <span className="font-mono text-xs text-zinc-400 font-medium">{mission.category}</span>
         </div>
