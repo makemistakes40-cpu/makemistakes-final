@@ -100,6 +100,134 @@ export interface PersistDesignResult {
   error?: string;
 }
 
+export const MAX_SKETCH_DIMENSION = 1080;
+export const MAX_SKETCH_DATA_URL_CHARS = 350_000;
+export const MAX_DESIGN_PAYLOAD_BYTES = 3_500_000;
+const MAX_FAST_PASS_DATA_URL_CHARS = 150_000;
+const MAX_SVG_DATA_URL_CHARS = 280_000;
+
+export function estimateJsonPayloadBytes(payload: unknown): number {
+  const json = JSON.stringify(payload);
+  if (typeof TextEncoder !== "undefined") {
+    return new TextEncoder().encode(json).length;
+  }
+  return json.length;
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        resolve(reader.result);
+      } else {
+        reject(new Error("Could not read uploaded image."));
+      }
+    };
+    reader.onerror = () => reject(new Error("Failed to read uploaded image file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderCanvasDataUrl(
+  img: HTMLImageElement,
+  width: number,
+  height: number,
+  mimeType: "image/webp" | "image/jpeg",
+  quality: number
+): string | null {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(width));
+  canvas.height = Math.max(1, Math.round(height));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  if (mimeType === "image/jpeg") {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  const out = canvas.toDataURL(mimeType, quality);
+  return out.startsWith(`data:${mimeType}`) ? out : null;
+}
+
+/**
+ * Resizes and compresses a `data:image/...` URL client-side so uploaded UI
+ * sketches stay crisp in preview while fitting comfortably below Vercel/Mongo
+ * payload limits. Safely returns non-data URLs or passes through when no DOM
+ * Image/Canvas API is available.
+ */
+export async function compressImageDataUrl(
+  dataUrl: string,
+  options?: { maxDimension?: number; maxDataUrlChars?: number }
+): Promise<string> {
+  if (!dataUrl || !dataUrl.startsWith("data:image/")) {
+    return dataUrl;
+  }
+  const maxDimension = options?.maxDimension ?? MAX_SKETCH_DIMENSION;
+  const maxDataUrlChars = options?.maxDataUrlChars ?? MAX_SKETCH_DATA_URL_CHARS;
+
+  if (dataUrl.startsWith("data:image/svg+xml")) {
+    if (dataUrl.length <= MAX_SVG_DATA_URL_CHARS) {
+      return dataUrl;
+    }
+    throw new Error("SVG file is too large. Please upload a PNG, JPG, or smaller SVG under 200 KB.");
+  }
+
+  if (dataUrl.length <= MAX_FAST_PASS_DATA_URL_CHARS) {
+    return dataUrl;
+  }
+
+  if (typeof window === "undefined" || typeof document === "undefined" || typeof Image === "undefined") {
+    return dataUrl;
+  }
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () =>
+      reject(new Error("Could not process this image format. Please upload a PNG, JPG, or WebP screenshot."));
+    el.src = dataUrl;
+  });
+
+  const naturalWidth = img.naturalWidth || img.width || maxDimension;
+  const naturalHeight = img.naturalHeight || img.height || maxDimension;
+  const baseScale = Math.min(1, maxDimension / Math.max(naturalWidth, naturalHeight));
+
+  let bestCandidate: string | null = null;
+  for (const scaleFactor of [1, 0.75]) {
+    const width = Math.max(1, Math.round(naturalWidth * baseScale * scaleFactor));
+    const height = Math.max(1, Math.round(naturalHeight * baseScale * scaleFactor));
+
+    for (const mimeType of ["image/webp", "image/jpeg"] as const) {
+      let encoderSupported = true;
+      for (const quality of [0.82, 0.72, 0.6, 0.48]) {
+        const candidate = renderCanvasDataUrl(img, width, height, mimeType, quality);
+        if (!candidate) {
+          encoderSupported = false;
+          break;
+        }
+        if (!bestCandidate || candidate.length < bestCandidate.length) {
+          bestCandidate = candidate;
+        }
+        if (candidate.length <= maxDataUrlChars) {
+          return candidate;
+        }
+      }
+      if (!encoderSupported) continue;
+      // Stop after trying the primary supported format at all qualities if it's already smaller
+      if (bestCandidate && bestCandidate.length <= maxDataUrlChars) {
+        return bestCandidate;
+      }
+    }
+  }
+
+  if (bestCandidate && bestCandidate.length < dataUrl.length) {
+    return bestCandidate;
+  }
+  return dataUrl;
+}
+
 function hasMeaningfulDesignData(dData: unknown): boolean {
   if (!dData || typeof dData !== "object") return false;
   const record = dData as Record<string, unknown>;
@@ -171,10 +299,11 @@ export default function DesignPhase({
   });
   const [designDecisions, setDesignDecisions] = useState("");
 
-  // Save Progress State
+  // Save Progress & Upload State
   const [isSaved, setIsSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [uploadingSketchId, setUploadingSketchId] = useState<string | null>(null);
   const isSavingRef = useRef(false);
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -315,40 +444,90 @@ export default function DesignPhase({
     setIsSaving(true);
     setSaveError(null);
 
-    const payload = {
-      productGoal,
-      selectedUsers,
-      userImportance,
-      v1Features,
-      screens,
-      journeySteps,
-      sketches,
-      designDecisions,
-    };
-
-    if (storageKey) {
-      try {
-        localStorage.setItem(storageKey, JSON.stringify({ problemId: pid, userId: effectiveUserId, ...payload }));
-      } catch {}
-    }
-
     try {
+      // Only pause to compress when an oversized inline data:image draft exists
+      // (preserving synchronous POST dispatch on the normal fast path).
+      let effectiveSketches = sketches;
+      const hasOversizedSketch = sketches.some(
+        (sk) =>
+          Boolean(
+            sk.imageUrl &&
+              sk.imageUrl.startsWith("data:image/") &&
+              sk.imageUrl.length > MAX_SKETCH_DATA_URL_CHARS
+          )
+      );
+      if (hasOversizedSketch) {
+        let sketchesChanged = false;
+        const normalizedSketches = await Promise.all(
+          sketches.map(async (sk) => {
+            if (
+              sk.imageUrl &&
+              sk.imageUrl.startsWith("data:image/") &&
+              sk.imageUrl.length > MAX_SKETCH_DATA_URL_CHARS
+            ) {
+              try {
+                const compressed = await compressImageDataUrl(sk.imageUrl);
+                if (compressed !== sk.imageUrl) {
+                  sketchesChanged = true;
+                  return { ...sk, imageUrl: compressed };
+                }
+              } catch {
+                // Keep existing sketch if browser cannot re-encode; payload size guard below checks total size.
+              }
+            }
+            return sk;
+          })
+        );
+        if (sketchesChanged) {
+          effectiveSketches = normalizedSketches;
+          setSketches(normalizedSketches);
+        }
+      }
+
+      const payload = {
+        productGoal,
+        selectedUsers,
+        userImportance,
+        v1Features,
+        screens,
+        journeySteps,
+        sketches: effectiveSketches,
+        designDecisions,
+      };
+
+      if (storageKey) {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify({ problemId: pid, userId: effectiveUserId, ...payload }));
+        } catch {}
+      }
+
+      const requestBody = {
+        userId: effectiveUserId,
+        problemId: pid,
+        phase: "design",
+        data: payload,
+      };
+      const payloadBytes = estimateJsonPayloadBytes(requestBody);
+      if (payloadBytes > MAX_DESIGN_PAYLOAD_BYTES) {
+        const sizeMb = (payloadBytes / (1024 * 1024)).toFixed(1);
+        const message = `Your uploaded screen images are too large to save (${sizeMb} MB; max 3.5 MB). Please replace large photos with smaller PNG, JPG, or WebP screenshots and try again.`;
+        setSaveError(message);
+        return { ok: false, error: message };
+      }
+
       const res = await fetch("/api/journey/user-data", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          userId: effectiveUserId,
-          problemId: pid,
-          phase: "design",
-          data: payload,
-        }),
+        body: JSON.stringify(requestBody),
       });
 
       const json = await res.json().catch(() => null);
       if (!res.ok || json?.success !== true) {
         const message =
-          (json && typeof json.error === "string" && json.error.trim()) ||
-          `Unable to save your design (HTTP ${res.status}). Your draft is saved locally — please try again.`;
+          res.status === 413
+            ? "Your uploaded screen images exceed the server upload limit (HTTP 413). Your draft is saved locally — please replace large images with smaller screenshots and try again."
+            : (json && typeof json.error === "string" && json.error.trim()) ||
+              `Unable to save your design (HTTP ${res.status}). Your draft is saved locally — please try again.`;
         setSaveError(message);
         return { ok: false, error: message };
       }
@@ -475,15 +654,32 @@ export default function DesignPhase({
   };
 
   // Section 6: Sketches Actions
-  const handleImageUpload = (id: string, file: File) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const url = e.target?.result as string;
-      setSketches(
-        sketches.map((sk) => (sk.id === id ? { ...sk, imageUrl: url, drawLater: false } : sk))
+  const handleImageUpload = async (id: string, file: File) => {
+    const looksLikeImage =
+      file.type.startsWith("image/") ||
+      (!file.type && /\.(?:png|jpe?g|webp|gif|svg|bmp|avif)$/i.test(file.name));
+    if (!looksLikeImage) {
+      setSaveError("Please select a valid image file (PNG, JPG, or WebP).");
+      return;
+    }
+
+    setSaveError(null);
+    setUploadingSketchId(id);
+    try {
+      const rawUrl = await readFileAsDataUrl(file);
+      const optimizedUrl = await compressImageDataUrl(rawUrl);
+      setSketches((prev) =>
+        prev.map((sk) => (sk.id === id ? { ...sk, imageUrl: optimizedUrl, drawLater: false } : sk))
       );
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Could not upload this image. Please try a PNG, JPG, or WebP screenshot.";
+      setSaveError(message);
+    } finally {
+      setUploadingSketchId((current) => (current === id ? null : current));
+    }
   };
 
   const handleRemoveImage = (id: string) => {
@@ -1251,19 +1447,30 @@ export default function DesignPhase({
                     )}
 
                     <label className={`inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-xl border text-xs font-sans font-semibold cursor-pointer transition-all shadow-2xs ${
-                      hasImage
-                        ? "bg-white border-zinc-300 hover:bg-zinc-100 text-zinc-800"
-                        : "bg-teal-800 hover:bg-teal-700 border-teal-800 text-white"
+                      uploadingSketchId === sk.id
+                        ? "bg-zinc-100 border-zinc-200 text-zinc-500 cursor-wait"
+                        : hasImage
+                          ? "bg-white border-zinc-300 hover:bg-zinc-100 text-zinc-800"
+                          : "bg-teal-800 hover:bg-teal-700 border-teal-800 text-white"
                     }`}>
                       <Upload className="h-3.5 w-3.5" />
-                      <span>{hasImage ? "Replace Screen" : "Upload Screen"}</span>
+                      <span>
+                        {uploadingSketchId === sk.id
+                          ? "Optimizing..."
+                          : hasImage
+                            ? "Replace Screen"
+                            : "Upload Screen"}
+                      </span>
                       <input
                         type="file"
                         accept="image/*"
+                        disabled={uploadingSketchId === sk.id}
                         className="hidden"
                         onChange={(e) => {
-                          if (e.target.files && e.target.files[0]) {
-                            handleImageUpload(sk.id, e.target.files[0]);
+                          const selectedFile = e.target.files?.[0];
+                          e.currentTarget.value = "";
+                          if (selectedFile) {
+                            void handleImageUpload(sk.id, selectedFile);
                           }
                         }}
                       />
@@ -1465,14 +1672,20 @@ export default function DesignPhase({
           <button
             type="button"
             onClick={handleCompleteDesign}
-            disabled={!isAllValid || isSaving}
+            disabled={!isAllValid || isSaving || uploadingSketchId !== null}
             className={`inline-flex items-center gap-3 px-10 py-4 rounded-full font-semibold font-sans text-base transition-all shadow-md ${
-              isAllValid && !isSaving
+              isAllValid && !isSaving && uploadingSketchId === null
                 ? "bg-teal-800 hover:bg-teal-700 text-white cursor-pointer hover:shadow-lg hover:scale-105"
                 : "bg-zinc-200 text-zinc-400 cursor-not-allowed border border-zinc-300 shadow-none"
             }`}
           >
-            <span>{isSaving ? "Saving Design..." : "Continue to Planning →"}</span>
+            <span>
+              {uploadingSketchId !== null
+                ? "Optimizing Images..."
+                : isSaving
+                  ? "Saving Design..."
+                  : "Continue to Planning →"}
+            </span>
           </button>
         </footer>
       </div>
