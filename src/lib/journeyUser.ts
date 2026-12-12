@@ -47,3 +47,47 @@ export function getJourneyUserId(): string {
     return "default_user";
   }
 }
+
+/**
+ * Persist a journey phase payload to `/api/journey/user-data` and report
+ * explicit pass/fail status so UI callers never advance on a failed save.
+ */
+export async function saveJourneyPhaseData(params: {
+  userId: string;
+  problemId: string;
+  phase: string;
+  data: unknown;
+  fallbackError?: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch("/api/journey/user-data", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userId: params.userId,
+        problemId: params.problemId,
+        phase: params.phase,
+        data: params.data,
+      }),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || json?.success === false) {
+      return {
+        ok: false,
+        error:
+          json?.error ||
+          params.fallbackError ||
+          `Could not save your ${params.phase} progress (HTTP ${res.status}). Please try again.`,
+      };
+    }
+    return { ok: true };
+  } catch (err) {
+    console.warn(`[${params.phase}] Server save warning:`, err);
+    return {
+      ok: false,
+      error:
+        params.fallbackError ||
+        `Network error while saving your ${params.phase} progress. Please try again.`,
+    };
+  }
+}

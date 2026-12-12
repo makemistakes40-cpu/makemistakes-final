@@ -20,9 +20,16 @@ import { releaseReservation, reserveCredits, settleReservation } from "@/lib/nov
 import { reconcileAndGetWallet } from "@/lib/nova/allocationEngine";
 import { getEffectivePricingConfig } from "@/lib/nova/pricingConfig";
 import { routeModelForTier } from "@/lib/nova/modelRouter";
+import {
+  DEFAULT_OPENROUTER_APP_NAME,
+  extractAssistantMessageText,
+  getProviderConfigs,
+  type LlmProviderConfig,
+} from "@/lib/nova/providers";
 import { resolveAppBaseUrl } from "@/lib/security/appBaseUrl";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 type ChatMessage = { role: "user" | "assistant" | "system"; content: string };
 
@@ -62,75 +69,6 @@ export async function GET(req: Request) {
       { status }
     );
   }
-}
-
-interface LlmProviderConfig {
-  apiKey: string;
-  baseUrl: string;
-  model: string;
-  provider: "groq" | "groq_backup" | "gemini" | "openrouter" | "openai";
-}
-
-function getProviderConfigs(): LlmProviderConfig[] {
-  const configs: LlmProviderConfig[] = [];
-
-  const groqKey = process.env.GROQ_API_KEY || "";
-  const groqKey2 = process.env.GROQ_API_KEY_2 || "";
-  const geminiKey = process.env.GEMINI_API_KEY || "";
-  const openRouterKey = process.env.OPENROUTER_API_KEY || "";
-  const openAiKey = process.env.OPENAI_API_KEY || "";
-
-  // 1. Primary: Groq API Key 1
-  if (groqKey) {
-    configs.push({
-      apiKey: groqKey,
-      baseUrl: process.env.OPENAI_BASE_URL || "https://api.groq.com/openai/v1",
-      model: process.env.NOVA_MODEL || "qwen/qwen3.6-27b",
-      provider: "groq",
-    });
-  }
-
-  // 2. Secondary: Groq API Key 2
-  if (groqKey2) {
-    configs.push({
-      apiKey: groqKey2,
-      baseUrl: "https://api.groq.com/openai/v1",
-      model: process.env.NOVA_MODEL || "qwen/qwen3.6-27b",
-      provider: "groq_backup",
-    });
-  }
-
-  // 3. Tertiary: Google Gemini API (High-performance backup)
-  if (geminiKey) {
-    configs.push({
-      apiKey: geminiKey,
-      baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-      model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
-      provider: "gemini",
-    });
-  }
-
-  // 4. Quaternary: OpenRouter (Multi-Model Provider)
-  if (openRouterKey) {
-    configs.push({
-      apiKey: openRouterKey,
-      baseUrl: "https://openrouter.ai/api/v1",
-      model: process.env.OPENROUTER_MODEL || "openrouter/auto",
-      provider: "openrouter",
-    });
-  }
-
-  // 4. OpenAI Key (if present)
-  if (openAiKey && !openAiKey.startsWith("sk-or-")) {
-    configs.push({
-      apiKey: openAiKey,
-      baseUrl: "https://api.openai.com/v1",
-      model: "gpt-4o-mini",
-      provider: "openai",
-    });
-  }
-
-  return configs;
 }
 
 function compactPlanForPrompt(
@@ -807,6 +745,13 @@ export async function POST(req: Request) {
             : lastUser }]
           : []),
       ];
+      // Gemini OpenAI-compat requires at least one user turn alongside system messages.
+      if (!openaiMessages.some((m) => m.role === "user")) {
+        openaiMessages.push({
+          role: "user",
+          content: lastUser || "Help me with my current BuildOS mission.",
+        });
+      }
       let responseText = "";
       let responseMode: "llm" | "local" = "local";
       let responseProvider: LlmProviderConfig["provider"] | undefined;
@@ -826,7 +771,7 @@ export async function POST(req: Request) {
           };
           if (provider.provider === "openrouter") {
             headers["HTTP-Referer"] = process.env.OPENROUTER_SITE_URL || resolveAppBaseUrl(req);
-            headers["X-Title"] = process.env.OPENROUTER_APP_NAME || "MakeMistakes BuildOS Nova";
+            headers["X-Title"] = process.env.OPENROUTER_APP_NAME || DEFAULT_OPENROUTER_APP_NAME;
           }
 
           const controller = new AbortController();
@@ -847,7 +792,7 @@ export async function POST(req: Request) {
 
           if (res.ok) {
             const data = await res.json();
-            responseText = data?.choices?.[0]?.message?.content || "";
+            responseText = extractAssistantMessageText(data);
             if (responseText) {
               const finishReason = data?.choices?.[0]?.finish_reason;
               if (finishReason === "length") {

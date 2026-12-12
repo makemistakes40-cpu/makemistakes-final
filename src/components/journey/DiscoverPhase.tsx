@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 
 import { getProblemContent, ProblemData } from "@/lib/problemContent";
-import { getJourneyUserId } from "@/lib/journeyUser";
+import { getJourneyUserId, saveJourneyPhaseData } from "@/lib/journeyUser";
 
 interface DiscoverPhaseProps {
   onComplete: () => void;
@@ -39,6 +39,8 @@ export default function DiscoverPhase({
 
   const [userAnswers, setUserAnswers] = useState<Record<number, number>>({});
   const [isSaved, setIsSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [submissionState, setSubmissionState] = useState<{
     submitted: boolean;
     isAllCorrect: boolean;
@@ -90,18 +92,21 @@ export default function DiscoverPhase({
     };
   }, [pid, effectiveUserId]);
 
-  const persistData = (answers: Record<number, number>, completed: boolean, score: number) => {
-    if (!pid) return;
-    fetch("/api/journey/user-data", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        userId: effectiveUserId,
-        problemId: pid,
-        phase: "discover",
-        data: { quizAnswers: answers, completed, score },
-      }),
-    }).catch((err) => console.warn("[DiscoverPhase] Server save warning:", err));
+  const persistData = async (
+    answers: Record<number, number>,
+    completed: boolean,
+    score: number
+  ): Promise<boolean> => {
+    if (!pid) return false;
+    const result = await saveJourneyPhaseData({
+      userId: effectiveUserId,
+      problemId: pid,
+      phase: "discover",
+      data: { quizAnswers: answers, completed, score },
+      fallbackError: "Could not save your quiz answers. Please try again.",
+    });
+    setSaveError(result.ok ? null : result.error ?? null);
+    return result.ok;
   };
 
   const handleSelectOption = (questionId: number, optionIndex: number) => {
@@ -110,7 +115,7 @@ export default function DiscoverPhase({
       [questionId]: optionIndex,
     };
     setUserAnswers(updated);
-    persistData(updated, submissionState.isAllCorrect, submissionState.isAllCorrect ? 50 : 0);
+    void persistData(updated, submissionState.isAllCorrect, submissionState.isAllCorrect ? 50 : 0);
 
     if (submissionState.submitted && !submissionState.isAllCorrect) {
       setSubmissionState({
@@ -121,18 +126,30 @@ export default function DiscoverPhase({
     }
   };
 
-  const handleSaveProgress = () => {
-    persistData(userAnswers, submissionState.isAllCorrect, submissionState.isAllCorrect ? 50 : 0);
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 2500);
+  const handleSaveProgress = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+    try {
+      const ok = await persistData(
+        userAnswers,
+        submissionState.isAllCorrect,
+        submissionState.isAllCorrect ? 50 : 0
+      );
+      if (ok) {
+        setIsSaved(true);
+        setTimeout(() => setIsSaved(false), 2500);
+      }
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const allQuestionsAnswered = QUESTIONS.every(
     (q) => userAnswers[q.id] !== undefined
   );
 
-  const handleSubmit = () => {
-    if (!allQuestionsAnswered) return;
+  const handleSubmit = async () => {
+    if (!allQuestionsAnswered || isSaving) return;
 
     const incorrect: number[] = [];
     QUESTIONS.forEach((q) => {
@@ -147,15 +164,20 @@ export default function DiscoverPhase({
         isAllCorrect: true,
         incorrectQuestions: [],
       });
-      persistData(userAnswers, true, 50);
-      onComplete();
+      setIsSaving(true);
+      try {
+        const ok = await persistData(userAnswers, true, 50);
+        if (ok) onComplete();
+      } finally {
+        setIsSaving(false);
+      }
     } else {
       setSubmissionState({
         submitted: true,
         isAllCorrect: false,
         incorrectQuestions: incorrect,
       });
-      persistData(userAnswers, false, 0);
+      void persistData(userAnswers, false, 0);
     }
   };
 
@@ -457,16 +479,25 @@ export default function DiscoverPhase({
           </div>
         )}
 
+        {saveError && (
+          <div
+            role="alert"
+            className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 max-w-md w-full"
+          >
+            {saveError}
+          </div>
+        )}
+
         <button
-          onClick={handleSubmit}
-          disabled={!allQuestionsAnswered}
+          onClick={() => void handleSubmit()}
+          disabled={!allQuestionsAnswered || isSaving}
           className={`inline-flex items-center gap-3 px-10 py-4 rounded-full font-semibold font-sans text-base transition-all shadow-md ${
-            allQuestionsAnswered
+            allQuestionsAnswered && !isSaving
               ? "bg-teal-800 hover:bg-teal-700 text-white cursor-pointer hover:shadow-lg hover:scale-105"
               : "bg-zinc-200 text-zinc-400 cursor-not-allowed border border-zinc-300 shadow-none"
           }`}
         >
-          <span>Continue to Research →</span>
+          <span>{isSaving ? "Saving Progress..." : "Continue to Research →"}</span>
         </button>
 
         {!allQuestionsAnswered && (

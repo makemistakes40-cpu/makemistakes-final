@@ -4,13 +4,14 @@ import { getAuthenticatedIdentity } from "@/lib/security/sessionIdentity";
 import { requireOwnedWorkspace } from "@/lib/security/workspaceOwnership";
 import {
   extractMissingPrerequisitesFromError,
-  getPreparationState,
+  resolveEffectivePreparationState,
   resolvePrerequisiteRedirect,
   runProjectPreparation,
   type PreparationRecord,
 } from "@/lib/nova/preparation";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function message(error: string, status = 400) {
   return NextResponse.json({ ok: false, error }, { status });
@@ -51,7 +52,7 @@ export async function GET(req: Request) {
 
     const { userId } = await requireOwnedWorkspace(identity, problemId);
     const db = await getDb();
-    const record = await getPreparationState(db, userId, problemId);
+    const record = await resolveEffectivePreparationState(db, userId, problemId, identity.userIds);
 
     if (!record) {
       return NextResponse.json({
