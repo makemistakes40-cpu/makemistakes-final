@@ -308,7 +308,9 @@ export async function POST(req: Request) {
     if (phase === "plan" && didWritePersist) {
       try {
         const { runProjectPreparation } = await import("@/lib/nova/preparation");
-        const prep = await runProjectPreparation(db, targetUserId, problemId);
+        const prep = await runProjectPreparation(db, targetUserId, problemId, {
+          userIds: authIdentifiers,
+        });
         preparing = prep.state === "preparing" || prep.state === "ready";
       } catch (prepErr) {
         // Preparation failure must not roll back the journey save. The engine

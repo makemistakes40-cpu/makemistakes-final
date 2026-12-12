@@ -399,9 +399,9 @@ export default function JourneyRoadmapPage() {
                                       design: 3,
                                       plan: 4,
                                       build: 5,
-                                      test: 6,
+                                      test: 5,
                                       launch: 7,
-                                      improve: 8,
+                                      improve: 7,
                                     };
                                     const stepNum = phaseStepMap[phaseId] || 1;
                                     try {

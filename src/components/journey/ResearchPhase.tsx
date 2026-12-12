@@ -131,7 +131,7 @@ interface ResearchPhaseProps {
   userId?: string;
 }
 
-import { getJourneyUserId } from "@/lib/journeyUser";
+import { getJourneyUserId, saveJourneyPhaseData } from "@/lib/journeyUser";
 
 export default function ResearchPhase({
   onComplete,
@@ -156,6 +156,8 @@ export default function ResearchPhase({
     { id: string; type: "link" | "screenshot" | "note"; title: string }[]
   >([]);
   const [isSaved, setIsSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [showResourceInput, setShowResourceInput] = useState<
     "link" | "screenshot" | "note" | null
   >(null);
@@ -224,17 +226,17 @@ export default function ResearchPhase({
 
   const saveDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const persistData = (
+  const persistData = async (
     srcs: string[],
     ans: Record<string, string>,
     chk: typeof INITIAL_CHECKLIST,
     res: typeof attachedResources
-  ) => {
+  ): Promise<boolean> => {
     if (saveDebounceRef.current) {
       clearTimeout(saveDebounceRef.current);
       saveDebounceRef.current = null;
     }
-    if (!pid) return;
+    if (!pid) return false;
     const payload = {
       sources: srcs,
       answers: ans,
@@ -248,22 +250,40 @@ export default function ResearchPhase({
       } catch {}
     }
 
-    fetch("/api/journey/user-data", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        userId: effectiveUserId,
-        problemId: pid,
-        phase: "research",
-        data: payload,
-      }),
-    }).catch((err) => console.warn("[ResearchPhase] Server save warning:", err));
+    const result = await saveJourneyPhaseData({
+      userId: effectiveUserId,
+      problemId: pid,
+      phase: "research",
+      data: payload,
+      fallbackError: "Could not save your research progress. Please try again.",
+    });
+    setSaveError(result.ok ? null : result.error ?? null);
+    return result.ok;
   };
 
-  const handleSaveProgress = () => {
-    persistData(sources, answers, checklist, attachedResources);
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 2500);
+  const handleSaveProgress = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+    try {
+      const ok = await persistData(sources, answers, checklist, attachedResources);
+      if (ok) {
+        setIsSaved(true);
+        setTimeout(() => setIsSaved(false), 2500);
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleCompleteResearch = async () => {
+    if (!hasSources || isSaving) return;
+    setIsSaving(true);
+    try {
+      const ok = await persistData(sources, answers, checklist, attachedResources);
+      if (ok) onComplete();
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleAddOrUpdateSource = () => {
@@ -791,21 +811,26 @@ export default function ResearchPhase({
           </div>
         )}
 
+        {saveError && (
+          <div
+            role="alert"
+            className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 max-w-md w-full"
+          >
+            {saveError}
+          </div>
+        )}
+
         <button
           type="button"
-          onClick={() => {
-            if (!hasSources) return;
-            persistData(sources, answers, checklist, attachedResources);
-            onComplete();
-          }}
-          disabled={!hasSources}
+          onClick={() => void handleCompleteResearch()}
+          disabled={!hasSources || isSaving}
           className={`inline-flex items-center gap-3 px-10 py-4 rounded-full font-semibold font-sans text-base transition-all shadow-md ${
-            hasSources
+            hasSources && !isSaving
               ? "bg-teal-800 hover:bg-teal-700 text-white cursor-pointer hover:shadow-lg hover:scale-105"
               : "bg-zinc-200 text-zinc-400 cursor-not-allowed border border-zinc-300 shadow-none"
           }`}
         >
-          <span>Continue to Design →</span>
+          <span>{isSaving ? "Saving Progress..." : "Continue to Design →"}</span>
         </button>
 
         <p className="text-xs font-mono text-zinc-400">

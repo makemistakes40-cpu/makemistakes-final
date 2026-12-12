@@ -412,6 +412,81 @@ export async function getPreparationState(
   };
 }
 
+/**
+ * Reconciles a persisted `failed` preparation record caused by missing prerequisite
+ * phases against the live `user_journeys` document. If the student has since
+ * completed Step 1–4, clears the stale failure back to `pending` so BuildOS
+ * can proceed instead of bouncing back to an earlier phase.
+ */
+export async function resolveEffectivePreparationState(
+  db: Db,
+  userId: string,
+  problemId: string,
+  userIds?: string[]
+): Promise<PreparationRecord | null> {
+  const record = await getPreparationState(db, userId, problemId);
+  if (!record || record.state !== "failed") {
+    return record;
+  }
+
+  const recordedMissing =
+    record.missingPrerequisites && record.missingPrerequisites.length > 0
+      ? record.missingPrerequisites
+      : extractMissingPrerequisitesFromError(record.error);
+
+  if (recordedMissing.length === 0) {
+    return record;
+  }
+
+  const inputs = await readPreparationInputs(
+    db,
+    userId,
+    problemId,
+    undefined,
+    undefined,
+    userIds
+  );
+  const currentMissing = getMissingPrerequisitePhases(inputs);
+
+  if (currentMissing.length === 0) {
+    const cleared: PreparationRecord = {
+      ...record,
+      state: "pending",
+      planVersion: "",
+      error: null,
+      missingPrerequisites: [],
+      redirectStep: null,
+      phasesCovered: [],
+      missionCount: 0,
+      updatedAt: new Date(),
+    };
+    await persistPreparationRecord(db, cleared).catch(() => {});
+    return null;
+  }
+
+  const nextRedirect = resolvePrerequisiteRedirect(currentMissing);
+  const changed =
+    currentMissing.length !== recordedMissing.length ||
+    currentMissing.some((phase, idx) => phase !== recordedMissing[idx]) ||
+    nextRedirect !== record.redirectStep;
+
+  if (!changed) {
+    return record;
+  }
+
+  const updated: PreparationRecord = {
+    ...record,
+    missingPrerequisites: currentMissing,
+    redirectStep: nextRedirect,
+    error: !inputs
+      ? "No saved journey data was found for this project. Complete and save prerequisite phases (Discover, Research, Design, Plan) before initializing BuildOS."
+      : `Missing saved output for prerequisite phase(s): ${currentMissing.join(", ")}. Complete and save those prerequisite phases before initializing BuildOS.`,
+    updatedAt: new Date(),
+  };
+  await persistPreparationRecord(db, updated).catch(() => {});
+  return updated;
+}
+
 function makeStepId(index: number): string {
   return `step-${index + 1}`;
 }

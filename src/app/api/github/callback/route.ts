@@ -29,7 +29,7 @@ export async function GET(req: Request) {
         const cancelledState = await consumeGithubOAuthState(db, rawState, identity);
         if (cancelledState?.problemId) {
           return NextResponse.redirect(
-            `${appBaseUrl}/journey/${encodeURIComponent(cancelledState.problemId)}?step=7&githubError=${encodeURIComponent(oauthError)}`
+            `${appBaseUrl}/journey/${encodeURIComponent(cancelledState.problemId)}?step=6&githubError=${encodeURIComponent(oauthError)}`
           );
         }
       } catch {
@@ -132,7 +132,7 @@ export async function GET(req: Request) {
 
     // 4. Redirect back to GitHub Push Phase (Step 7) with connected status
     return NextResponse.redirect(
-      `${appBaseUrl}/journey/${encodeURIComponent(problemId)}?step=7&githubConnected=true&username=${encodeURIComponent(githubUsername)}`
+      `${appBaseUrl}/journey/${encodeURIComponent(problemId)}?step=6&githubConnected=true&username=${encodeURIComponent(githubUsername)}`
     );
   } catch (err: unknown) {
     console.error("[GitHub Callback] Account linking failed:", err);

@@ -366,11 +366,13 @@ export default function GenericProblemJourneyPage() {
 
   const userInitial = profile?.whoAreYouRole?.charAt(0)?.toUpperCase() ?? "N";
 
-  const nextStep = () => {
+  const nextStep = async () => {
     setPrerequisiteNotice(null);
+    // Invalidate initial mount snapshot so downstream phases (like BuildOS) fetch latest saved phases.
+    setServerUserData(null);
     if (currentStep === 7) {
-      // Phase 7 (Deploy) Complete — record completion and go straight to Portfolio Showcase
-      void handleCompleteJourney();
+      // Phase 7 (Deploy) Complete — persist journey completion before opening Portfolio Showcase
+      await handleCompleteJourney();
       setCurrentStep(8);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } else if (currentStep < 8) {
@@ -665,6 +667,7 @@ export default function GenericProblemJourneyPage() {
                   onBackToJourney={prevStep}
                   onGoToJourneyStep={(step, reason) => {
                     if (step >= 1 && step <= 7) {
+                      setServerUserData(null);
                       setPrerequisiteNotice(reason);
                       setCurrentStep(step as JourneyStep);
                       window.scrollTo({ top: 0, behavior: "smooth" });

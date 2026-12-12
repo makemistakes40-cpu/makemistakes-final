@@ -37,7 +37,7 @@ const INITIAL_CHECKLIST: DeploymentChecklistItem[] = [
   { id: "d5", text: "Ran sanity test on live URL", checked: false },
 ];
 
-import { getJourneyUserId } from "@/lib/journeyUser";
+import { getJourneyUserId, saveJourneyPhaseData } from "@/lib/journeyUser";
 
 export default function DeployPhase({
   onComplete,
@@ -77,6 +77,8 @@ export default function DeployPhase({
 
   // Save Progress State
   const [isSaved, setIsSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Load from Server API + localStorage fallback
   useEffect(() => {
@@ -164,8 +166,8 @@ export default function DeployPhase({
     };
   }, [pid, effectiveUserId, storageKey]);
 
-  const persistData = () => {
-    if (!pid) return;
+  const persistData = async (): Promise<boolean> => {
+    if (!pid) return false;
     const payload = {
       githubRepoUrl,
       defaultBranch,
@@ -189,22 +191,40 @@ export default function DeployPhase({
       } catch {}
     }
 
-    fetch("/api/journey/user-data", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        userId: effectiveUserId,
-        problemId: pid,
-        phase: "deploy",
-        data: payload,
-      }),
-    }).catch((err) => console.warn("[DeployPhase] Server save warning:", err));
+    const result = await saveJourneyPhaseData({
+      userId: effectiveUserId,
+      problemId: pid,
+      phase: "deploy",
+      data: payload,
+      fallbackError: "Could not save your deployment details. Please try again.",
+    });
+    setSaveError(result.ok ? null : result.error ?? null);
+    return result.ok;
   };
 
-  const handleSaveProgress = () => {
-    persistData();
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 2500);
+  const handleSaveProgress = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+    try {
+      const ok = await persistData();
+      if (ok) {
+        setIsSaved(true);
+        setTimeout(() => setIsSaved(false), 2500);
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleCompleteDeploy = async () => {
+    if (!isAllValid || isSaving) return;
+    setIsSaving(true);
+    try {
+      const ok = await persistData();
+      if (ok) onComplete();
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const toggleChecklistItem = (id: string) => {
@@ -673,6 +693,15 @@ export default function DeployPhase({
       {/* ============================================================ */}
       {/* BOTTOM VALIDATION & ACTION BAR                               */}
       {/* ============================================================ */}
+      {saveError && (
+        <div
+          role="alert"
+          className="mb-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900"
+        >
+          {saveError}
+        </div>
+      )}
+
       <footer className="p-4 sm:p-5 rounded-2xl bg-emerald-50/50 border border-emerald-200/80 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="h-9 w-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
@@ -685,19 +714,15 @@ export default function DeployPhase({
 
         <button
           type="button"
-          onClick={() => {
-            if (!isAllValid) return;
-            persistData();
-            onComplete();
-          }}
-          disabled={!isAllValid}
+          onClick={() => void handleCompleteDeploy()}
+          disabled={!isAllValid || isSaving}
           className={`inline-flex items-center gap-3 px-8 py-3.5 rounded-full font-semibold font-sans text-sm transition-all shadow-md shrink-0 ${
-            isAllValid
+            isAllValid && !isSaving
               ? "bg-teal-800 hover:bg-teal-700 text-white cursor-pointer hover:shadow-lg hover:scale-105"
               : "bg-zinc-200 text-zinc-400 cursor-not-allowed border border-zinc-300 shadow-none"
           }`}
         >
-          <span>Complete &amp; View Portfolio →</span>
+          <span>{isSaving ? "Saving & Completing..." : "Complete & View Portfolio →"}</span>
         </button>
       </footer>
     </div>

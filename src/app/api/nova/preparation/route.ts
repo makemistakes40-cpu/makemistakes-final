@@ -4,7 +4,7 @@ import { getAuthenticatedIdentity } from "@/lib/security/sessionIdentity";
 import { requireOwnedWorkspace } from "@/lib/security/workspaceOwnership";
 import {
   extractMissingPrerequisitesFromError,
-  getPreparationState,
+  resolveEffectivePreparationState,
   resolvePrerequisiteRedirect,
   runProjectPreparation,
   type PreparationRecord,
@@ -51,7 +51,7 @@ export async function GET(req: Request) {
 
     const { userId } = await requireOwnedWorkspace(identity, problemId);
     const db = await getDb();
-    const record = await getPreparationState(db, userId, problemId);
+    const record = await resolveEffectivePreparationState(db, userId, problemId, identity.userIds);
 
     if (!record) {
       return NextResponse.json({

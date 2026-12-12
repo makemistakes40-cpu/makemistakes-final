@@ -6,6 +6,7 @@ import {
   getPreparationState,
   isPrerequisitePhaseComplete,
   prerequisitesReady,
+  resolveEffectivePreparationState,
   runProjectPreparation,
   validatePreparedPlan,
 } from "../../src/lib/nova/preparation.ts";
@@ -30,7 +31,11 @@ class FakeCollection {
       if (value && typeof value === "object") {
         if ("$exists" in value) return value.$exists ? actual !== undefined : actual === undefined;
         if ("$ne" in value) return actual !== value.$ne;
-        if ("$in" in value) return Array.isArray(actual) && actual.some((i) => value.$in.includes(i));
+        if ("$in" in value) {
+          return Array.isArray(actual)
+            ? actual.some((i) => value.$in.includes(i))
+            : value.$in.includes(actual);
+        }
       }
       if (Array.isArray(actual)) return actual.includes(value);
       return actual === value;
@@ -353,4 +358,66 @@ test("a successful generator transitions preparation to ready and unlocks the ro
     conversation.implementationPlan.currentStepId,
     conversation.implementationPlan.steps[0].id
   );
+});
+
+test("resolveEffectivePreparationState clears stale Design/Plan failure once prerequisites are completed", async () => {
+  const db = new FakeDb();
+  // 1. Preparation originally failed while Design & Plan were incomplete.
+  db.collection("user_journeys").documents.push(
+    completedJourney({ phases: { discover: { completed: true }, research: { sources: ["https://example.com"] }, design: null, plan: null } })
+  );
+  const failed = await runProjectPreparation(db, "student-a", "P000001");
+  assert.equal(failed.state, "failed");
+  assert.deepEqual(failed.missingPrerequisites, ["Design", "Plan"]);
+  assert.equal(failed.redirectStep, 3);
+
+  // 2. Student completes Step 3 (Design), leaving Step 4 (Plan) still incomplete -> redirect moves to Step 4.
+  db.collection("user_journeys").documents = [
+    completedJourney({
+      phases: {
+        discover: { completed: true },
+        research: { sources: ["https://example.com"] },
+        design: { productGoal: "Streamline pet boarding", v1Features: ["Search"] },
+        plan: null,
+      },
+    }),
+  ];
+  const partialState = await resolveEffectivePreparationState(db, "student-a", "P000001");
+  assert.equal(partialState?.state, "failed");
+  assert.deepEqual(partialState?.missingPrerequisites, ["Plan"]);
+  assert.equal(partialState?.redirectStep, 4);
+
+  // 3. Student completes Step 4 (Plan) under an alias email userId -> stale failure clears to null/pending.
+  db.collection("user_journeys").documents = [
+    completedJourney({ userId: "student@example.com", problemId: "P000001" }),
+  ];
+  const clearedState = await resolveEffectivePreparationState(
+    db,
+    "student-a",
+    "P000001",
+    ["student-a", "student@example.com"]
+  );
+  assert.equal(clearedState, null);
+  const persisted = await getPreparationState(db, "student-a", "P000001");
+  assert.equal(persisted?.state, "pending");
+  assert.deepEqual(persisted?.missingPrerequisites, []);
+
+  // 4. Subsequent runProjectPreparation succeeds cleanly without bouncing back to Step 3.
+  const ready = await runProjectPreparation(db, "student-a", "P000001", {
+    userIds: ["student-a", "student@example.com"],
+    generator: successGenerator(),
+  });
+  assert.equal(ready.state, "ready");
+});
+
+test("resolveEffectivePreparationState preserves non-prerequisite failures untouched", async () => {
+  const db = new FakeDb();
+  db.collection("user_journeys").documents.push(completedJourney());
+  const failed = await runProjectPreparation(db, "student-a", "P000001");
+  assert.equal(failed.state, "failed");
+  assert.deepEqual(failed.missingPrerequisites ?? [], []);
+
+  const resolved = await resolveEffectivePreparationState(db, "student-a", "P000001");
+  assert.equal(resolved?.state, "failed");
+  assert.equal(resolved?.error, failed.error);
 });
