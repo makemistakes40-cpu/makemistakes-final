@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   FileText,
   Lightbulb,
+  ListChecks,
   ListOrdered,
   Loader2,
   Package,
@@ -41,9 +42,9 @@ export interface NovaMissionWorkspaceProps {
 }
 
 const EVIDENCE_TYPES: Array<{ id: NovaStepEvidenceType; label: string; placeholder: string }> = [
+  { id: "notes", label: "Evidence notes", placeholder: "Describe what you built and how it meets the checklist above" },
   { id: "github", label: "GitHub commit", placeholder: "Commit SHA (7–40 hexadecimal characters)" },
   { id: "url", label: "Deployment URL", placeholder: "https://your-project.example" },
-  { id: "notes", label: "Evidence notes", placeholder: "Describe the evidence you are submitting" },
 ];
 
 function ReviewBadge({ status }: { status: NovaStepReviewStatus | "not_submitted" }) {
@@ -109,13 +110,15 @@ export default function NovaMissionWorkspace({
   const [draftsByStep, setDraftsByStep] = useState<
     Record<string, Partial<Record<NovaStepEvidenceType, string>>>
   >({});
-  const evidenceType = evidenceTypesByStep[step.id] || evidence?.type || "github";
+  const [summaryDraftsByStep, setSummaryDraftsByStep] = useState<Record<string, string>>({});
+  const evidenceType = evidenceTypesByStep[step.id] || evidence?.type || "notes";
   const stepDrafts = draftsByStep[step.id] || {};
   const values: Record<NovaStepEvidenceType, string> = {
     github: stepDrafts.github ?? (evidence?.type === "github" ? evidence.value : ""),
     url: stepDrafts.url ?? (evidence?.type === "url" ? evidence.value : ""),
     notes: stepDrafts.notes ?? (evidence?.type === "notes" ? evidence.value : ""),
   };
+  const referenceSummary = summaryDraftsByStep[step.id] ?? "";
   const phase = getProductPhase(step.phase);
   const phaseNumber = phase ? PRODUCT_PHASES.findIndex((candidate) => candidate.id === phase.id) + 1 : null;
   const missionStatus = getMissionStatus(plan, step);
@@ -133,7 +136,43 @@ export default function NovaMissionWorkspace({
 
   const selectedEvidenceType = EVIDENCE_TYPES.find((type) => type.id === evidenceType) || EVIDENCE_TYPES[0];
   const evidenceValue = values[evidenceType].trim();
-  const canSubmit = Boolean(evidenceValue) && !busy;
+  const trimmedSummary = referenceSummary.trim();
+  const needsReferenceSummary = evidenceType === "github" || evidenceType === "url";
+  const isSubmittingOrReviewing = Boolean(busy || reviewBusy);
+  const canSubmit =
+    Boolean(evidenceValue) &&
+    (!needsReferenceSummary || Boolean(trimmedSummary)) &&
+    !isSubmittingOrReviewing;
+
+  const insertChecklistTemplate = () => {
+    const criteria = step.acceptanceCriteria.filter(Boolean);
+    const template = criteria.length
+      ? criteria.map((criterion) => `- ${criterion}: Implemented and verified`).join("\n")
+      : `Completed "${step.title}" and verified the implementation.`;
+    setDraftsByStep((previous) => {
+      const existing = (previous[step.id]?.notes ?? values.notes ?? "").trim();
+      return {
+        ...previous,
+        [step.id]: {
+          ...previous[step.id],
+          notes: existing ? `${existing}\n${template}` : template,
+        },
+      };
+    });
+  };
+
+  const handleOneClickSubmitAndReview = () => {
+    if (!canSubmit) return;
+    if (needsReferenceSummary) {
+      const label = evidenceType === "github" ? "GitHub commit" : "Deployment URL";
+      onSubmit(step.id, {
+        type: "notes",
+        value: `${label}: ${evidenceValue}\n\n${trimmedSummary}`,
+      });
+      return;
+    }
+    onSubmit(step.id, { type: evidenceType, value: evidenceValue });
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-y-auto bg-white">
@@ -264,26 +303,39 @@ export default function NovaMissionWorkspace({
             <ReviewBadge status={evidence?.reviewStatus || "not_submitted"} />
           </div>
           <p className="mt-2 text-[12px] leading-5 text-zinc-600">
-            Submit one evidence item for this mission. Evidence is recorded as submitted; it is not an approval by itself.
+            Describe what you built or attach a commit/URL with verification notes. Nova reviews your submission immediately and unlocks the next mission on approval.
           </p>
 
-          <div className="mt-4 flex flex-wrap gap-1.5" role="tablist" aria-label="Submission evidence type">
-            {EVIDENCE_TYPES.map(({ id, label }) => (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Submission evidence type">
+              {EVIDENCE_TYPES.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={evidenceType === id}
+                  onClick={() => setEvidenceTypesByStep((previous) => ({ ...previous, [step.id]: id }))}
+                  className={`rounded-md px-3 py-2 text-[11px] font-medium transition-colors ${
+                    evidenceType === id
+                      ? "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200"
+                      : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {evidenceType === "notes" && step.acceptanceCriteria.length > 0 && (
               <button
-                key={id}
                 type="button"
-                role="tab"
-                aria-selected={evidenceType === id}
-                onClick={() => setEvidenceTypesByStep((previous) => ({ ...previous, [step.id]: id }))}
-                className={`rounded-md px-3 py-2 text-[11px] font-medium transition-colors ${
-                  evidenceType === id
-                    ? "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200"
-                    : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900"
-                }`}
+                onClick={insertChecklistTemplate}
+                className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
               >
-                {label}
+                <ListChecks className="h-3.5 w-3.5 text-emerald-600" />
+                Use checklist template
               </button>
-            ))}
+            )}
           </div>
 
           {evidenceType === "notes" ? (
@@ -296,31 +348,47 @@ export default function NovaMissionWorkspace({
               }))}
               aria-label={selectedEvidenceType.label}
               placeholder={selectedEvidenceType.placeholder}
-              rows={3}
+              rows={4}
               className="mt-3 w-full resize-y rounded-md border border-zinc-300 bg-white px-3 py-2.5 text-[12px] leading-5 text-zinc-800 outline-none placeholder:text-zinc-400 focus:border-emerald-500"
             />
           ) : (
-            <input
-              value={values[evidenceType]}
-              onChange={(event) => setDraftsByStep((previous) => ({
-                ...previous,
-                [step.id]: { ...previous[step.id], [evidenceType]: event.target.value },
-              }))}
-              aria-label={selectedEvidenceType.label}
-              placeholder={selectedEvidenceType.placeholder}
-              type={evidenceType === "url" ? "url" : "text"}
-              className="mt-3 w-full rounded-md border border-zinc-300 bg-white px-3 py-2.5 font-mono text-[12px] text-zinc-800 outline-none placeholder:text-zinc-400 focus:border-emerald-500"
-            />
+            <div className="mt-3 space-y-2.5">
+              <input
+                value={values[evidenceType]}
+                onChange={(event) => setDraftsByStep((previous) => ({
+                  ...previous,
+                  [step.id]: { ...previous[step.id], [evidenceType]: event.target.value },
+                }))}
+                aria-label={selectedEvidenceType.label}
+                placeholder={selectedEvidenceType.placeholder}
+                type={evidenceType === "url" ? "url" : "text"}
+                className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2.5 font-mono text-[12px] text-zinc-800 outline-none placeholder:text-zinc-400 focus:border-emerald-500"
+              />
+              <textarea
+                value={referenceSummary}
+                maxLength={2000}
+                onChange={(event) =>
+                  setSummaryDraftsByStep((previous) => ({
+                    ...previous,
+                    [step.id]: event.target.value,
+                  }))
+                }
+                aria-label="Verification notes"
+                placeholder="Briefly describe what this commit/URL implements for each acceptance criterion above (required so Nova can verify it)"
+                rows={3}
+                className="w-full resize-y rounded-md border border-zinc-300 bg-white px-3 py-2.5 text-[12px] leading-5 text-zinc-800 outline-none placeholder:text-zinc-400 focus:border-emerald-500"
+              />
+            </div>
           )}
 
           <button
             type="button"
-            onClick={() => onSubmit(step.id, { type: evidenceType, value: evidenceValue })}
+            onClick={handleOneClickSubmitAndReview}
             disabled={!canSubmit}
             className="mt-3 inline-flex items-center gap-2 rounded-md bg-emerald-600 px-4 py-2.5 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-45"
           >
-            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-            {busy ? "Submitting evidence…" : evidence ? "Update submission" : "Submit evidence"}
+            {isSubmittingOrReviewing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+            {isSubmittingOrReviewing ? "Submitting & reviewing…" : evidence ? "Resubmit & Review" : "Submit & Review"}
           </button>
 
           {submissionError && (
@@ -334,9 +402,19 @@ export default function NovaMissionWorkspace({
               <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
                 Submitted <time dateTime={evidence.submittedAt}>{evidence.submittedAt}</time>
               </p>
-              <p className="mt-1 break-words font-mono text-[11px] text-zinc-800">{evidence.value}</p>
-              {evidence.feedback && <p className="mt-2 text-[11px] leading-5 text-zinc-600">{evidence.feedback}</p>}
-              {evidence.reviewStatus !== "approved" && evidence.reviewStatus !== "under_review" && (
+              <p className="mt-1 whitespace-pre-wrap break-words font-mono text-[11px] text-zinc-800">{evidence.value}</p>
+              {evidence.feedback && (
+                <p
+                  className={`mt-2 text-[11px] leading-5 ${
+                    evidence.reviewStatus === "approved"
+                      ? "font-medium text-emerald-700"
+                      : "text-amber-800"
+                  }`}
+                >
+                  {evidence.feedback}
+                </p>
+              )}
+              {evidence.reviewStatus === "submitted" && (
                 <button
                   type="button"
                   onClick={() => onReview(step.id)}

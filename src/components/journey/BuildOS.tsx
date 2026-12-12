@@ -13,6 +13,7 @@ import {
   Pencil,
   Trash2,
   AlertTriangle,
+  Lock,
   Send,
   Sparkles,
   PanelLeftClose,
@@ -1517,17 +1518,141 @@ export default function BuildOS({ problemId, productName: propName, problemData,
     }
   };
 
+  const persistBuildPhaseCompleted = useCallback(
+    async (completedMissions: number, totalMissions: number) => {
+      try {
+        const effectiveUid = propUserId || userId || getJourneyUserId();
+        await fetch("/api/journey/user-data", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: effectiveUid,
+            problemId,
+            phase: "build",
+            data: {
+              status: "completed",
+              completed: true,
+              completedMissions,
+              totalMissions,
+            },
+          }),
+        });
+      } catch (err) {
+        console.warn("[BuildOS] Could not persist Build phase completion:", err);
+      }
+    },
+    [problemId, propUserId, userId]
+  );
+
+  const runStepReview = useCallback(
+    async (stepId: string) => {
+      if (!activeNovaConversationId) {
+        setSubmissionError("Nova's conversation is not ready yet. Try again in a moment.");
+        return;
+      }
+      setReviewingStepId(stepId);
+      try {
+        const response = await fetch("/api/nova/review", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            problemId,
+            conversationId: activeNovaConversationId,
+            stepId,
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok || !data?.ok) {
+          throw new Error(data?.error || "Could not review your submission.");
+        }
+        if (data.implementationPlan && Array.isArray(data.implementationPlan.steps)) {
+          // The plan returned by the review route is the Part 4 engine's output
+          // (mission completed, next mission unlocked). Set it directly, then
+          // refresh authoritative progress from the backend.
+          const updatedPlan = data.implementationPlan as NovaImplementationPlan;
+          setImplementationPlan(updatedPlan);
+          let nextStepId = updatedPlan.currentStepId || stepId;
+          const progress = await fetchAuthoritativeProgress(problemId);
+          if (progress.activeMissionId) {
+            nextStepId = progress.activeMissionId;
+          }
+          setActivePlanStepId(nextStepId);
+
+          const totalCount = updatedPlan.steps.length;
+          const completedCount = updatedPlan.steps.filter((s) => s.status === "completed").length;
+          const nextStep = updatedPlan.steps.find((s) => s.id === nextStepId);
+
+          if (totalCount > 0 && completedCount === totalCount) {
+            void persistBuildPhaseCompleted(completedCount, totalCount);
+            shouldAutoScrollChatRef.current = true;
+            setNovaMessages((prev) => [
+              ...prev,
+              {
+                role: "assistant",
+                content: `### All Missions Approved (${completedCount}/${totalCount})\n\nYou have completed every mission in BuildOS. Click **Continue** in the top-right header to move to **Push to GitHub**.`,
+              },
+            ]);
+          } else if (nextStep && nextStepId !== stepId) {
+            shouldAutoScrollChatRef.current = true;
+            setNovaMessages((prev) => [
+              ...prev,
+              {
+                role: "assistant",
+                content: `### Mission Approved (${completedCount}/${totalCount})\n\nMoving to your next mission: **${nextStep.title}**.`,
+              },
+            ]);
+          }
+        } else if (data.reviewStatus) {
+          // Non-approving verdicts update the step's evidence status/feedback directly
+          // and post the deterministic review feedback locally without spending AI credits.
+          const reviewStatus = data.reviewStatus as NovaImplementationStep["evidence"] extends infer E
+            ? E extends { reviewStatus?: infer S }
+              ? S
+              : never
+            : never;
+          const feedbackText = typeof data.feedback === "string" ? data.feedback : "Review completed — additional evidence is needed.";
+          setImplementationPlan((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  steps: prev.steps.map((s) =>
+                    s.id === stepId && s.evidence
+                      ? { ...s, evidence: { ...s.evidence, reviewStatus, feedback: feedbackText } }
+                      : s
+                  ),
+                }
+              : prev
+          );
+          const missingList = Array.isArray(data.missingCriteria) && data.missingCriteria.length > 0
+            ? `\n\n**Missing criteria:**\n${data.missingCriteria.map((c: string) => `- ${c}`).join("\n")}`
+            : "";
+          shouldAutoScrollChatRef.current = true;
+          setNovaMessages((prev) => [
+            ...prev,
+            { role: "assistant", content: `### Review Feedback\n\n${feedbackText}${missingList}` },
+          ]);
+        }
+      } catch (error) {
+        setSubmissionError(error instanceof Error ? error.message : "Could not review evidence. Check your connection and try again.");
+      } finally {
+        setReviewingStepId(null);
+      }
+    },
+    [activeNovaConversationId, problemId, persistBuildPhaseCompleted]
+  );
+
   const handleSubmitStepEvidence = async (
     stepId: string,
     evidence: { type: NovaStepEvidenceType; value: string }
   ) => {
-    if (submittingStepId) return;
+    if (submittingStepId || reviewingStepId) return;
     if (!activeNovaConversationId) {
       setSubmissionError("Nova's conversation is not ready yet. Try again in a moment.");
       return;
     }
     setSubmissionError(null);
     setSubmittingStepId(stepId);
+    let submittedOk = false;
     try {
       const response = await fetch("/api/nova/submission", {
         method: "POST",
@@ -1550,80 +1675,22 @@ export default function BuildOS({ problemId, productName: propName, problemData,
       }
       setImplementationPlan(selectFirstIncompleteUnlockedStep(data.implementationPlan));
       setActivePlanStepId(stepId);
+      submittedOk = true;
     } catch (error) {
       setSubmissionError(error instanceof Error ? error.message : "Could not submit evidence. Check your connection and try again.");
     } finally {
       setSubmittingStepId(null);
     }
+
+    if (submittedOk) {
+      await runStepReview(stepId);
+    }
   };
 
   const handleReviewStep = async (stepId: string) => {
-    if (reviewingStepId) return;
-    if (!activeNovaConversationId) {
-      setSubmissionError("Nova's conversation is not ready yet. Try again in a moment.");
-      return;
-    }
+    if (reviewingStepId || submittingStepId) return;
     setSubmissionError(null);
-    setReviewingStepId(stepId);
-    try {
-      const response = await fetch("/api/nova/review", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          problemId,
-          conversationId: activeNovaConversationId,
-          stepId,
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok || !data?.ok) {
-        throw new Error(data?.error || "Could not review your submission.");
-      }
-      if (data.implementationPlan && Array.isArray(data.implementationPlan.steps)) {
-        // The plan returned by the review route is the Part 4 engine's output
-        // (mission completed, next mission unlocked). Set it directly, then
-        // refresh authoritative progress from the backend.
-        setImplementationPlan(data.implementationPlan);
-        setActivePlanStepId(data.implementationPlan.currentStepId || stepId);
-        const progress = await fetchAuthoritativeProgress(problemId);
-        if (progress.activeMissionId) {
-          setActivePlanStepId(progress.activeMissionId);
-        }
-      } else if (data.reviewStatus) {
-        // Non-approving verdicts update the step's evidence status/feedback directly
-        // and post the deterministic review feedback locally without spending AI credits.
-        const reviewStatus = data.reviewStatus as NovaImplementationStep["evidence"] extends infer E
-          ? E extends { reviewStatus?: infer S }
-            ? S
-            : never
-          : never;
-        const feedbackText = typeof data.feedback === "string" ? data.feedback : "Review completed — additional evidence is needed.";
-        setImplementationPlan((prev) =>
-          prev
-            ? {
-                ...prev,
-                steps: prev.steps.map((s) =>
-                  s.id === stepId && s.evidence
-                    ? { ...s, evidence: { ...s.evidence, reviewStatus, feedback: feedbackText } }
-                    : s
-                ),
-              }
-            : prev
-        );
-        const missingList = Array.isArray(data.missingCriteria) && data.missingCriteria.length > 0
-          ? `\n\n**Missing criteria:**\n${data.missingCriteria.map((c: string) => `- ${c}`).join("\n")}`
-          : "";
-        shouldAutoScrollChatRef.current = true;
-        setNovaMessages((prev) => [
-          ...prev,
-          { role: "assistant", content: `### Review Feedback\n\n${feedbackText}${missingList}` },
-        ]);
-      }
-    } catch (error) {
-      setSubmissionError(error instanceof Error ? error.message : "Could not review evidence. Check your connection and try again.");
-    } finally {
-      setReviewingStepId(null);
-    }
+    await runStepReview(stepId);
   };
 
   const rejectNovaProposal = (filePath: string, proposalId: string) => {
@@ -1941,17 +2008,50 @@ export default function BuildOS({ problemId, productName: propName, problemData,
         </div>
 
         <div className="flex shrink-0 items-center justify-end">
-          {onComplete && (
-            <button
-              type="button"
-              onClick={onComplete}
-              aria-label="Continue to the next journey phase"
-              className="inline-flex items-center rounded border border-zinc-300 px-2 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 sm:px-2.5"
-            >
-              <span className="hidden min-[480px]:inline">Continue</span>
-              <span className="min-[480px]:hidden">→</span>
-            </button>
-          )}
+          {onComplete && (() => {
+            const totalPlanMissions = implementationPlan?.steps?.length ?? 0;
+            const completedPlanMissions =
+              implementationPlan?.steps?.filter((step) => step.status === "completed").length ?? 0;
+            const allMissionsCompleted =
+              planInitializationState === "ready" &&
+              totalPlanMissions > 0 &&
+              completedPlanMissions === totalPlanMissions;
+
+            return (
+              <button
+                type="button"
+                disabled={!allMissionsCompleted}
+                onClick={() => {
+                  if (!allMissionsCompleted) return;
+                  void persistBuildPhaseCompleted(completedPlanMissions, totalPlanMissions);
+                  onComplete();
+                }}
+                title={
+                  allMissionsCompleted
+                    ? "All missions approved — continue to Push to GitHub"
+                    : `Complete and approve all missions (${completedPlanMissions}/${totalPlanMissions}) to unlock Continue`
+                }
+                aria-label={
+                  allMissionsCompleted
+                    ? "Continue to the next journey phase"
+                    : `Complete all BuildOS missions to continue (${completedPlanMissions} of ${totalPlanMissions} completed)`
+                }
+                className={`inline-flex items-center gap-1.5 rounded px-2 py-1.5 text-[11px] font-medium transition-colors sm:px-2.5 ${
+                  allMissionsCompleted
+                    ? "border border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+                    : "border border-zinc-200 bg-zinc-100 text-zinc-400 cursor-not-allowed"
+                }`}
+              >
+                {!allMissionsCompleted && <Lock className="h-3 w-3 shrink-0" />}
+                <span className="hidden min-[480px]:inline">
+                  {allMissionsCompleted
+                    ? "Continue"
+                    : `Continue (${completedPlanMissions}/${totalPlanMissions})`}
+                </span>
+                <span className="min-[480px]:hidden">{allMissionsCompleted ? "→" : `${completedPlanMissions}/${totalPlanMissions}`}</span>
+              </button>
+            );
+          })()}
         </div>
       </header>
 
