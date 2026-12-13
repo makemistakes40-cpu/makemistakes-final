@@ -64,6 +64,13 @@ export const PROFESSIONAL_ROLES = [
 
 export type ProfessionalRole = (typeof PROFESSIONAL_ROLES)[number] | string;
 
+export type NovaMissionTaskGuide = {
+  title: string;
+  beginnerExplanation: string;
+  howToSteps: string[];
+  example: string;
+};
+
 export type NovaImplementationStep = {
   id: string;
   title: string;
@@ -71,6 +78,8 @@ export type NovaImplementationStep = {
   technicalObjective: string;
   relevantFiles: string[];
   proposedChanges: string[];
+  /** Optional beginner-friendly task guides paired with proposedChanges. */
+  taskGuides?: NovaMissionTaskGuide[];
   dependsOn: string[];
   acceptanceCriteria: string[];
   validationMethod: string;
@@ -196,9 +205,9 @@ export function parseNovaImplementationPlan(response: string): {
 
   const candidate = value as Record<string, unknown>;
   const rawSteps = Array.isArray(candidate.steps) ? candidate.steps : [];
-  if (rawSteps.length < 2 || rawSteps.length > 8) {
+  if (rawSteps.length < 2 || rawSteps.length > 21) {
     return {
-      message: response.replace(PLAN_BLOCK, "[Nova's structured plan must contain 2–8 missions.]").trim(),
+      message: response.replace(PLAN_BLOCK, "[Nova's structured plan must contain 2–21 missions.]").trim(),
       plan: null,
     };
   }
@@ -218,6 +227,24 @@ export function parseNovaImplementationPlan(response: string): {
     const role = boundedText(step.role, 60);
     const canonicalPhase = PLAN_PHASES.get(normalizePlanPhase(boundedText(step.phase, 80)));
     const deliverables = boundedList(step.deliverables, 6, 200);
+    const rawTaskGuides = Array.isArray(step.taskGuides) ? step.taskGuides.slice(0, 8) : [];
+    const taskGuides: NovaMissionTaskGuide[] = rawTaskGuides
+      .map((rawGuide, guideIdx) => {
+        if (!rawGuide || typeof rawGuide !== "object" || Array.isArray(rawGuide)) return null;
+        const g = rawGuide as Record<string, unknown>;
+        const gTitle = boundedText(g.title, 180) || proposedChanges[guideIdx] || "";
+        const beginnerExplanation = boundedText(g.beginnerExplanation, 500);
+        const howToSteps = boundedList(g.howToSteps, 5, 240);
+        const example = boundedText(g.example, 500);
+        if (!gTitle || !beginnerExplanation) return null;
+        return {
+          title: gTitle,
+          beginnerExplanation,
+          howToSteps,
+          example,
+        };
+      })
+      .filter((item): item is NovaMissionTaskGuide => item !== null);
     const rawSubmissionMethod = boundedText(step.submissionMethod, 60).toLowerCase();
     const submissionMethod = SUBMISSION_METHODS.get(rawSubmissionMethod) || "";
     if (
@@ -242,6 +269,7 @@ export function parseNovaImplementationPlan(response: string): {
       technicalObjective,
       relevantFiles: safeFiles(step.relevantFiles),
       proposedChanges,
+      ...(taskGuides.length > 0 ? { taskGuides } : {}),
       dependsOn: boundedList(step.dependsOn, 10, 40),
       acceptanceCriteria,
       validationMethod,

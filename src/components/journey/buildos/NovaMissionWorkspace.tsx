@@ -4,16 +4,21 @@ import React, { useState } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
+  BookOpen,
   Briefcase,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Circle,
   ClipboardCheck,
   FileText,
+  HelpCircle,
   Lightbulb,
   ListChecks,
   ListOrdered,
   Loader2,
   Package,
+  Sparkles,
   Target,
   Upload,
   Wrench,
@@ -26,13 +31,19 @@ import type {
   NovaStepReviewStatus,
 } from "@/lib/nova/implementationPlan";
 import { getMissionStatus, getProductPhase, PRODUCT_PHASES } from "@/components/journey/buildos/roadmap";
+import { explainDeliverableForBeginner, resolveTaskGuide } from "@/lib/nova/beginnerGuides";
 
 export interface NovaMissionWorkspaceProps {
   plan: NovaImplementationPlan;
   step: NovaImplementationStep;
   stepIndex: number;
   progressLabel: string;
+  productName?: string;
   evidence?: NovaStepEvidence;
+  focusedTaskIndex?: number | null;
+  completedTasks?: number[];
+  onToggleTaskComplete?: (stepId: string, taskIndex: number) => void;
+  onAskNovaExplain?: (promptText: string, step: NovaImplementationStep) => void;
   onSubmit: (stepId: string, evidence: { type: NovaStepEvidenceType; value: string }) => void;
   onReview: (stepId: string) => void;
   reviewBusy?: boolean;
@@ -99,7 +110,12 @@ export default function NovaMissionWorkspace({
   step,
   stepIndex,
   progressLabel,
+  productName = "your product",
   evidence,
+  focusedTaskIndex = null,
+  completedTasks,
+  onToggleTaskComplete,
+  onAskNovaExplain,
   onSubmit,
   onReview,
   reviewBusy,
@@ -111,6 +127,25 @@ export default function NovaMissionWorkspace({
     Record<string, Partial<Record<NovaStepEvidenceType, string>>>
   >({});
   const [summaryDraftsByStep, setSummaryDraftsByStep] = useState<Record<string, string>>({});
+  const [expandedTasksByStep, setExpandedTasksByStep] = useState<Record<string, Record<number, boolean>>>({});
+  const [localCompletedTasksByStep, setLocalCompletedTasksByStep] = useState<Record<string, number[]>>({});
+  const [expandedDeliverablesByStep, setExpandedDeliverablesByStep] = useState<Record<string, Record<number, boolean>>>({});
+  const resolvedCompletedTasks = completedTasks ?? localCompletedTasksByStep[step.id] ?? [];
+  const completedTaskSet = new Set(resolvedCompletedTasks);
+
+  const toggleTaskDone = (taskIndex: number) => {
+    if (onToggleTaskComplete) {
+      onToggleTaskComplete(step.id, taskIndex);
+      return;
+    }
+    setLocalCompletedTasksByStep((previous) => {
+      const current = previous[step.id] || [];
+      const next = current.includes(taskIndex)
+        ? current.filter((idx) => idx !== taskIndex)
+        : [...current, taskIndex];
+      return { ...previous, [step.id]: next };
+    });
+  };
   const evidenceType = evidenceTypesByStep[step.id] || evidence?.type || "notes";
   const stepDrafts = draftsByStep[step.id] || {};
   const values: Record<NovaStepEvidenceType, string> = {
@@ -229,11 +264,120 @@ export default function NovaMissionWorkspace({
             : "The saved plan does not assign a professional role. You are responsible for completing the objective and providing evidence of the work."}
         </MissionSection>
 
-        <MissionSection icon={ListOrdered} title="Execution guide">
+        <MissionSection icon={ListOrdered} title="Execution guide · expandable beginner tasks">
           {step.proposedChanges.length > 0 ? (
-            <ol className="list-decimal space-y-2 pl-5 marker:font-semibold marker:text-emerald-600">
-              {step.proposedChanges.map((instruction, index) => <li key={`${step.id}-guide-${index}`}>{instruction}</li>)}
-            </ol>
+            <div className="space-y-2.5">
+              <p className="text-[11px] text-zinc-500">
+                Click any task below to expand a beginner explanation, step-by-step instructions, and an example for {productName}.
+              </p>
+              <ol className="space-y-2">
+                {step.proposedChanges.map((instruction, index) => {
+                  const taskExpandedMap = expandedTasksByStep[step.id] || {};
+                  const isOpen =
+                    taskExpandedMap[index] ??
+                    (focusedTaskIndex !== null ? focusedTaskIndex === index : index === 0);
+                  const isDone = step.status === "completed" || completedTaskSet.has(index);
+                  const guide = resolveTaskGuide(step, instruction, index, productName);
+
+                  return (
+                    <li
+                      key={`${step.id}-guide-${index}`}
+                      className={`overflow-hidden rounded-lg border transition-colors ${
+                        isDone
+                          ? "border-emerald-200 bg-emerald-50/30"
+                          : isOpen
+                          ? "border-emerald-300 bg-white shadow-xs"
+                          : "border-zinc-200 bg-zinc-50/50 hover:border-zinc-300"
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5 px-3 py-2.5">
+                        <button
+                          type="button"
+                          onClick={() => toggleTaskDone(index)}
+                          aria-label={`Mark task ${index + 1} complete`}
+                          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors ${
+                            isDone
+                              ? "border-emerald-600 bg-emerald-600 text-white"
+                              : "border-zinc-300 bg-white text-zinc-500 hover:border-emerald-500"
+                          }`}
+                        >
+                          {isDone ? <Check className="h-3 w-3" /> : <span className="text-[10px] font-semibold">{index + 1}</span>}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedTasksByStep((previous) => ({
+                              ...previous,
+                              [step.id]: { ...(previous[step.id] || {}), [index]: !isOpen },
+                            }))
+                          }
+                          aria-expanded={isOpen}
+                          className="flex min-w-0 flex-1 items-start justify-between gap-2 text-left"
+                        >
+                          <span className={`text-[12px] font-medium leading-5 ${isDone ? "line-through text-zinc-500" : "text-zinc-900"}`}>
+                            {instruction}
+                          </span>
+                          <ChevronDown
+                            className={`mt-1 h-4 w-4 shrink-0 text-zinc-500 transition-transform ${
+                              isOpen ? "rotate-180" : ""
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      {isOpen && (
+                        <div className="border-t border-zinc-200/80 bg-zinc-50/70 px-4 py-3 text-[12px] leading-5 space-y-2.5">
+                          <div>
+                            <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                              <BookOpen className="h-3 w-3" />
+                              What this means (simple explanation)
+                            </p>
+                            <p className="mt-1 text-zinc-700">{guide.beginnerExplanation}</p>
+                          </div>
+
+                          {guide.howToSteps.length > 0 && (
+                            <div>
+                              <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                                How to do it step by step
+                              </p>
+                              <ul className="mt-1 list-disc space-y-1 pl-4 text-zinc-700">
+                                {guide.howToSteps.map((sub, subIdx) => (
+                                  <li key={`${step.id}-sub-${index}-${subIdx}`}>{sub}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+
+                          {guide.example && (
+                            <div className="rounded-md border border-emerald-200/80 bg-white px-3 py-2 text-[11px] text-zinc-700">
+                              <span className="font-semibold text-emerald-800">Example: </span>
+                              {guide.example}
+                            </div>
+                          )}
+
+                          {onAskNovaExplain && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onAskNovaExplain(
+                                  `I'm a beginner working on "${step.title}" for ${productName}. Please explain task ${index + 1} ("${instruction}") in simple layman terms with a short beginner example I can follow.`,
+                                  step
+                                )
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-emerald-800 transition-colors hover:bg-emerald-50"
+                            >
+                              <Sparkles className="h-3 w-3 text-emerald-600" />
+                              Ask Nova for a detailed walkthrough
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
           ) : step.validationMethod ? (
             <p>{step.validationMethod}</p>
           ) : (
@@ -279,15 +423,71 @@ export default function NovaMissionWorkspace({
           )}
         </MissionSection>
 
-        <MissionSection icon={Package} title="Deliverables">
+        <MissionSection icon={Package} title="Deliverables · click 'What is this?' if unfamiliar">
           {step.deliverables?.length ? (
-            <ul className="space-y-2">
-              {step.deliverables.map((deliverable, index) => (
-                <li key={`${step.id}-deliverable-${index}`} className="flex items-start gap-2.5">
-                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" />
-                  <span>{deliverable}</span>
-                </li>
-              ))}
+            <ul className="space-y-2.5">
+              {step.deliverables.map((deliverable, index) => {
+                const delivOpen = Boolean(expandedDeliverablesByStep[step.id]?.[index]);
+                const guide = explainDeliverableForBeginner(deliverable, step, productName);
+                return (
+                  <li
+                    key={`${step.id}-deliverable-${index}`}
+                    className="rounded-lg border border-zinc-200 bg-zinc-50/50 px-3 py-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" />
+                        <span className="font-medium text-zinc-800">{deliverable}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedDeliverablesByStep((previous) => ({
+                            ...previous,
+                            [step.id]: { ...(previous[step.id] || {}), [index]: !delivOpen },
+                          }))
+                        }
+                        aria-expanded={delivOpen}
+                        className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-white px-2.5 py-1 text-[10px] font-medium text-emerald-800 transition-colors hover:bg-emerald-50"
+                      >
+                        <HelpCircle className="h-3 w-3 text-emerald-600" />
+                        <span>{delivOpen ? "Hide guide" : "What is this?"}</span>
+                      </button>
+                    </div>
+
+                    {delivOpen && (
+                      <div className="mt-2.5 space-y-2 border-t border-zinc-200/80 pt-2.5 text-[12px] leading-5">
+                        <p className="text-zinc-700">{guide.plainMeaning}</p>
+                        <div className="rounded-md border border-emerald-200/80 bg-white px-3 py-2">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-800">
+                            {guide.templateTitle}
+                          </p>
+                          <ul className="mt-1 space-y-1 text-[11px] text-zinc-700">
+                            {guide.templateLines.map((line, lineIdx) => (
+                              <li key={`${step.id}-deliv-tpl-${index}-${lineIdx}`}>{line}</li>
+                            ))}
+                          </ul>
+                        </div>
+                        {onAskNovaExplain && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onAskNovaExplain(
+                                `I don't know what "${deliverable}" is yet. Can you explain it in very simple beginner terms and write a short sample outline tailored for ${productName}?`,
+                                step
+                              )
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-emerald-800 transition-colors hover:bg-emerald-50"
+                          >
+                            <Sparkles className="h-3 w-3 text-emerald-600" />
+                            Ask Nova for a tailored example
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <p className="text-zinc-500">No deliverables were specified in the saved plan.</p>

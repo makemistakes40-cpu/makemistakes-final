@@ -39,13 +39,13 @@ export function buildPlanMessages(inputs: PreparationInputs): Array<{ role: "sys
     : "";
 
   const systemContent = [
-    "You are Nova, the AI Product Lead for a student's BuildOS project.",
-    "Generate a concise, project-specific implementation plan covering all seven phases: Product Strategy, Product Design, Technical Architecture, Product Development, Quality & Security, Deployment & Operations, Product Launch & Improvement.",
+    "You are Nova, the AI Product Lead mentoring a first-time student builder in BuildOS.",
+    "Generate a clear, beginner-friendly implementation plan covering all seven phases: Product Strategy, Product Design, Technical Architecture, Product Development, Quality & Security, Deployment & Operations, Product Launch & Improvement.",
     "Return exactly one <NOVA_IMPLEMENTATION_PLAN>{JSON}</NOVA_IMPLEMENTATION_PLAN> block (without markdown code fences).",
-    "JSON fields: objective, existingFindings (string array), risks (string array), expectedOutcome, and steps (array of 7 complete ordered missions covering every one of the seven phases above).",
-    "Each mission must have non-empty values for: title, explanation, technicalObjective, relevantFiles (string array), proposedChanges (non-empty string array of execution steps), dependsOn (step IDs), acceptanceCriteria (non-empty string array), validationMethod, role, phase, deliverables (non-empty string array), submissionMethod (must be exactly one of: github, upload, url, screenshot).",
+    "JSON fields: objective, existingFindings (string array), risks (string array), expectedOutcome, and steps (array of 7–14 ordered missions—1 to 2 bite-sized missions per phase covering every one of the seven phases above).",
+    "Each mission must have non-empty values for: title, explanation, technicalObjective, relevantFiles (string array), proposedChanges (non-empty array of clear beginner execution tasks), taskGuides (array matching proposedChanges with { title, beginnerExplanation (explain any technical terms like PRD, schema, or API simply in 1-2 plain sentences), howToSteps (2-3 concrete steps), example (short starter example for this specific product) }), dependsOn (step IDs), acceptanceCriteria (non-empty string array), validationMethod, role, phase, deliverables (non-empty string array), submissionMethod (must be exactly one of: github, upload, url, screenshot).",
     "Every mission must have a professional role and a phase chosen from the seven phases above, and all seven phases must be represented.",
-    "Dependencies (dependsOn) must reference only earlier step IDs step-1 through step-8; step-1 must have dependsOn: [].",
+    "Dependencies (dependsOn) must reference only earlier step IDs step-1 through step-21; step-1 must have dependsOn: [].",
     "Never claim planned work is implemented. Do not generate code. Do not return conversational text instead of the structured block.",
   ].join("\n");
 

@@ -773,6 +773,16 @@ export default function BuildOS({ problemId, productName: propName, problemData,
   onGoToJourneyStepRef.current = onGoToJourneyStep;
   const [explorerTab, setExplorerTab] = useState<"files" | "roadmap">("roadmap");
   const [centerView, setCenterView] = useState<"overview" | "mission" | "file">("overview");
+  const [focusedTask, setFocusedTask] = useState<{ stepId: string; taskIndex: number } | null>(null);
+  const [completedTasksByStep, setCompletedTasksByStep] = useState<Record<string, number[]>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const raw = window.localStorage.getItem(`buildos_completed_tasks_${problemId}`);
+      return raw ? (JSON.parse(raw) as Record<string, number[]>) : {};
+    } catch {
+      return {};
+    }
+  });
   const [submittingStepId, setSubmittingStepId] = useState<string | null>(null);
   const [reviewingStepId, setReviewingStepId] = useState<string | null>(null);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
@@ -1884,6 +1894,43 @@ export default function BuildOS({ problemId, productName: propName, problemData,
     void sendNovaMessage(failedUser.content, undefined, linkedClientMessageId);
   };
 
+  const toggleTaskComplete = useCallback(
+    (stepId: string, taskIndex: number) => {
+      setCompletedTasksByStep((prev) => {
+        const existing = prev[stepId] || [];
+        const nextForStep = existing.includes(taskIndex)
+          ? existing.filter((idx) => idx !== taskIndex)
+          : [...existing, taskIndex];
+        const next = { ...prev, [stepId]: nextForStep };
+        if (typeof window !== "undefined") {
+          try {
+            window.localStorage.setItem(`buildos_completed_tasks_${problemId}`, JSON.stringify(next));
+          } catch {
+            // ignore storage errors
+          }
+        }
+        return next;
+      });
+    },
+    [problemId]
+  );
+
+  const selectPlanTask = useCallback(
+    (step: NovaImplementationStep, taskIndex: number) => {
+      setFocusedTask({ stepId: step.id, taskIndex });
+      selectPlanStep(step);
+    },
+    [selectPlanStep]
+  );
+
+  const askNovaBeginnerExplanation = (promptText: string, step: NovaImplementationStep) => {
+    if (!isDesktop) {
+      setMobileNovaPanelOpen(true);
+      setMobileExplorerOpen(false);
+    }
+    void sendNovaMessage(promptText, "UNDERSTAND", undefined, step);
+  };
+
   const askNovaAboutStep = useCallback((
     step: NovaImplementationStep,
     kind: "explain" | "next_actions" | "criteria"
@@ -2145,7 +2192,12 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                 <NovaImplementationRoadmap
                   plan={implementationPlan}
                   selectedStepId={currentImplementationStep?.id}
-                  onSelectStep={selectPlanStep}
+                  onSelectStep={(step) => {
+                    setFocusedTask(null);
+                    selectPlanStep(step);
+                  }}
+                  onSelectTask={selectPlanTask}
+                  completedTasksByStep={completedTasksByStep}
                 />
               ) : (
                 <>
@@ -2258,7 +2310,14 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                 step={currentImplementationStep}
                 stepIndex={implementationPlan.steps.findIndex((step) => step.id === currentImplementationStep.id)}
                 progressLabel={`${implementationPlan.steps.filter((step) => step.status === "completed").length}/${implementationPlan.steps.length}`}
+                productName={productName}
                 evidence={currentImplementationStep.evidence}
+                focusedTaskIndex={
+                  focusedTask?.stepId === currentImplementationStep.id ? focusedTask.taskIndex : null
+                }
+                completedTasks={completedTasksByStep[currentImplementationStep.id] || []}
+                onToggleTaskComplete={toggleTaskComplete}
+                onAskNovaExplain={askNovaBeginnerExplanation}
                 onSubmit={(stepId, evidence) => void handleSubmitStepEvidence(stepId, evidence)}
                 onReview={(stepId) => void handleReviewStep(stepId)}
                 reviewBusy={Boolean(reviewingStepId)}

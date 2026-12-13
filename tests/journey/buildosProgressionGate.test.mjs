@@ -13,6 +13,8 @@ const projectRoot = path.resolve(
 const require = createRequire(import.meta.url);
 
 const { reviewNovaStepEvidence } = await import("../../src/lib/nova/review.ts");
+const { parseNovaImplementationPlan } = await import("../../src/lib/nova/implementationPlan.ts");
+const { explainDeliverableForBeginner, resolveTaskGuide } = await import("../../src/lib/nova/beginnerGuides.ts");
 
 function transpileTsFile(filePath, customRequire) {
   const source = fs.readFileSync(filePath, "utf8");
@@ -472,6 +474,148 @@ test("BuildOS gates Continue until 100% missions are approved and performs one-c
 
     unlockedContinue.props.onClick();
     assert.equal(onCompleteCalls, 1, "Unlocked Continue must advance to Phase 6");
+  } finally {
+    mounted.cleanup();
+  }
+});
+
+test("parseNovaImplementationPlan supports up to 21 missions with optional taskGuides, and beginnerGuides explain PRD", () => {
+  const steps = Array.from({ length: 10 }, (_, idx) => ({
+    title: `Mission ${idx + 1}`,
+    explanation: "Clear beginner explanation",
+    technicalObjective: "Build step objective",
+    relevantFiles: ["docs/prd.md"],
+    proposedChanges: ["Write the PRD overview", "Define target personas"],
+    ...(idx === 0
+      ? {
+          taskGuides: [
+            {
+              title: "Write the PRD overview",
+              beginnerExplanation: "A PRD is a short 1-page note listing who uses the app and what it does.",
+              howToSteps: ["Write problem in 2 sentences", "List top 3 features"],
+              example: "RetailLink connects small shops to brands without middlemen.",
+            },
+          ],
+        }
+      : {}),
+    dependsOn: idx === 0 ? [] : [`step-${idx}`],
+    acceptanceCriteria: ["PRD completed"],
+    validationMethod: "Check PRD",
+    role: "Product Manager",
+    phase: [
+      "Product Strategy",
+      "Product Design",
+      "Technical Architecture",
+      "Product Development",
+      "Quality & Security",
+      "Deployment & Operations",
+      "Product Launch & Improvement",
+    ][idx % 7],
+    deliverables: ["Product Requirements Document (PRD)"],
+    submissionMethod: "upload",
+  }));
+
+  const parsed = parseNovaImplementationPlan(
+    `<NOVA_IMPLEMENTATION_PLAN>${JSON.stringify({ objective: "Multi-mission", steps })}</NOVA_IMPLEMENTATION_PLAN>`
+  );
+  assert.ok(parsed.plan, "10-mission plan across 7 phases should parse cleanly");
+  assert.equal(parsed.plan.steps.length, 10);
+  assert.equal(
+    parsed.plan.steps[0].taskGuides?.[0]?.beginnerExplanation,
+    "A PRD is a short 1-page note listing who uses the app and what it does."
+  );
+
+  const prdGuide = explainDeliverableForBeginner(
+    "Product Requirements Document (PRD)",
+    parsed.plan.steps[1],
+    "RetailLink"
+  );
+  assert.match(prdGuide.plainMeaning, /short 1-page note/i);
+  assert.ok(prdGuide.templateLines.length >= 3);
+
+  const fallbackTaskGuide = resolveTaskGuide(
+    parsed.plan.steps[1],
+    "Write the PRD overview",
+    0,
+    "RetailLink"
+  );
+  assert.match(fallbackTaskGuide.beginnerExplanation, /RetailLink/);
+});
+
+test("BuildOS expands mission tasks in roadmap/workspace, shows PRD beginner guide, and calls Nova on ask", async () => {
+  const plan = makeTwoStepPlan("planned", "planned");
+  plan.steps[0].proposedChanges = ["Document the RetailLink PRD", "Map the 5 user personas"];
+  plan.steps[0].deliverables = ["Product Requirements Document (PRD)"];
+  plan.currentStepId = "step-1";
+
+  let novaChatUnderstandCalls = 0;
+  let capturedMessage = "";
+
+  const mounted = mountBuildOS({
+    fetchImpl: async (url, options = {}) => {
+      if (url.startsWith("/api/buildos/workspace")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ ok: true, environmentReady: true, tree: [], logs: [] }),
+        };
+      }
+      if (url.startsWith("/api/nova/preparation")) {
+        return { ok: true, status: 200, json: async () => ({ ok: true, state: "ready", missionCount: 2 }) };
+      }
+      if (url === "/api/nova/chat" && options.method === "POST") {
+        novaChatUnderstandCalls += 1;
+        const body = JSON.parse(options.body);
+        capturedMessage = body.message;
+        assert.equal(body.context?.mentorMode, "UNDERSTAND");
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ ok: true, conversationId: "conv-exp", message: "Here is a RetailLink PRD example!" }),
+        };
+      }
+      if (url.startsWith("/api/nova/chat")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ ok: true, conversationId: "conv-exp", messages: [], implementationPlan: plan }),
+        };
+      }
+      if (url.startsWith("/api/nova/progress")) {
+        return { ok: true, status: 200, json: async () => ({ ok: true, progress: { activeMissionId: "step-1" } }) };
+      }
+      if (url.startsWith("/api/nova/mission")) {
+        return { ok: true, status: 200, json: async () => ({ ok: true, access: { accessible: true } }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ ok: true, phases: {} }) };
+    },
+  });
+
+  try {
+    await mounted.flush(6);
+    // Open mission 1 from overview
+    mounted.findButton("Open first mission").props.onClick();
+    await mounted.flush(4);
+
+    // Roadmap shows nested task 2 and center workspace expands Task 1 beginner explanation by default
+    const textAfterOpen = mounted.getFullText();
+    assert.match(textAfterOpen, /2 tasks/);
+    assert.match(textAfterOpen, /What this means \(simple explanation\)/);
+
+    // Toggle "What is this?" on PRD deliverable
+    const whatIsThisBtn = mounted.findButton("What is this?");
+    assert.ok(whatIsThisBtn, "Deliverable should have a 'What is this?' beginner guide toggle");
+    whatIsThisBtn.props.onClick();
+    mounted.render();
+    assert.match(mounted.getFullText(), /short 1-page note/i);
+
+    // Clicking "Ask Nova for a tailored example" sends UNDERSTAND mode AI request
+    const askNovaDeliverableBtn = mounted.findButton("Ask Nova for a tailored example");
+    assert.ok(askNovaDeliverableBtn);
+    await askNovaDeliverableBtn.props.onClick();
+    await mounted.flush(3);
+    assert.equal(novaChatUnderstandCalls, 1);
+    assert.match(capturedMessage, /Product Requirements Document \(PRD\)/);
   } finally {
     mounted.cleanup();
   }

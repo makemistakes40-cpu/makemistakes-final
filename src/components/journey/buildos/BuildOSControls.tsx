@@ -323,14 +323,19 @@ function buildDiff(oldLines: string[], nextLines: string[], hasBase: boolean): D
 export function NovaImplementationRoadmap({
   plan,
   onSelectStep,
+  onSelectTask,
   selectedStepId,
+  completedTasksByStep,
 }: {
   plan: NovaImplementationPlan | null;
   onSelectStep: (step: NovaImplementationStep) => void;
+  onSelectTask?: (step: NovaImplementationStep, taskIndex: number) => void;
   selectedStepId?: string;
+  completedTasksByStep?: Record<string, number[]>;
   onAskNova?: (step: NovaImplementationStep) => void;
 }) {
   const [expandedPhases, setExpandedPhases] = useState<Record<string, boolean>>({});
+  const [expandedMissions, setExpandedMissions] = useState<Record<string, boolean>>({});
   const steps = plan?.steps || [];
   const currentStep = steps.find((step) => step.id === plan?.currentStepId);
   const currentPhase = getProductPhase(currentStep?.phase);
@@ -357,6 +362,9 @@ export function NovaImplementationRoadmap({
           const phaseMissionRows = phaseSteps.map(({ step, index }) => {
             const status = plan ? getMissionStatus(plan, step) : "upcoming";
             const isSelected = step.id === selectedStepId;
+            const hasTasks = step.proposedChanges.length > 0;
+            const isMissionOpen = expandedMissions[step.id] ?? isSelected;
+            const completedIndices = new Set(completedTasksByStep?.[step.id] || []);
             const statusStyles: Record<typeof status, string> = {
               completed: "text-emerald-700",
               current: "text-emerald-800",
@@ -365,37 +373,83 @@ export function NovaImplementationRoadmap({
             };
             const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
             return (
-              <li key={step.id}>
-                <button
-                  type="button"
-                  onClick={() => onSelectStep(step)}
-                  aria-current={isSelected ? "step" : undefined}
-                  className={`group flex w-full items-start gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors ${
+              <li key={step.id} className="space-y-1">
+                <div
+                  className={`flex items-start gap-1 rounded-md transition-colors ${
                     isSelected
                       ? "bg-emerald-50 text-zinc-900 ring-1 ring-inset ring-emerald-200"
                       : "text-zinc-700 hover:bg-zinc-50"
                   }`}
                 >
-                  <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[9px] font-bold ${
-                    status === "completed"
-                      ? "border-emerald-600 bg-emerald-600 text-white"
-                      : status === "current"
-                      ? "border-emerald-600 text-emerald-700"
-                      : status === "blocked"
-                      ? "border-amber-500 text-amber-700"
-                      : "border-zinc-300 text-zinc-500"
-                  }`}>
-                    {status === "completed" ? <Check className="h-2.5 w-2.5" /> : status === "blocked" ? "!" : index + 1}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className={`block text-[11px] font-medium leading-snug ${isSelected ? "text-emerald-900" : "text-zinc-800"}`}>
-                      {step.title}
+                  <button
+                    type="button"
+                    onClick={() => onSelectStep(step)}
+                    aria-current={isSelected ? "step" : undefined}
+                    className="group flex min-w-0 flex-1 items-start gap-2.5 px-2.5 py-2 text-left"
+                  >
+                    <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[9px] font-bold ${
+                      status === "completed"
+                        ? "border-emerald-600 bg-emerald-600 text-white"
+                        : status === "current"
+                        ? "border-emerald-600 text-emerald-700"
+                        : status === "blocked"
+                        ? "border-amber-500 text-amber-700"
+                        : "border-zinc-300 text-zinc-500"
+                    }`}>
+                      {status === "completed" ? <Check className="h-2.5 w-2.5" /> : status === "blocked" ? "!" : index + 1}
                     </span>
-                    <span className={`mt-1 block text-[9px] ${statusStyles[status]}`}>
-                      {statusLabel}{step.role ? ` · ${step.role}` : ""}
+                    <span className="min-w-0 flex-1">
+                      <span className={`block text-[11px] font-medium leading-snug ${isSelected ? "text-emerald-900" : "text-zinc-800"}`}>
+                        {step.title}
+                      </span>
+                      <span className={`mt-1 block text-[9px] ${statusStyles[status]}`}>
+                        {statusLabel}{step.role ? ` · ${step.role}` : ""}{hasTasks ? ` · ${step.proposedChanges.length} tasks` : ""}
+                      </span>
                     </span>
-                  </span>
-                </button>
+                  </button>
+                  {hasTasks && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setExpandedMissions((previous) => ({ ...previous, [step.id]: !isMissionOpen }));
+                      }}
+                      aria-label={isMissionOpen ? `Collapse tasks for ${step.title}` : `Expand tasks for ${step.title}`}
+                      aria-expanded={isMissionOpen}
+                      className="mt-1.5 mr-1.5 shrink-0 rounded p-1 text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700"
+                    >
+                      <ChevronDown className={`h-3.5 w-3.5 transition-transform ${isMissionOpen ? "rotate-180" : ""}`} />
+                    </button>
+                  )}
+                </div>
+
+                {hasTasks && isMissionOpen && (
+                  <ol className="ml-6 space-y-1 border-l border-zinc-200 pl-2.5 py-0.5">
+                    {step.proposedChanges.map((taskText, taskIdx) => {
+                      const taskDone = status === "completed" || completedIndices.has(taskIdx);
+                      return (
+                        <li key={`${step.id}-task-${taskIdx}`}>
+                          <button
+                            type="button"
+                            onClick={() => (onSelectTask ? onSelectTask(step, taskIdx) : onSelectStep(step))}
+                            className="flex w-full items-start gap-2 rounded px-1.5 py-1 text-left text-[10px] leading-snug text-zinc-600 transition-colors hover:bg-emerald-50/70 hover:text-emerald-900"
+                          >
+                            <span
+                              className={`mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border text-[8px] font-bold ${
+                                taskDone
+                                  ? "border-emerald-600 bg-emerald-600 text-white"
+                                  : "border-zinc-300 bg-white text-zinc-500"
+                              }`}
+                            >
+                              {taskDone ? <Check className="h-2 w-2" /> : taskIdx + 1}
+                            </span>
+                            <span className={taskDone ? "line-through text-zinc-400" : ""}>{taskText}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
               </li>
             );
           });
