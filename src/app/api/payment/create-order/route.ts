@@ -20,7 +20,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const { planId, billingName, billingPhone } = body;
+    const { planId, billingName, billingPhone, promoCode } = body;
 
     if (!planId) {
       return NextResponse.json(
@@ -34,6 +34,7 @@ export async function POST(req: Request) {
       planId,
       billingName,
       billingPhone,
+      promoCode,
     });
 
     return NextResponse.json({

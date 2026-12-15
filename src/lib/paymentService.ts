@@ -26,6 +26,7 @@ import {
   type DeductOptions,
   type CreditStoreBalance,
 } from "./security/creditDeduction";
+import { validatePromoCode } from "./promoService";
 
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || "";
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || "";
@@ -103,7 +104,7 @@ export class PaymentService {
    * Resolves verified email from server record.
    * Determines authoritative price and currency on the server.
    */
-  public static async createOrder({ session, planId, billingName, billingPhone }: CreateOrderParams) {
+  public static async createOrder({ session, planId, billingName, billingPhone, promoCode }: CreateOrderParams & { promoCode?: string }) {
     if (!session || !session.userId) {
       throw new Error("UNAUTHORIZED: Valid session required to create payment order.");
     }
@@ -126,8 +127,14 @@ export class PaymentService {
       throw new Error("INVALID_PLAN: You can only purchase paid tiers (PRO or BUILDER).");
     }
 
-    // Server-authoritative amount & currency
-    const amount = planConfig.amountInPaise;
+    // Server-authoritative amount & currency (with optional server-validated promo code)
+    let amount = planConfig.amountInPaise;
+    if (promoCode && String(promoCode).trim()) {
+      const promoResult = await validatePromoCode(promoCode, planConfig.id, amount);
+      if (promoResult.valid) {
+        amount = promoResult.finalAmountInPaise;
+      }
+    }
     const currency = planConfig.currency;
     const orderId = `ord_mm_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
     // Cashfree is the ONLY gateway for new production orders. Historical Razorpay

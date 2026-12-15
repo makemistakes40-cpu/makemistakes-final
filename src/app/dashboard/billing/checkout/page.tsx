@@ -154,6 +154,28 @@ function CheckoutContent() {
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [hasInvalidPhoneInput, setHasInvalidPhoneInput] = useState(false);
   const [orderData, setOrderData] = useState<CheckoutOrderData | null>(null);
+  const [promoInput, setPromoInput] = useState("");
+  const [appliedPromo, setAppliedPromo] = useState<{
+    code: string;
+    discountInPaise: number;
+    finalAmountInPaise: number;
+    label?: string;
+  } | null>(null);
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [promoError, setPromoError] = useState<string | null>(null);
+
+  // Preload Cashfree JS SDK on mount so clicking Open Cashfree Checkout is instant
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const win = window as WindowWithCashfree;
+    if (win.Cashfree) return;
+    const existing = document.querySelector('script[src="https://sdk.cashfree.com/js/v3/cashfree.js"]');
+    if (existing) return;
+    const script = document.createElement("script");
+    script.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
+    script.async = true;
+    document.body.appendChild(script);
+  }, []);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Redirect invalid / unavailable plan IDs back to Billing.
@@ -286,6 +308,7 @@ function CheckoutContent() {
           planId: validPlan.id,
           billingName: draft.name,
           billingPhone: normalizedPhone,
+          promoCode: appliedPromo?.code || undefined,
         }),
       });
       const data = await res.json();
@@ -810,12 +833,102 @@ function CheckoutContent() {
                   <span className="text-xs text-zinc-600 font-mono">Duration</span>
                   <span className="text-sm text-zinc-800">{validPlan.billingPeriod}</span>
                 </div>
-                <div className="flex justify-between items-center">
+                {appliedPromo && (
+                  <div className="flex justify-between items-center text-emerald-700">
+                    <span className="text-xs font-mono">
+                      Promo ({appliedPromo.code}{appliedPromo.label ? ` · ${appliedPromo.label}` : ""})
+                    </span>
+                    <span className="text-sm font-mono font-semibold">
+                      -₹{Math.round(appliedPromo.discountInPaise / 100).toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between items-center pt-1 border-t border-zinc-200/70">
                   <span className="text-xs text-zinc-600 font-mono">Payable Amount</span>
                   <span className="text-xl font-black font-mono text-teal-700">
-                    ₹{validPlan.price.toLocaleString("en-IN")}
+                    ₹{(appliedPromo
+                      ? Math.round(appliedPromo.finalAmountInPaise / 100)
+                      : validPlan.price
+                    ).toLocaleString("en-IN")}
                   </span>
                 </div>
+              </div>
+
+              {/* Promo Code */}
+              <div className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-2.5">
+                <label className="block text-[11px] font-mono text-zinc-600 uppercase font-semibold">
+                  Have a promo code?
+                </label>
+                {appliedPromo ? (
+                  <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-xs">
+                    <span className="font-mono font-semibold text-emerald-800">
+                      {appliedPromo.code} applied ({appliedPromo.label || "Discount"})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppliedPromo(null);
+                        setPromoInput("");
+                        setPromoError(null);
+                      }}
+                      className="text-xs font-mono text-zinc-600 hover:text-zinc-900 underline cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={promoInput}
+                      onChange={(e) => {
+                        setPromoInput(e.target.value.toUpperCase());
+                        if (promoError) setPromoError(null);
+                      }}
+                      placeholder="Enter promo code"
+                      className="flex-1 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-mono uppercase text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-teal-600"
+                    />
+                    <button
+                      type="button"
+                      disabled={promoLoading || !promoInput.trim()}
+                      onClick={async () => {
+                        setPromoLoading(true);
+                        setPromoError(null);
+                        try {
+                          const res = await fetch("/api/payment/validate-promo", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              planId: validPlan.id,
+                              code: promoInput.trim(),
+                            }),
+                          });
+                          const data = await res.json();
+                          if (!res.ok || !data.success) {
+                            setPromoError(data.message || "Invalid promo code.");
+                          } else {
+                            setAppliedPromo({
+                              code: data.code,
+                              discountInPaise: data.discountInPaise,
+                              finalAmountInPaise: data.finalAmountInPaise,
+                              label: data.label,
+                            });
+                          }
+                        } catch {
+                          setPromoError("Unable to validate promo code.");
+                        } finally {
+                          setPromoLoading(false);
+                        }
+                      }}
+                      className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 text-white text-xs font-mono font-semibold transition-colors cursor-pointer"
+                    >
+                      {promoLoading ? "Checking..." : "Apply"}
+                    </button>
+                  </div>
+                )}
+                {promoError && (
+                  <p className="text-[11px] font-mono text-red-600">{promoError}</p>
+                )}
               </div>
 
               {/* Confirmed account details */}

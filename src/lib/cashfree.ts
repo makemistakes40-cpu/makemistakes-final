@@ -139,6 +139,7 @@ export class CashfreeClient {
       method: "POST",
       headers: this.headers(),
       dispatcher: cashfreeAgent,
+      signal: AbortSignal.timeout(15000),
       body: JSON.stringify({
         order_id: params.orderId,
         order_amount: Math.round(params.amount / 100),
