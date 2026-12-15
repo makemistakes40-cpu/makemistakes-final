@@ -47,20 +47,29 @@ export async function POST(req: Request) {
     } else {
       console.error("[Create Order Error]:", err);
     }
-    const status = code.includes("UNAUTHORIZED")
-      ? 401
-      : code.includes("INVALID_PLAN")
-      ? 400
-      : code.includes("PAYMENT_UNAVAILABLE")
-      ? 503
-      : 500;
+    const status =
+      code.includes("UNAUTHORIZED") || code.includes("ACCOUNT_NOT_FOUND")
+        ? 401
+        : code.includes("INVALID_PLAN")
+        ? 400
+        : code.includes("PAYMENT_UNAVAILABLE")
+        ? 503
+        : 500;
+
+    const message =
+      code.includes("UNAUTHORIZED") || code.includes("ACCOUNT_NOT_FOUND")
+        ? "Your session has expired or your account was not found. Please sign in again."
+        : code.includes("INVALID_PLAN")
+        ? "Invalid subscription plan."
+        : code.includes("PAYMENT_UNAVAILABLE")
+        ? "Payment gateway is not configured on this server."
+        : "Unable to create a payment order. Please try again.";
 
     return NextResponse.json(
       {
         success: false,
-        error: code.includes("INVALID_PLAN")
-          ? "Invalid subscription plan."
-          : "Unable to create a payment order.",
+        error: message,
+        message,
       },
       { status }
     );
