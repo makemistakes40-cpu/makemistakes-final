@@ -9,10 +9,8 @@ import {
   ArrowRight,
   Sparkles,
   Lock,
-  UserCheck,
 } from "lucide-react";
 import { PLANS, PlanTier } from "@/lib/plans";
-import CheckoutModal from "@/components/payment/CheckoutModal";
 import { getOnboardingProfile, syncUserOnboardingWithBackend } from "@/lib/onboardingStore";
 
 function PlanContent() {
@@ -20,8 +18,6 @@ function PlanContent() {
   const searchParams = useSearchParams();
 
   const [email, setEmail] = useState<string>("");
-  const [selectedPlan, setSelectedPlan] = useState<PlanTier>("PRO");
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [loadingDestination, setLoadingDestination] = useState(false);
   const [currentPlan, setCurrentPlan] = useState<{ plan: string; isPaid: boolean; credits?: number } | null>(null);
 
@@ -129,29 +125,13 @@ function PlanContent() {
   };
 
   const handleSelectPaid = (tier: "BUILDER" | "PRO") => {
-    setSelectedPlan(tier);
-    setCheckoutOpen(true);
-  };
-
-  const handlePaymentSuccess = () => {
-    setLoadingDestination(true);
-    router.replace("/dashboard");
+    router.push(`/dashboard/billing/checkout?plan=${tier.toLowerCase()}&from=plan`);
   };
 
   return (
     <div className="bg-white rounded-2xl border border-zinc-200/80 p-6 sm:p-8 shadow-xl shadow-zinc-200/50 space-y-6 w-full animate-in fade-in duration-300">
       {/* Header */}
       <div className="space-y-2 text-left">
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] font-mono text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-full font-semibold uppercase">
-            ACCOUNT VERIFIED
-          </span>
-          <div className="flex items-center gap-1.5 text-xs font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full font-bold">
-            <UserCheck className="w-3.5 h-3.5" />
-            <span>Active</span>
-          </div>
-        </div>
-
         <h2 className="font-serif text-2xl sm:text-3xl text-zinc-900 leading-tight">
           Choose Your Builder Plan
         </h2>
@@ -303,15 +283,6 @@ function PlanContent() {
           </span>
         </div>
       </div>
-
-      {/* Checkout Modal */}
-      <CheckoutModal
-        isOpen={checkoutOpen}
-        onClose={() => setCheckoutOpen(false)}
-        selectedPlan={selectedPlan}
-        userEmail={email}
-        onSuccess={handlePaymentSuccess}
-      />
     </div>
   );
 }

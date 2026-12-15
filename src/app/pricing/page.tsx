@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Navbar from "@/components/sections/Navbar";
 import Footer from "@/components/sections/Footer";
-import CheckoutModal from "@/components/payment/CheckoutModal";
 import { PLANS, PlanTier } from "@/lib/plans";
 import {
   CheckCircle2,
@@ -15,8 +15,7 @@ import {
 } from "lucide-react";
 
 export default function PricingPage() {
-  const [selectedPlan, setSelectedPlan] = useState<PlanTier>("PRO");
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const router = useRouter();
   const [userEmail, setUserEmail] = useState<string>("");
   const [currentPlan, setCurrentPlan] = useState<string>("FREE");
 
@@ -44,8 +43,7 @@ export default function PricingPage() {
 
   const handleOpenCheckout = (planId: PlanTier) => {
     if (planId === "FREE") return;
-    setSelectedPlan(planId);
-    setCheckoutOpen(true);
+    router.push(`/dashboard/billing/checkout?plan=${planId.toLowerCase()}&from=plan`);
   };
 
   return (
@@ -234,17 +232,6 @@ export default function PricingPage() {
       </main>
 
       <Footer />
-
-      {/* Checkout Modal */}
-      <CheckoutModal
-        isOpen={checkoutOpen}
-        onClose={() => setCheckoutOpen(false)}
-        selectedPlan={selectedPlan}
-        userEmail={userEmail}
-        onSuccess={() => {
-          setCurrentPlan(selectedPlan);
-        }}
-      />
     </div>
   );
 }

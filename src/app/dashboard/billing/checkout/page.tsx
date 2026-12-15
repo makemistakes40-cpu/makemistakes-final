@@ -219,16 +219,44 @@ function CheckoutContent() {
     return true;
   };
 
-  if (!validPlan) {
+  const isStandalone = searchParams.get("from") === "plan";
+
+  const renderShell = (children: React.ReactNode) => {
+    if (!isStandalone) {
+      return <DashboardShell>{children}</DashboardShell>;
+    }
     return (
-      <DashboardShell>
-        <main className="min-h-full bg-white flex items-center justify-center px-6">
+      <div className="min-h-screen bg-[#FAF9F5] flex flex-col">
+        <header className="w-full border-b border-zinc-200/80 bg-white/80 backdrop-blur-sm">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="h-7 w-7 rounded-lg bg-teal-700 text-white font-mono text-xs font-bold flex items-center justify-center">
+                &gt;_
+              </div>
+              <span className="font-serif font-bold text-zinc-900 text-base">MakeMistakes</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className="text-xs font-mono text-zinc-600 hover:text-zinc-900 transition-colors cursor-pointer"
+            >
+              &larr; Back to Plans
+            </button>
+          </div>
+        </header>
+        <div className="flex-1">{children}</div>
+      </div>
+    );
+  };
+
+  if (!validPlan) {
+    return renderShell(
+      <main className="min-h-full bg-white flex items-center justify-center px-6">
         <div className="flex items-center gap-3 text-zinc-600 text-sm font-mono">
           <RefreshCw className="h-4 w-4 animate-spin" />
           <span>Redirecting to Billing…</span>
         </div>
-        </main>
-      </DashboardShell>
+      </main>
     );
   }
 
@@ -439,8 +467,7 @@ function CheckoutContent() {
     </ol>
   );
 
-  return (
-    <DashboardShell>
+  return renderShell(
     <main className="min-h-full bg-white text-zinc-900 font-sans antialiased selection:bg-teal-600 selection:text-white">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
         {/* Stepper */}
@@ -917,13 +944,12 @@ function CheckoutContent() {
         )}
       </div>
     </main>
-    </DashboardShell>
   );
 }
 
 export default function PlanCheckoutPage() {
   return (
-    <Suspense fallback={<DashboardShell><div className="min-h-full bg-white p-8 text-zinc-600 font-sans text-xs">Loading checkout…</div></DashboardShell>}>
+    <Suspense fallback={<div className="min-h-screen bg-[#FAF9F5] p-8 text-zinc-600 font-sans text-xs">Loading checkout…</div>}>
       <CheckoutContent />
     </Suspense>
   );

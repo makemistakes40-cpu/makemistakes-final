@@ -13,6 +13,7 @@ export default function AuthLayoutShell({
 }) {
   const pathname = usePathname();
   const isVerifyPage = pathname === "/auth/verify";
+  const isPlanPage = pathname === "/auth/plan";
   const isStudentAuthPage =
     pathname === "/auth/student/login" || pathname === "/auth/student/signup";
 
@@ -35,7 +36,7 @@ export default function AuthLayoutShell({
         </div>
       )}
 
-      {!isVerifyPage && !isStudentAuthPage && (
+      {!isVerifyPage && !isStudentAuthPage && !isPlanPage && (
         <div className="w-full lg:w-5/12 xl:w-5/12 hidden lg:block shrink-0">
           <BrandingPanel />
         </div>

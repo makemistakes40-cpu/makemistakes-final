@@ -29,7 +29,6 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import CheckoutModal from "@/components/payment/CheckoutModal";
 import { PLANS } from "@/lib/plans";
 import { getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
 import { getJourneyUserId } from "@/lib/journeyUser";
@@ -158,8 +157,6 @@ function SettingsContent() {
   const subscriptionPlan = normalizeSubscriptionPlan(subscriptionData?.plan);
   const subscriptionStatus = normalizeSubscriptionStatus(subscriptionData?.status);
   const subscriptionPlanConfig = subscriptionPlan ? PLANS[subscriptionPlan] : null;
-  const [checkoutPlan, setCheckoutPlan] = useState<"PRO" | "BUILDER">("PRO");
-  const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [githubConnected, setGithubConnected] = useState(false);
   const [githubUsername, setGithubUsername] = useState("");
   const [vercelConnected, setVercelConnected] = useState(false);
@@ -1045,8 +1042,7 @@ function SettingsContent() {
 
                         <button
                           onClick={() => {
-                            setCheckoutPlan("BUILDER");
-                            setShowCheckoutModal(true);
+                            router.push("/dashboard/billing/checkout?plan=builder");
                           }}
                           disabled={subscriptionStatus === "ACTIVE" && subscriptionPlan === "BUILDER"}
                           className={`w-full py-2.5 rounded-xl font-semibold text-xs transition-all cursor-pointer ${
@@ -1092,8 +1088,7 @@ function SettingsContent() {
 
                         <button
                           onClick={() => {
-                            setCheckoutPlan("PRO");
-                            setShowCheckoutModal(true);
+                            router.push("/dashboard/billing/checkout?plan=pro");
                           }}
                           disabled={subscriptionStatus === "ACTIVE" && subscriptionPlan === "PRO"}
                           className={`w-full py-2.5 rounded-xl font-semibold text-xs transition-all cursor-pointer ${
@@ -1345,18 +1340,6 @@ function SettingsContent() {
           </div>
         </div>
       )}
-      {/* ============================================================ */}
-      {/* 9. CHECKOUT / UPGRADE MODAL                                  */}
-      {/* ============================================================ */}
-      <CheckoutModal
-        isOpen={showCheckoutModal}
-        onClose={() => setShowCheckoutModal(false)}
-        selectedPlan={checkoutPlan}
-        userEmail={profileState.email || userId}
-        onSuccess={() => {
-          void loadData();
-        }}
-      />
     </div>
   );
 }
