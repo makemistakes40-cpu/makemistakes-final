@@ -26,7 +26,7 @@ import {
   type DeductOptions,
   type CreditStoreBalance,
 } from "./security/creditDeduction";
-import { validatePromoCode } from "./promoService";
+import { validatePromoCode, recordPendingPromoRedemption, commitPromoRedemption } from "./promoService";
 
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || "";
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || "";
@@ -129,10 +129,12 @@ export class PaymentService {
 
     // Server-authoritative amount & currency (with optional server-validated promo code)
     let amount = planConfig.amountInPaise;
+    let appliedPromoCode: string | null = null;
     if (promoCode && String(promoCode).trim()) {
       const promoResult = await validatePromoCode(promoCode, planConfig.id, amount);
       if (promoResult.valid) {
         amount = promoResult.finalAmountInPaise;
+        appliedPromoCode = promoResult.code;
       }
     }
     const currency = planConfig.currency;
@@ -185,6 +187,10 @@ export class PaymentService {
         gatewayOrderId,
       },
     });
+
+    if (appliedPromoCode) {
+      await recordPendingPromoRedemption(paymentOrder.orderId, appliedPromoCode, user.id).catch(() => {});
+    }
 
     const sandboxPaymentId = gatewayType === "SANDBOX" ? `pay_sandbox_${crypto.randomBytes(16).toString("hex")}` : undefined;
     const sandboxSignature = gatewayType === "SANDBOX" && sandboxPaymentId
@@ -386,7 +392,7 @@ export class PaymentService {
         : addCalendarMonths(now, resolveExpiryMonths(order.plan, order.amount));
     const creditsToGrant = planConfig.aiCreditsPerMonth;
 
-    return prisma.$transaction(async (transaction) =>
+    const activationResult = await prisma.$transaction(async (transaction) =>
       activatePaymentOnce(
         async () => {
           const update = await transaction.paymentOrder.updateMany({
@@ -471,6 +477,12 @@ export class PaymentService {
         }
       )
     );
+
+    if (activationResult?.success && !activationResult.alreadyProcessed) {
+      await commitPromoRedemption(order.orderId).catch(() => {});
+    }
+
+    return activationResult;
   }
 
   /**

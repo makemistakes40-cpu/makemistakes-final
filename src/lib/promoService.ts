@@ -10,6 +10,17 @@ export interface PromoCodeDoc {
   maxUses?: number | null;
   usedCount?: number;
   applicablePlans?: PlanTier[];
+  createdBy?: string | null;
+  createdAt?: Date;
+}
+
+export interface PromoRedemptionDoc {
+  orderId: string;
+  code: string;
+  userId: string;
+  redeemed: boolean;
+  createdAt: Date;
+  redeemedAt?: Date;
 }
 
 export interface PromoValidationResult {
@@ -22,13 +33,22 @@ export interface PromoValidationResult {
 }
 
 const MIN_PAYABLE_PAISE = 100; // ₹1 minimum for Cashfree
+export const PROMO_CODES_COLLECTION = "promo_codes";
+export const PROMO_REDEMPTIONS_COLLECTION = "promo_redemptions";
+
+export function normalizeCouponCode(rawCode: string): string {
+  return String(rawCode || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, "");
+}
 
 export async function validatePromoCode(
   rawCode: string,
   planId: PlanTier,
   baseAmountInPaise: number
 ): Promise<PromoValidationResult> {
-  const code = String(rawCode || "").trim().toUpperCase();
+  const code = normalizeCouponCode(rawCode);
   if (!code) {
     return {
       valid: false,
@@ -40,7 +60,7 @@ export async function validatePromoCode(
   }
 
   const db = await getDb();
-  const promo = await db.collection<PromoCodeDoc>("promo_codes").findOne({ code });
+  const promo = await db.collection<PromoCodeDoc>(PROMO_CODES_COLLECTION).findOne({ code });
 
   if (!promo || !promo.active) {
     return {
@@ -113,4 +133,42 @@ export async function validatePromoCode(
     finalAmountInPaise,
     label,
   };
+}
+
+export async function recordPendingPromoRedemption(
+  orderId: string,
+  code: string,
+  userId: string
+): Promise<void> {
+  const db = await getDb();
+  await db.collection<PromoRedemptionDoc>(PROMO_REDEMPTIONS_COLLECTION).updateOne(
+    { orderId },
+    {
+      $setOnInsert: {
+        orderId,
+        code: normalizeCouponCode(code),
+        userId,
+        redeemed: false,
+        createdAt: new Date(),
+      },
+    },
+    { upsert: true }
+  );
+}
+
+export async function commitPromoRedemption(orderId: string): Promise<void> {
+  const db = await getDb();
+  const redemption = await db
+    .collection<PromoRedemptionDoc>(PROMO_REDEMPTIONS_COLLECTION)
+    .findOneAndUpdate(
+      { orderId, redeemed: false },
+      { $set: { redeemed: true, redeemedAt: new Date() } },
+      { returnDocument: "after" }
+    );
+
+  if (redemption?.code) {
+    await db
+      .collection<PromoCodeDoc>(PROMO_CODES_COLLECTION)
+      .updateOne({ code: redemption.code }, { $inc: { usedCount: 1 } });
+  }
 }

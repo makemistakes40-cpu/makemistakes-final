@@ -20,6 +20,7 @@ import {
   Shield,
   ShieldAlert,
   Terminal,
+  Ticket,
   Users,
   X,
 } from "lucide-react";
@@ -37,6 +38,7 @@ const ADMIN_NAV = [
   { href: "/admin/users", label: "Users", icon: Users, perm: "admin:read_users" },
   { href: "/admin/payments", label: "Payments", icon: CreditCard, perm: "admin:read_payments" },
   { href: "/admin/subscriptions", label: "Subscriptions", icon: Repeat, perm: "admin:read_subscriptions" },
+  { href: "/admin/coupons", label: "Coupons", icon: Ticket, perm: "admin:read_payments" },
   { href: "/admin/problems", label: "Problem Catalogue", icon: BookOpen, perm: "admin:read_problems" },
   { href: "/admin/analytics", label: "Learning Analytics", icon: BarChart3, perm: "admin:read_learning" },
   { href: "/admin/nova-ai", label: "Nova AI", icon: Bot, perm: "admin:read_nova" },
