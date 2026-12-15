@@ -19,6 +19,7 @@ import {
   Settings,
   Shield,
   ShieldAlert,
+  Terminal,
   Users,
   X,
 } from "lucide-react";
@@ -101,9 +102,9 @@ export default function AdminShell({
 
   if (status === "loading" || status === "unauth") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0B0F14] text-slate-300">
-        <div className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-[#11161D] px-5 py-3 text-sm font-mono">
-          <Activity className="h-4 w-4 animate-pulse text-[#00C896]" />
+      <div className="flex min-h-screen items-center justify-center bg-[#F5F5F0] text-zinc-700">
+        <div className="flex items-center gap-3 rounded-2xl border border-zinc-200 bg-white px-5 py-3 text-sm font-mono shadow-sm">
+          <Activity className="h-4 w-4 animate-pulse text-teal-700" />
           Verifying administrator session...
         </div>
       </div>
@@ -111,16 +112,16 @@ export default function AdminShell({
   }
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-[#0E131A] px-3 py-5 border-r border-white/[0.08]">
+    <div className="flex h-full flex-col justify-between border-r border-zinc-200 bg-white px-3.5 py-6">
       <div>
-        <Link href="/admin" className="mb-6 flex items-center gap-2.5 px-2 no-underline">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#00C896]/15 border border-[#00C896]/40 text-[#00C896] font-mono text-xs font-bold">
-            MM
+        <Link href="/admin" className="mb-6 flex items-center gap-2.5 px-1.5 no-underline group">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-700 text-white shadow-sm shadow-teal-700/20 group-hover:scale-105 transition-transform">
+            <Terminal className="h-4 w-4 text-white" />
           </div>
-          <div>
-            <p className="text-sm font-bold tracking-tight text-slate-100">MakeMistakes</p>
-            <p className="text-[10px] font-mono uppercase tracking-widest text-[#00C896]">
-              Admin Portal
+          <div className="leading-tight">
+            <p className="text-base font-bold tracking-tight text-zinc-900">MakeMistakes</p>
+            <p className="-mt-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-teal-700">
+              Admin OS
             </p>
           </div>
         </Link>
@@ -140,13 +141,13 @@ export default function AdminShell({
                 key={item.href}
                 href={item.href}
                 onClick={() => setMobileNavOpen(false)}
-                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+                className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 text-xs font-medium transition-all no-underline ${
                   active
-                    ? "bg-[#00C896]/15 text-[#00C896] border border-[#00C896]/30"
-                    : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-100 border border-transparent"
+                    ? "border-teal-100 bg-teal-50 text-teal-900 font-semibold"
+                    : "border-transparent text-zinc-500 hover:bg-zinc-50 hover:text-zinc-800"
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0" />
+                <Icon className={`h-4 w-4 shrink-0 ${active ? "text-teal-700" : "text-zinc-400"}`} />
                 <span>{item.label}</span>
               </Link>
             );
@@ -154,17 +155,17 @@ export default function AdminShell({
         </nav>
       </div>
 
-      <div className="mt-6 border-t border-white/[0.08] pt-4 px-1">
-        <div className="rounded-lg border border-white/[0.08] bg-[#11161D] p-3">
-          <p className="truncate text-xs font-medium text-slate-200">{admin?.email}</p>
-          <p className="mt-1 inline-flex items-center rounded bg-[#00C896]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#00C896]">
+      <div className="mt-6 border-t border-zinc-200 pt-4 px-1">
+        <div className="rounded-xl border border-zinc-200 bg-[#FAF9F5] p-3">
+          <p className="truncate text-xs font-medium text-zinc-800">{admin?.email}</p>
+          <p className="mt-1.5 inline-flex items-center rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-teal-800">
             {admin?.role}
           </p>
         </div>
         <button
           type="button"
           onClick={handleLogout}
-          className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-white/[0.08] bg-transparent px-3 py-2 text-xs font-medium text-slate-400 hover:border-rose-500/40 hover:text-rose-300"
+          className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-600 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
         >
           <LogOut className="h-3.5 w-3.5" />
           Sign Out
@@ -174,7 +175,7 @@ export default function AdminShell({
   );
 
   return (
-    <div className="flex min-h-screen bg-[#0B0F14] text-slate-100">
+    <div className="flex min-h-screen bg-[#F5F5F0] text-zinc-900">
       {/* Desktop Sidebar */}
       <aside className="hidden w-60 shrink-0 lg:block lg:sticky lg:top-0 lg:h-screen">
         {sidebarContent}
@@ -188,51 +189,51 @@ export default function AdminShell({
             type="button"
             aria-label="Close navigation"
             onClick={() => setMobileNavOpen(false)}
-            className="flex-1 bg-black/70"
+            className="flex-1 bg-zinc-950/40 backdrop-blur-xs"
           />
         </div>
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Header */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/[0.08] bg-[#0B0F14]/90 px-4 py-3.5 backdrop-blur-md lg:px-8">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-zinc-200 bg-white/90 px-4 py-4 backdrop-blur-md lg:px-8">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileNavOpen(!mobileNavOpen)}
-              className="rounded-lg border border-white/[0.08] p-1.5 text-slate-300 lg:hidden"
+              className="rounded-xl border border-zinc-200 bg-white p-1.5 text-zinc-600 hover:bg-zinc-50 lg:hidden"
             >
               {mobileNavOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
             <div>
-              <h1 className="text-base font-bold tracking-tight text-slate-100 lg:text-lg">
+              <h1 className="font-serif text-lg font-bold tracking-tight text-zinc-900 lg:text-xl">
                 {title}
               </h1>
-              {subtitle && <p className="text-xs text-slate-400">{subtitle}</p>}
+              {subtitle && <p className="text-xs text-zinc-500">{subtitle}</p>}
             </div>
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="hidden rounded-full border border-[#00C896]/30 bg-[#00C896]/10 px-2.5 py-1 font-mono text-[10px] font-semibold text-[#00C896] sm:inline-flex">
+            <span className="hidden rounded-full border border-teal-200 bg-teal-50 px-3 py-1 font-mono text-[10px] font-semibold text-teal-800 sm:inline-flex">
               ISOLATED ADMIN SESSION
             </span>
             <Link
               href="/dashboard"
-              className="rounded-lg border border-white/[0.08] bg-[#11161D] px-3 py-1.5 text-xs text-slate-300 hover:border-white/20 hover:text-white"
+              className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 shadow-xs transition-colors hover:border-teal-600/40 hover:text-teal-800"
             >
               Learner App →
             </Link>
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 lg:px-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 lg:px-8">
           {status === "denied" ? (
-            <div className="mx-auto max-w-lg rounded-2xl border border-rose-500/30 bg-rose-500/10 p-6 text-center">
-              <ShieldAlert className="mx-auto h-8 w-8 text-rose-400" />
-              <h2 className="mt-3 text-base font-bold text-rose-200">Permission Denied</h2>
-              <p className="mt-1 text-xs text-rose-300/90">
+            <div className="mx-auto max-w-lg rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-sm">
+              <ShieldAlert className="mx-auto h-8 w-8 text-rose-600" />
+              <h2 className="mt-3 font-serif text-base font-bold text-zinc-900">Permission Denied</h2>
+              <p className="mt-1 text-xs text-zinc-600">
                 Your role ({admin?.role}) does not include permission{" "}
-                <code className="font-mono">{requiredPermission}</code>.
+                <code className="font-mono text-rose-700">{requiredPermission}</code>.
               </p>
             </div>
           ) : (

@@ -71,16 +71,16 @@ export default function AdminProblemsPage() {
       subtitle="Read-only inspection of MakeMistakes problems, attempts, and verified completions"
       requiredPermission="admin:read_problems"
     >
-      <div className="mb-4 flex items-center gap-2 rounded-xl border border-white/[0.08] bg-[#11161D] px-4 py-2.5 text-xs text-slate-300">
-        <Lock className="h-4 w-4 text-[#00C896]" />
+      <div className="mb-4 flex items-center gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-xs text-teal-900">
+        <Lock className="h-4 w-4 text-teal-700" />
         <span>
           Read-only safety mode: existing problem IDs, unlock eligibility, and user journeys remain untouched.
         </span>
       </div>
 
-      <div className="mb-5 flex flex-wrap items-center gap-3">
+      <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-zinc-200 bg-white p-3 shadow-xs">
         <div className="relative min-w-[240px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
           <input
             type="text"
             value={search}
@@ -89,7 +89,7 @@ export default function AdminProblemsPage() {
               setSearch(e.target.value);
             }}
             placeholder="Search by Problem ID (e.g. P000001), title, or category..."
-            className="w-full rounded-lg border border-white/[0.1] bg-[#11161D] py-2 pl-9 pr-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#00C896] focus:outline-none"
+            className="w-full rounded-xl border border-zinc-200 bg-[#FAF9F5] py-2 pl-9 pr-3 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-teal-700 focus:bg-white focus:outline-none"
           />
         </div>
 
@@ -99,7 +99,7 @@ export default function AdminProblemsPage() {
             setPage(1);
             setDifficulty(e.target.value);
           }}
-          className="rounded-lg border border-white/[0.1] bg-[#11161D] px-3 py-2 text-xs text-slate-200"
+          className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-800 focus:border-teal-700 focus:outline-none"
         >
           <option value="ALL">All Difficulties</option>
           <option value="Easy">Easy</option>
@@ -116,10 +116,10 @@ export default function AdminProblemsPage() {
       />
 
       {!loading && !error && items.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#11161D]">
+        <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-white/[0.08] bg-[#0E131A] font-mono text-[10px] uppercase tracking-wider text-slate-400">
+              <thead className="border-b border-zinc-200 bg-[#FAF9F5] font-mono text-[10px] uppercase tracking-wider text-zinc-500">
                 <tr>
                   <th className="px-4 py-3">Problem ID</th>
                   <th className="px-4 py-3">Title</th>
@@ -131,19 +131,19 @@ export default function AdminProblemsPage() {
                   <th className="px-4 py-3">Rate</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06]">
+              <tbody className="divide-y divide-zinc-100">
                 {items.map((p) => (
-                  <tr key={p.problemId} className="hover:bg-white/[0.02]">
-                    <td className="px-4 py-3 font-mono font-semibold text-[#00C896]">{p.problemId}</td>
-                    <td className="px-4 py-3 text-slate-100">{p.title}</td>
-                    <td className="px-4 py-3 text-slate-300">{p.category}</td>
-                    <td className="px-4 py-3 font-mono text-slate-300">{p.difficulty}</td>
+                  <tr key={p.problemId} className="hover:bg-[#FAF9F5]">
+                    <td className="px-4 py-3 font-mono font-semibold text-teal-800">{p.problemId}</td>
+                    <td className="px-4 py-3 font-medium text-zinc-900">{p.title}</td>
+                    <td className="px-4 py-3 text-zinc-600">{p.category}</td>
+                    <td className="px-4 py-3 font-mono text-zinc-600">{p.difficulty}</td>
                     <td className="px-4 py-3">
                       <AdminStatusBadge status={p.publicationStatus} />
                     </td>
-                    <td className="px-4 py-3 font-mono text-slate-300">{p.attempts}</td>
-                    <td className="px-4 py-3 font-mono text-slate-200">{p.completions}</td>
-                    <td className="px-4 py-3 font-mono text-[#00C896]">{p.completionRatePct}%</td>
+                    <td className="px-4 py-3 font-mono text-zinc-600">{p.attempts}</td>
+                    <td className="px-4 py-3 font-mono text-zinc-800">{p.completions}</td>
+                    <td className="px-4 py-3 font-mono font-semibold text-teal-700">{p.completionRatePct}%</td>
                   </tr>
                 ))}
               </tbody>

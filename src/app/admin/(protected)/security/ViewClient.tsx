@@ -87,22 +87,22 @@ export default function AdminSecurityPage() {
     >
       {/* Role Matrix */}
       {roles.length > 0 && (
-        <section className="mb-6 rounded-xl border border-white/[0.08] bg-[#11161D] p-5">
-          <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-100">
-            <Shield className="h-4 w-4 text-[#00C896]" />
+        <section className="mb-6 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
+          <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-zinc-900">
+            <Shield className="h-4 w-4 text-teal-700" />
             <span>RBAC Role Matrix (First Release: Super Admin Active)</span>
           </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
             {roles.map((r) => (
               <div
                 key={r.role}
-                className="rounded-lg border border-white/[0.08] bg-[#0B0F14]/80 p-3 text-xs"
+                className="rounded-xl border border-zinc-200 bg-[#FAF9F5] p-3 text-xs"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono font-semibold text-slate-100">{r.role}</span>
+                  <span className="font-mono font-semibold text-zinc-900">{r.role}</span>
                   <AdminStatusBadge status={r.active ? "ACTIVE" : "INACTIVE"} />
                 </div>
-                <p className="mt-1.5 text-[11px] text-slate-400">
+                <p className="mt-1.5 text-[11px] text-zinc-500">
                   {r.permissions.length} permission{r.permissions.length === 1 ? "" : "s"}
                 </p>
               </div>
@@ -112,7 +112,7 @@ export default function AdminSecurityPage() {
       )}
 
       {/* Filters */}
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-zinc-200 bg-white p-3 shadow-xs">
         <input
           type="text"
           value={actorFilter}
@@ -121,7 +121,7 @@ export default function AdminSecurityPage() {
             setActorFilter(e.target.value);
           }}
           placeholder="Filter by admin email..."
-          className="rounded-lg border border-white/[0.1] bg-[#11161D] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#00C896] focus:outline-none"
+          className="rounded-xl border border-zinc-200 bg-[#FAF9F5] px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-teal-700 focus:bg-white focus:outline-none"
         />
         <select
           value={resultFilter}
@@ -129,7 +129,7 @@ export default function AdminSecurityPage() {
             setPage(1);
             setResultFilter(e.target.value);
           }}
-          className="rounded-lg border border-white/[0.1] bg-[#11161D] px-3 py-2 text-xs text-slate-200"
+          className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-800 focus:border-teal-700 focus:outline-none"
         >
           <option value="ALL">All Outcomes</option>
           <option value="SUCCESS">SUCCESS</option>
@@ -146,10 +146,10 @@ export default function AdminSecurityPage() {
       />
 
       {!loading && !error && items.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#11161D]">
+        <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-white/[0.08] bg-[#0E131A] font-mono text-[10px] uppercase tracking-wider text-slate-400">
+              <thead className="border-b border-zinc-200 bg-[#FAF9F5] font-mono text-[10px] uppercase tracking-wider text-zinc-500">
                 <tr>
                   <th className="px-4 py-3">Timestamp</th>
                   <th className="px-4 py-3">Actor</th>
@@ -159,27 +159,27 @@ export default function AdminSecurityPage() {
                   <th className="px-4 py-3">Reason & Safe Diff</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06]">
+              <tbody className="divide-y divide-zinc-100">
                 {items.map((log) => (
-                  <tr key={log.id} className="align-top hover:bg-white/[0.02]">
-                    <td className="px-4 py-3 font-mono text-[11px] text-slate-400">
+                  <tr key={log.id} className="align-top hover:bg-[#FAF9F5]">
+                    <td className="px-4 py-3 font-mono text-[11px] text-zinc-500">
                       {log.createdAt.slice(0, 19).replace("T", " ")}
                     </td>
                     <td className="px-4 py-3">
-                      <p className="font-mono text-slate-200">{log.actorEmail}</p>
-                      <p className="font-mono text-[10px] text-slate-500">{log.actorRole}</p>
+                      <p className="font-mono text-zinc-900">{log.actorEmail}</p>
+                      <p className="font-mono text-[10px] text-zinc-500">{log.actorRole}</p>
                     </td>
-                    <td className="px-4 py-3 font-mono font-semibold text-[#00C896]">{log.action}</td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-slate-300">
+                    <td className="px-4 py-3 font-mono font-semibold text-teal-800">{log.action}</td>
+                    <td className="px-4 py-3 font-mono text-[11px] text-zinc-600">
                       {log.targetType}:{log.targetId}
                     </td>
                     <td className="px-4 py-3">
                       <AdminStatusBadge status={log.result} />
                     </td>
-                    <td className="px-4 py-3 text-[11px] text-slate-300">
-                      {log.reason && <p className="text-slate-200">{log.reason}</p>}
+                    <td className="px-4 py-3 text-[11px] text-zinc-600">
+                      {log.reason && <p className="text-zinc-800">{log.reason}</p>}
                       {(log.safeBefore || log.safeAfter) && (
-                        <pre className="mt-1 max-w-md overflow-x-auto rounded bg-[#0B0F14] p-2 font-mono text-[10px] text-slate-400">
+                        <pre className="mt-1 max-w-md overflow-x-auto rounded-lg border border-zinc-200 bg-[#FAF9F5] p-2 font-mono text-[10px] text-zinc-700">
                           {JSON.stringify({ before: log.safeBefore, after: log.safeAfter })}
                         </pre>
                       )}

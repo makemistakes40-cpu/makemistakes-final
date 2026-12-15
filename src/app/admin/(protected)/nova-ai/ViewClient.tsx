@@ -167,7 +167,7 @@ export default function AdminNovaAiPage() {
             setPage(1);
             setStatusFilter(e.target.value);
           }}
-          className="rounded-lg border border-white/[0.1] bg-[#11161D] px-3 py-1.5 text-xs text-slate-200"
+          className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-700 shadow-xs focus:border-teal-700 focus:outline-none"
         >
           <option value="ALL">All Statuses</option>
           <option value="SUCCESS">SUCCESS</option>
@@ -206,26 +206,26 @@ export default function AdminNovaAiPage() {
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             {/* Provider & Model Breakdown */}
-            <div className="rounded-xl border border-white/[0.08] bg-[#11161D] p-5">
-              <h3 className="mb-3 text-sm font-semibold text-slate-100">Provider & Model Breakdown</h3>
+            <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
+              <h3 className="mb-3 font-serif text-base font-bold text-zinc-900">Provider & Model Breakdown</h3>
               {data.summary.usageByProvider.length === 0 ? (
-                <p className="text-xs text-slate-500">No metered Nova AI events in this range.</p>
+                <p className="text-xs text-zinc-500">No metered Nova AI events in this range.</p>
               ) : (
                 <div className="space-y-2 text-xs">
                   {data.summary.usageByProvider.map((p) => (
                     <div
                       key={`${p.provider}-${p.model}`}
-                      className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-[#0B0F14]/70 px-3 py-2"
+                      className="flex items-center justify-between rounded-xl border border-zinc-200 bg-[#FAF9F5] px-3 py-2"
                     >
                       <div>
-                        <p className="font-mono font-semibold text-slate-200">
+                        <p className="font-mono font-semibold text-zinc-800">
                           {p.provider} · {p.model}
                         </p>
-                        <p className="text-[11px] text-slate-400">{p.count} requests</p>
+                        <p className="text-[11px] text-zinc-500">{p.count} requests</p>
                       </div>
                       <div className="text-right font-mono">
-                        <div className="text-[#00C896]">{p.credits.toLocaleString()} cr</div>
-                        <div className="text-[11px] text-slate-400">₹{p.costInr.toFixed(2)}</div>
+                        <div className="font-semibold text-teal-700">{p.credits.toLocaleString()} cr</div>
+                        <div className="text-[11px] text-zinc-500">₹{p.costInr.toFixed(2)}</div>
                       </div>
                     </div>
                   ))}
@@ -234,23 +234,23 @@ export default function AdminNovaAiPage() {
             </div>
 
             {/* Governance / Kill Switches */}
-            <div className="rounded-xl border border-white/[0.08] bg-[#11161D] p-5">
+            <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-slate-100">
+                <h3 className="font-serif text-base font-bold text-zinc-900">
                   Pricing & Provider Kill Switches (v{data.pricing.version})
                 </h3>
-                <Power className="h-4 w-4 text-[#00C896]" />
+                <Power className="h-4 w-4 text-teal-700" />
               </div>
 
               {pricingMsg && (
-                <p className="mt-2 rounded bg-[#00C896]/10 px-2.5 py-1.5 text-xs text-[#00C896]">
+                <p className="mt-2 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs text-teal-800">
                   {pricingMsg}
                 </p>
               )}
 
               <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
                 <div>
-                  <label className="block font-mono text-[10px] uppercase text-slate-400">
+                  <label className="block font-mono text-[10px] uppercase text-zinc-500">
                     Credit Value (INR)
                   </label>
                   <input
@@ -258,11 +258,11 @@ export default function AdminNovaAiPage() {
                     step="0.01"
                     value={creditValueInr}
                     onChange={(e) => setCreditValueInr(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-white/[0.1] bg-[#0B0F14] px-2.5 py-1.5 font-mono text-slate-100"
+                    className="mt-1 w-full rounded-xl border border-zinc-200 bg-[#FAF9F5] px-2.5 py-1.5 font-mono text-zinc-900 focus:border-teal-700 focus:bg-white focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block font-mono text-[10px] uppercase text-slate-400">
+                  <label className="block font-mono text-[10px] uppercase text-zinc-500">
                     Pricing Multiplier
                   </label>
                   <input
@@ -270,13 +270,13 @@ export default function AdminNovaAiPage() {
                     step="0.1"
                     value={multiplier}
                     onChange={(e) => setMultiplier(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-white/[0.1] bg-[#0B0F14] px-2.5 py-1.5 font-mono text-slate-100"
+                    className="mt-1 w-full rounded-xl border border-zinc-200 bg-[#FAF9F5] px-2.5 py-1.5 font-mono text-zinc-900 focus:border-teal-700 focus:bg-white focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="mt-4">
-                <p className="font-mono text-[10px] uppercase text-slate-400">
+                <p className="font-mono text-[10px] uppercase text-zinc-500">
                   Emergency Disable Providers
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -289,8 +289,8 @@ export default function AdminNovaAiPage() {
                         onClick={() => toggleProvider(p)}
                         className={`rounded-lg border px-3 py-1.5 font-mono text-xs transition-colors ${
                           disabled
-                            ? "border-rose-500/40 bg-rose-500/15 text-rose-300"
-                            : "border-white/[0.1] bg-[#0B0F14] text-slate-300 hover:border-[#00C896]/40"
+                            ? "border-rose-200 bg-rose-50 text-rose-700"
+                            : "border-zinc-200 bg-[#FAF9F5] text-zinc-700 hover:border-teal-600/40 hover:bg-white"
                         }`}
                       >
                         {p}: {disabled ? "DISABLED" : "ENABLED"}
@@ -304,7 +304,7 @@ export default function AdminNovaAiPage() {
                 <button
                   type="button"
                   onClick={() => setConfirmOpen(true)}
-                  className="rounded-lg bg-[#00C896] px-4 py-2 text-xs font-semibold text-[#07110E] hover:bg-[#00E0A8]"
+                  className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800"
                 >
                   Save Pricing & Provider Policy
                 </button>
@@ -313,15 +313,15 @@ export default function AdminNovaAiPage() {
           </div>
 
           {/* Operational Event Stream (Sanitized) */}
-          <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#11161D]">
-            <div className="border-b border-white/[0.08] px-4 py-3">
-              <h3 className="text-sm font-semibold text-slate-100">
+          <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xs">
+            <div className="border-b border-zinc-200 px-5 py-3.5">
+              <h3 className="font-serif text-base font-bold text-zinc-900">
                 Sanitized AI Execution Log (Private conversations excluded)
               </h3>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-white/[0.08] bg-[#0E131A] font-mono text-[10px] uppercase text-slate-400">
+                <thead className="border-b border-zinc-200 bg-[#FAF9F5] font-mono text-[10px] uppercase text-zinc-500">
                   <tr>
                     <th className="px-4 py-3">Timestamp</th>
                     <th className="px-4 py-3">User</th>
@@ -332,21 +332,21 @@ export default function AdminNovaAiPage() {
                     <th className="px-4 py-3">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.06]">
+                <tbody className="divide-y divide-zinc-100">
                   {data.events.items.map((ev) => (
-                    <tr key={ev.requestId}>
-                      <td className="px-4 py-2.5 font-mono text-[11px] text-slate-400">
+                    <tr key={ev.requestId} className="hover:bg-[#FAF9F5]">
+                      <td className="px-4 py-2.5 font-mono text-[11px] text-zinc-500">
                         {ev.timestamp.slice(0, 19).replace("T", " ")}
                       </td>
-                      <td className="px-4 py-2.5 font-mono text-[11px] text-slate-200">{ev.userId}</td>
-                      <td className="px-4 py-2.5 font-mono text-[11px] text-slate-300">
+                      <td className="px-4 py-2.5 font-mono text-[11px] text-zinc-800">{ev.userId}</td>
+                      <td className="px-4 py-2.5 font-mono text-[11px] text-zinc-700">
                         {ev.capability} {ev.problemId ? `(${ev.problemId})` : ""}
                       </td>
-                      <td className="px-4 py-2.5 font-mono text-[11px] text-slate-300">
+                      <td className="px-4 py-2.5 font-mono text-[11px] text-zinc-700">
                         {ev.provider} / {ev.model}
                       </td>
-                      <td className="px-4 py-2.5 font-mono text-slate-300">{ev.tokens.toLocaleString()}</td>
-                      <td className="px-4 py-2.5 font-mono text-slate-200">
+                      <td className="px-4 py-2.5 font-mono text-zinc-700">{ev.tokens.toLocaleString()}</td>
+                      <td className="px-4 py-2.5 font-mono text-zinc-800">
                         {ev.creditsCharged} cr · ₹{ev.estimatedCostInr}
                       </td>
                       <td className="px-4 py-2.5">

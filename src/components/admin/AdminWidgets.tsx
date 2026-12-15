@@ -17,13 +17,15 @@ export function AdminStatCard({
   icon?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-[#11161D] p-4 transition-colors hover:border-[#00C896]/30">
+    <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs transition-colors hover:border-teal-600/40">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400">{label}</p>
+        <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+          {label}
+        </p>
         {icon && (
           <span
             className={`flex h-7 w-7 items-center justify-center rounded-lg ${
-              accent ? "bg-[#00C896]/15 text-[#00C896]" : "bg-white/[0.05] text-slate-300"
+              accent ? "bg-teal-50 text-teal-700 border border-teal-100" : "bg-zinc-100 text-zinc-600"
             }`}
           >
             {icon}
@@ -32,29 +34,29 @@ export function AdminStatCard({
       </div>
       <p
         className={`mt-2 text-2xl font-bold tracking-tight ${
-          accent ? "text-[#00C896]" : "text-slate-100"
+          accent ? "text-teal-800" : "text-zinc-900"
         }`}
       >
         {value}
       </p>
-      {subvalue && <p className="mt-1 text-xs text-slate-400">{subvalue}</p>}
+      {subvalue && <p className="mt-1 text-xs text-zinc-500">{subvalue}</p>}
     </div>
   );
 }
 
 export function AdminStatusBadge({ status }: { status: string }) {
   const s = (status || "").toUpperCase();
-  let cls = "border-slate-700 bg-slate-800/70 text-slate-300";
+  let cls = "border-zinc-200 bg-zinc-100 text-zinc-700";
   if (["PAID", "ACTIVE", "SUCCESS", "PUBLISHED", "COMPLETED", "DEPLOYED", "ACTIVATED"].includes(s)) {
-    cls = "border-[#00C896]/30 bg-[#00C896]/10 text-[#00C896]";
+    cls = "border-teal-200 bg-teal-50 text-teal-800";
   } else if (["FAILED", "SUSPENDED", "DENIED", "CANCELLED", "TIMEOUT"].includes(s)) {
-    cls = "border-rose-500/30 bg-rose-500/10 text-rose-300";
+    cls = "border-rose-200 bg-rose-50 text-rose-700";
   } else if (["CREATED", "PENDING", "REFUNDED", "IN_WORKSPACE", "PUSHED", "EXPIRED"].includes(s)) {
-    cls = "border-amber-500/30 bg-amber-500/10 text-amber-300";
+    cls = "border-amber-200 bg-amber-50 text-amber-800";
   }
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-mono font-semibold tracking-wide ${cls}`}
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-wide ${cls}`}
     >
       {s || "UNKNOWN"}
     </span>
@@ -86,16 +88,16 @@ export function AdminDateFilterBar({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#11161D] p-1">
+      <div className="inline-flex rounded-xl border border-zinc-200 bg-white p-1 shadow-xs">
         {presets.map((p) => (
           <button
             key={p.id}
             type="button"
             onClick={() => onChange({ ...value, range: p.id })}
-            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+            className={`rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
               value.range === p.id
-                ? "bg-[#00C896] text-[#07110E] font-semibold"
-                : "text-slate-300 hover:bg-white/[0.06] hover:text-white"
+                ? "bg-teal-700 text-white font-semibold shadow-xs"
+                : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
             }`}
           >
             {p.label}
@@ -104,20 +106,20 @@ export function AdminDateFilterBar({
       </div>
 
       {value.range === "custom" && (
-        <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#11161D] px-2.5 py-1 text-xs text-slate-200">
-          <Calendar className="h-3.5 w-3.5 text-[#00C896]" />
+        <div className="flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-700 shadow-xs">
+          <Calendar className="h-3.5 w-3.5 text-teal-700" />
           <input
             type="date"
             value={value.from}
             onChange={(e) => onChange({ ...value, from: e.target.value })}
-            className="bg-transparent text-xs text-slate-200 focus:outline-none"
+            className="bg-transparent text-xs text-zinc-800 focus:outline-none"
           />
-          <span className="text-slate-500">to</span>
+          <span className="text-zinc-400">to</span>
           <input
             type="date"
             value={value.to}
             onChange={(e) => onChange({ ...value, to: e.target.value })}
-            className="bg-transparent text-xs text-slate-200 focus:outline-none"
+            className="bg-transparent text-xs text-zinc-800 focus:outline-none"
           />
         </div>
       )}
@@ -126,7 +128,7 @@ export function AdminDateFilterBar({
         <button
           type="button"
           onClick={onRefresh}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#11161D] px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-[#00C896]/40 hover:text-white"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 shadow-xs transition-colors hover:border-teal-600/40 hover:text-teal-800"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           Refresh
@@ -148,17 +150,17 @@ export function AdminPagination({
   onPageChange: (page: number) => void;
 }) {
   return (
-    <div className="flex items-center justify-between border-t border-white/[0.08] px-4 py-3 text-xs text-slate-400">
+    <div className="flex items-center justify-between border-t border-zinc-200 bg-[#FAF9F5]/70 px-4 py-3 text-xs text-zinc-500">
       <span>
-        Page <strong className="text-slate-200">{page}</strong> of{" "}
-        <strong className="text-slate-200">{totalPages}</strong> ({total} total records)
+        Page <strong className="text-zinc-900">{page}</strong> of{" "}
+        <strong className="text-zinc-900">{totalPages}</strong> ({total} total records)
       </span>
       <div className="flex items-center gap-1.5">
         <button
           type="button"
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
-          className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#0B0F14] px-2.5 py-1 text-slate-300 disabled:opacity-40 hover:border-[#00C896]/40"
+          className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 font-medium text-zinc-700 disabled:opacity-40 hover:border-teal-600/40 hover:text-teal-800"
         >
           <ChevronLeft className="h-3.5 w-3.5" /> Prev
         </button>
@@ -166,7 +168,7 @@ export function AdminPagination({
           type="button"
           disabled={page >= totalPages}
           onClick={() => onPageChange(page + 1)}
-          className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#0B0F14] px-2.5 py-1 text-slate-300 disabled:opacity-40 hover:border-[#00C896]/40"
+          className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 font-medium text-zinc-700 disabled:opacity-40 hover:border-teal-600/40 hover:text-teal-800"
         >
           Next <ChevronRight className="h-3.5 w-3.5" />
         </button>
@@ -191,16 +193,16 @@ export function AdminTrendBars({
   const maxVal = Math.max(1, ...points.map((p) => p.value));
 
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-[#11161D] p-5">
+    <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-slate-100">{title}</h3>
-          {subtitle && <p className="mt-0.5 text-xs text-slate-400">{subtitle}</p>}
+          <h3 className="text-sm font-semibold text-zinc-900">{title}</h3>
+          {subtitle && <p className="mt-0.5 text-xs text-zinc-500">{subtitle}</p>}
         </div>
       </div>
 
       {points.length === 0 ? (
-        <div className="flex h-40 items-center justify-center rounded-lg border border-dashed border-white/[0.08] bg-[#0B0F14]/60 text-xs text-slate-500">
+        <div className="flex h-40 items-center justify-center rounded-xl border border-dashed border-zinc-200 bg-[#FAF9F5] text-xs text-zinc-500">
           {emptyMessage}
         </div>
       ) : (
@@ -209,14 +211,14 @@ export function AdminTrendBars({
             const pct = Math.max(3, Math.round((p.value / maxVal) * 100));
             return (
               <div key={p.label} className="grid grid-cols-[110px_1fr_90px] items-center gap-3 text-xs">
-                <span className="truncate font-mono text-[11px] text-slate-400">{p.label}</span>
-                <div className="h-2.5 overflow-hidden rounded-full bg-[#0B0F14]">
+                <span className="truncate font-mono text-[11px] text-zinc-500">{p.label}</span>
+                <div className="h-2.5 overflow-hidden rounded-full bg-zinc-100">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#00C896]/80 to-[#00C896]"
+                    className="h-full rounded-full bg-gradient-to-r from-teal-700 to-emerald-600"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
-                <span className="text-right font-mono text-[11px] font-semibold text-slate-200">
+                <span className="text-right font-mono text-[11px] font-semibold text-zinc-800">
                   {valuePrefix}
                   {p.value.toLocaleString("en-IN")}
                   {p.detail ? ` (${p.detail})` : ""}
@@ -243,23 +245,23 @@ export function AdminStatePanel({
 }) {
   if (loading) {
     return (
-      <div className="flex items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#11161D] py-14 text-sm text-slate-400">
-        <Loader2 className="h-4 w-4 animate-spin text-[#00C896]" />
+      <div className="flex items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white py-14 text-sm text-zinc-500 shadow-xs">
+        <Loader2 className="h-4 w-4 animate-spin text-teal-700" />
         Loading administrative records...
       </div>
     );
   }
   if (error) {
     return (
-      <div className="flex items-center gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">
-        <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+      <div className="flex items-center gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+        <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
         <span>{error}</span>
       </div>
     );
   }
   if (empty) {
     return (
-      <div className="rounded-xl border border-dashed border-white/[0.08] bg-[#11161D] py-12 text-center text-sm text-slate-400">
+      <div className="rounded-2xl border border-dashed border-zinc-200 bg-white py-12 text-center text-sm text-zinc-500">
         {emptyMessage || "No matching records found."}
       </div>
     );
@@ -292,22 +294,22 @@ export function ConfirmAdminActionModal({
   const isValid = reason.trim().length >= 5;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-2xl border border-white/[0.12] bg-[#11161D] p-6 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
-          <h3 className="text-base font-bold text-slate-100">{title}</h3>
+          <h3 className="font-serif text-lg font-bold text-zinc-900">{title}</h3>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-white/[0.06] hover:text-white"
+            className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        <p className="mt-2 text-xs leading-relaxed text-slate-300">{description}</p>
+        <p className="mt-2 text-xs leading-relaxed text-zinc-600">{description}</p>
 
         <div className="mt-4">
-          <label className="block text-[11px] font-mono uppercase tracking-wider text-slate-400">
+          <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
             Mandatory Audit Reason (min 5 chars)
           </label>
           <textarea
@@ -315,7 +317,7 @@ export function ConfirmAdminActionModal({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="Explain why this administrative action is required..."
-            className="mt-1.5 w-full rounded-lg border border-white/[0.1] bg-[#0B0F14] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-600 focus:border-[#00C896] focus:outline-none"
+            className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-[#FAF9F5] px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-teal-700 focus:bg-white focus:outline-none"
           />
         </div>
 
@@ -324,7 +326,7 @@ export function ConfirmAdminActionModal({
             type="button"
             onClick={onClose}
             disabled={busy}
-            className="rounded-lg border border-white/[0.1] px-3.5 py-2 text-xs font-medium text-slate-300 hover:bg-white/[0.05]"
+            className="rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
           >
             Cancel
           </button>
@@ -332,10 +334,10 @@ export function ConfirmAdminActionModal({
             type="button"
             disabled={!isValid || busy}
             onClick={() => onConfirm(reason.trim())}
-            className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors disabled:opacity-40 ${
+            className={`rounded-xl px-4 py-2 text-xs font-semibold text-white transition-colors disabled:opacity-40 ${
               danger
-                ? "bg-rose-600 text-white hover:bg-rose-500"
-                : "bg-[#00C896] text-[#07110E] hover:bg-[#00E0A8]"
+                ? "bg-rose-600 hover:bg-rose-700"
+                : "bg-teal-700 hover:bg-teal-800"
             }`}
           >
             {busy ? "Applying..." : confirmLabel}

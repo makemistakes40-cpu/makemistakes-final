@@ -9,17 +9,19 @@ export default function AdminForbiddenServerView({
   permission: string;
 }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0B0F14] px-4 text-slate-100">
-      <div className="max-w-lg rounded-2xl border border-rose-500/30 bg-rose-500/10 p-8 text-center">
-        <ShieldAlert className="mx-auto h-9 w-9 text-rose-400" />
-        <h1 className="mt-3 text-lg font-bold text-rose-200">Permission Denied</h1>
-        <p className="mt-2 text-xs text-rose-200/90">
-          Your administrator role (<code className="font-mono">{role}</code>) does not include
-          permission <code className="font-mono">{permission}</code>.
+    <div className="flex min-h-screen items-center justify-center bg-[#F5F5F0] px-4 text-zinc-900">
+      <div className="max-w-lg rounded-2xl border border-rose-200 bg-white p-8 text-center shadow-sm">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-rose-200 bg-rose-50">
+          <ShieldAlert className="h-6 w-6 text-rose-600" />
+        </div>
+        <h1 className="mt-4 font-serif text-xl font-bold text-zinc-900">Permission Denied</h1>
+        <p className="mt-2 text-xs text-zinc-600">
+          Your administrator role (<code className="font-mono text-zinc-800">{role}</code>) does not include
+          permission <code className="font-mono text-zinc-800">{permission}</code>.
         </p>
         <Link
           href="/admin"
-          className="mt-5 inline-flex items-center rounded-lg border border-white/10 bg-[#11161D] px-4 py-2 text-xs font-medium text-slate-200 hover:border-[#00C896]/40 hover:text-white"
+          className="mt-5 inline-flex items-center rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-teal-800"
         >
           Return to Admin Overview
         </Link>

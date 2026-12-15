@@ -78,13 +78,13 @@ export default function AdminHealthPage() {
       requiredPermission="admin:read_health"
     >
       <div className="mb-5 flex items-center justify-between">
-        <span className="font-mono text-xs text-slate-400">
+        <span className="font-mono text-xs text-zinc-500">
           {health ? `Last checked: ${health.checkedAt}` : ""}
         </span>
         <button
           type="button"
           onClick={load}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#11161D] px-3 py-1.5 text-xs text-slate-200 hover:border-[#00C896]/40"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 shadow-xs hover:border-teal-600/40 hover:text-teal-800"
         >
           <RefreshCw className="h-3.5 w-3.5" /> Re-check
         </button>
@@ -126,41 +126,41 @@ export default function AdminHealthPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="rounded-xl border border-white/[0.08] bg-[#11161D] p-5 text-xs">
-              <div className="mb-3 flex items-center gap-2 font-semibold text-slate-100">
-                <Mail className="h-4 w-4 text-[#00C896]" />
+            <div className="rounded-2xl border border-zinc-200 bg-white p-5 text-xs shadow-xs">
+              <div className="mb-3 flex items-center gap-2 font-semibold text-zinc-900">
+                <Mail className="h-4 w-4 text-teal-700" />
                 <span>Email/OTP & Payment Subsystems</span>
               </div>
               <dl className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <dt className="text-slate-400">SMTP Configured</dt>
+                  <dt className="text-zinc-600">SMTP Configured</dt>
                   <dd>
                     <AdminStatusBadge status={health.emailOtp.smtpConfigured ? "ACTIVE" : "FAILED"} />
                   </dd>
                 </div>
                 <div className="flex items-center justify-between">
-                  <dt className="text-slate-400">Resend Fallback Configured</dt>
+                  <dt className="text-zinc-600">Resend Fallback Configured</dt>
                   <dd>
                     <AdminStatusBadge status={health.emailOtp.resendConfigured ? "ACTIVE" : "PENDING"} />
                   </dd>
                 </div>
                 <div className="flex items-center justify-between">
-                  <dt className="text-slate-400">OTP Challenges (24h)</dt>
-                  <dd className="font-mono text-slate-200">{health.emailOtp.challengesUpdated24h}</dd>
+                  <dt className="text-zinc-600">OTP Challenges (24h)</dt>
+                  <dd className="font-mono font-semibold text-zinc-900">{health.emailOtp.challengesUpdated24h}</dd>
                 </div>
                 <div className="flex items-center justify-between">
-                  <dt className="text-slate-400">Failed PaymentOrders (24h)</dt>
-                  <dd className="font-mono text-slate-200">{health.payments.failedOrders24h}</dd>
+                  <dt className="text-zinc-600">Failed PaymentOrders (24h)</dt>
+                  <dd className="font-mono font-semibold text-zinc-900">{health.payments.failedOrders24h}</dd>
                 </div>
               </dl>
-              <p className="mt-3 text-[11px] text-slate-500">{health.payments.note}</p>
+              <p className="mt-3 text-[11px] text-zinc-500">{health.payments.note}</p>
             </div>
 
-            <div className="rounded-xl border border-white/[0.08] bg-[#11161D] p-5 text-xs">
-              <h3 className="mb-3 font-semibold text-slate-100">Unavailable Monitoring Streams</h3>
-              <ul className="space-y-2 text-slate-400">
+            <div className="rounded-2xl border border-zinc-200 bg-white p-5 text-xs shadow-xs">
+              <h3 className="mb-3 font-semibold text-zinc-900">Unavailable Monitoring Streams</h3>
+              <ul className="space-y-2 text-zinc-600">
                 {health.unavailableTelemetry.map((item) => (
-                  <li key={item} className="rounded-lg border border-white/[0.05] bg-[#0B0F14]/70 p-2.5">
+                  <li key={item} className="rounded-xl border border-zinc-200 bg-[#FAF9F5] p-2.5">
                     {item}
                   </li>
                 ))}

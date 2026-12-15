@@ -27,34 +27,34 @@ export default function AdminSettingsPage() {
 
       {!loading && admin && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div className="rounded-xl border border-white/[0.08] bg-[#11161D] p-5">
-            <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-100">
-              <ShieldCheck className="h-4 w-4 text-[#00C896]" />
+          <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
+            <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-zinc-900">
+              <ShieldCheck className="h-4 w-4 text-teal-700" />
               <span>Authenticated Admin Session</span>
             </div>
             <dl className="space-y-2.5 text-xs">
               <div className="flex justify-between">
-                <dt className="text-slate-400">Email</dt>
-                <dd className="font-mono text-slate-200">{admin.email}</dd>
+                <dt className="text-zinc-500">Email</dt>
+                <dd className="font-mono font-medium text-zinc-900">{admin.email}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-400">Active Role</dt>
-                <dd className="font-mono font-semibold text-[#00C896]">{admin.role}</dd>
+                <dt className="text-zinc-500">Active Role</dt>
+                <dd className="font-mono font-semibold text-teal-700">{admin.role}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-400">Last Admin Sign-In</dt>
-                <dd className="font-mono text-slate-300">{admin.lastLoginAt || "Current session"}</dd>
+                <dt className="text-zinc-500">Last Admin Sign-In</dt>
+                <dd className="font-mono text-zinc-700">{admin.lastLoginAt || "Current session"}</dd>
               </div>
             </dl>
-            <div className="mt-4 border-t border-white/[0.08] pt-4">
-              <p className="mb-2 font-mono text-[10px] uppercase text-slate-400">
+            <div className="mt-4 border-t border-zinc-200 pt-4">
+              <p className="mb-2 font-mono text-[10px] font-semibold uppercase text-zinc-500">
                 Granted Permissions ({admin.permissions.length})
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {admin.permissions.map((p) => (
                   <span
                     key={p}
-                    className="rounded border border-white/[0.08] bg-[#0B0F14] px-2 py-0.5 font-mono text-[10px] text-slate-300"
+                    className="rounded-md border border-zinc-200 bg-[#FAF9F5] px-2 py-0.5 font-mono text-[10px] text-zinc-700"
                   >
                     {p}
                   </span>
@@ -63,27 +63,27 @@ export default function AdminSettingsPage() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-white/[0.08] bg-[#11161D] p-5">
-            <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-100">
-              <KeyRound className="h-4 w-4 text-[#00C896]" />
+          <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
+            <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-zinc-900">
+              <KeyRound className="h-4 w-4 text-teal-700" />
               <span>Super Admin Bootstrap & Multi-Role Configuration</span>
             </div>
-            <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <div className="space-y-3 text-xs leading-relaxed text-zinc-600">
               <p>
                 No passwords or static credentials are stored in source code. Super Admin accounts
-                authenticate via one-time 6-digit email verification (<code className="text-[#00C896]">makemistakes_admin_session</code>).
+                authenticate via one-time 6-digit email verification (<code className="font-mono font-semibold text-teal-800">makemistakes_admin_session</code>).
               </p>
-              <div className="rounded-lg border border-white/[0.06] bg-[#0B0F14] p-3 font-mono text-[11px] text-slate-300">
+              <div className="rounded-xl border border-zinc-200 bg-[#FAF9F5] p-3 font-mono text-[11px] text-zinc-800">
                 ADMIN_EMAILS=founder@makemistakes.in
                 <br />
                 # Optional (Phase 2 roles remain inactive unless listed):
                 <br />
                 # ADMIN_ENABLED_ROLES=FINANCE_ADMIN,SUPPORT_ADMIN,CONTENT_ADMIN,ANALYST
               </div>
-              <p className="text-slate-400">
+              <p className="text-zinc-500">
                 Non-Super Admin roles remain strictly disabled at runtime until explicitly enabled via{" "}
-                <code className="text-slate-200">ADMIN_ENABLED_ROLES</code> and assigned in{" "}
-                <code className="text-slate-200">admin_accounts</code>.
+                <code className="font-mono text-zinc-800">ADMIN_ENABLED_ROLES</code> and assigned in{" "}
+                <code className="font-mono text-zinc-800">admin_accounts</code>.
               </p>
             </div>
           </div>

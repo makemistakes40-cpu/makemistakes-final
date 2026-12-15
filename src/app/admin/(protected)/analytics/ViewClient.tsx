@@ -124,28 +124,28 @@ export default function AdminLearningAnalyticsPage() {
               }))}
             />
 
-            <div className="rounded-xl border border-white/[0.08] bg-[#11161D] p-5">
-              <h3 className="mb-3 text-sm font-semibold text-slate-100">
+            <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
+              <h3 className="mb-3 text-sm font-semibold text-zinc-900">
                 Lowest Completion Problems (Difficult Targets)
               </h3>
               {data.difficultProblems.length === 0 ? (
-                <p className="text-xs text-slate-500">No problem attempt data in this range.</p>
+                <p className="text-xs text-zinc-500">No problem attempt data in this range.</p>
               ) : (
                 <div className="space-y-2 text-xs">
                   {data.difficultProblems.map((p) => (
                     <div
                       key={p.problemId}
-                      className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-[#0B0F14]/70 px-3 py-2"
+                      className="flex items-center justify-between rounded-xl border border-zinc-200 bg-[#FAF9F5] px-3 py-2"
                     >
                       <div className="min-w-0 pr-3">
-                        <p className="truncate font-medium text-slate-200">
-                          <span className="font-mono text-[#00C896]">{p.problemId}</span> · {p.title}
+                        <p className="truncate font-medium text-zinc-900">
+                          <span className="font-mono font-semibold text-teal-800">{p.problemId}</span> · {p.title}
                         </p>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] text-zinc-500">
                           {p.difficulty} · {p.attempts} attempts
                         </p>
                       </div>
-                      <span className="font-mono font-semibold text-amber-300">
+                      <span className="font-mono font-semibold text-amber-700">
                         {p.completionRatePct}%
                       </span>
                     </div>

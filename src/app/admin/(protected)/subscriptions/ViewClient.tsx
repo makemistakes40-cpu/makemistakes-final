@@ -79,9 +79,9 @@ export default function AdminSubscriptionsPage() {
       subtitle="Paid vs. manually admin-granted entitlements, expiry windows, and linked payment orders"
       requiredPermission="admin:read_subscriptions"
     >
-      <div className="mb-5 flex flex-wrap items-center gap-3">
+      <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-zinc-200 bg-white p-3 shadow-xs">
         <div className="relative min-w-[240px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
           <input
             type="text"
             value={search}
@@ -90,7 +90,7 @@ export default function AdminSubscriptionsPage() {
               setSearch(e.target.value);
             }}
             placeholder="Filter by user email or name..."
-            className="w-full rounded-lg border border-white/[0.1] bg-[#11161D] py-2 pl-9 pr-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#00C896] focus:outline-none"
+            className="w-full rounded-xl border border-zinc-200 bg-[#FAF9F5] py-2 pl-9 pr-3 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-teal-700 focus:bg-white focus:outline-none"
           />
         </div>
 
@@ -100,7 +100,7 @@ export default function AdminSubscriptionsPage() {
             setPage(1);
             setSource(e.target.value);
           }}
-          className="rounded-lg border border-white/[0.1] bg-[#11161D] px-3 py-2 text-xs text-slate-200"
+          className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-800 focus:border-teal-700 focus:outline-none"
         >
           <option value="ALL">All Sources</option>
           <option value="PAID">Paid Subscriptions</option>
@@ -113,7 +113,7 @@ export default function AdminSubscriptionsPage() {
             setPage(1);
             setPlan(e.target.value);
           }}
-          className="rounded-lg border border-white/[0.1] bg-[#11161D] px-3 py-2 text-xs text-slate-200"
+          className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-800 focus:border-teal-700 focus:outline-none"
         >
           <option value="ALL">All Plans</option>
           <option value="FREE">FREE</option>
@@ -128,7 +128,7 @@ export default function AdminSubscriptionsPage() {
             setPage(1);
             setStatusFilter(e.target.value);
           }}
-          className="rounded-lg border border-white/[0.1] bg-[#11161D] px-3 py-2 text-xs text-slate-200"
+          className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-800 focus:border-teal-700 focus:outline-none"
         >
           <option value="ALL">All Statuses</option>
           <option value="ACTIVE">ACTIVE</option>
@@ -146,10 +146,10 @@ export default function AdminSubscriptionsPage() {
       />
 
       {!loading && !error && items.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#11161D]">
+        <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-white/[0.08] bg-[#0E131A] font-mono text-[10px] uppercase tracking-wider text-slate-400">
+              <thead className="border-b border-zinc-200 bg-[#FAF9F5] font-mono text-[10px] uppercase tracking-wider text-zinc-500">
                 <tr>
                   <th className="px-4 py-3">User</th>
                   <th className="px-4 py-3">Plan</th>
@@ -160,23 +160,23 @@ export default function AdminSubscriptionsPage() {
                   <th className="px-4 py-3 text-right">Manage</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06]">
+              <tbody className="divide-y divide-zinc-100">
                 {items.map((s) => (
-                  <tr key={s.userId} className="hover:bg-white/[0.02]">
+                  <tr key={s.userId} className="hover:bg-[#FAF9F5]">
                     <td className="px-4 py-3">
-                      <p className="font-medium text-slate-100">{s.userEmail}</p>
-                      <p className="font-mono text-[10px] text-slate-500">{s.userName || s.userId}</p>
+                      <p className="font-medium text-zinc-900">{s.userEmail}</p>
+                      <p className="font-mono text-[10px] text-zinc-500">{s.userName || s.userId}</p>
                     </td>
-                    <td className="px-4 py-3 font-mono font-semibold text-[#00C896]">{s.plan}</td>
+                    <td className="px-4 py-3 font-mono font-semibold text-teal-800">{s.plan}</td>
                     <td className="px-4 py-3">
                       <AdminStatusBadge status={s.status} />
                     </td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-slate-300">{s.source}</td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-slate-400">
+                    <td className="px-4 py-3 font-mono text-[11px] text-zinc-600">{s.source}</td>
+                    <td className="px-4 py-3 font-mono text-[11px] text-zinc-500">
                       <div>Start: {s.startDate.slice(0, 10)}</div>
                       <div>Exp: {s.expiryDate ? s.expiryDate.slice(0, 10) : "Lifetime / None"}</div>
                     </td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-slate-400">
+                    <td className="px-4 py-3 font-mono text-[11px] text-zinc-500">
                       {s.linkedPayment
                         ? `${s.linkedPayment.gateway} ₹${s.linkedPayment.amountInr} (${s.linkedPayment.status})`
                         : s.orderId || "—"}
@@ -184,7 +184,7 @@ export default function AdminSubscriptionsPage() {
                     <td className="px-4 py-3 text-right">
                       <Link
                         href={`/admin/users/${s.userId}`}
-                        className="rounded-md border border-[#00C896]/30 bg-[#00C896]/10 px-2.5 py-1 text-[11px] font-medium text-[#00C896] hover:bg-[#00C896]/20"
+                        className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-medium text-teal-800 hover:bg-teal-100"
                       >
                         Grant / Edit
                       </Link>

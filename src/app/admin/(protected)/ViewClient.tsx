@@ -72,10 +72,46 @@ export default function AdminOverviewPage() {
       subtitle="Platform health, user growth, Cashfree/Razorpay volume, learning completion, and Nova AI telemetry"
       requiredPermission="admin:read_overview"
     >
+      {/* Signature Deep Teal Hero Banner matching MakeMistakes Workspace */}
+      <div className="mb-6 relative overflow-hidden rounded-3xl bg-gradient-to-r from-teal-900 via-teal-800 to-zinc-900 p-6 sm:p-7 text-white shadow-xl shadow-teal-950/10">
+        <div className="pointer-events-none absolute right-0 top-0 h-56 w-56 translate-x-10 -translate-y-10 rounded-full bg-teal-400/15 blur-3xl" />
+        <div className="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="max-w-2xl space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-teal-100">
+              MakeMistakes OS • Admin Control
+            </span>
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-white">
+              Platform Operations & Governance.
+            </h2>
+            <p className="text-xs sm:text-sm text-zinc-200 leading-relaxed">
+              Monitor live learners, Cashfree &amp; Razorpay revenue, problem completion funnels, and Nova AI telemetry.
+            </p>
+          </div>
+          {overview && (
+            <div className="flex shrink-0 flex-wrap items-center gap-3">
+              <div className="min-w-[96px] rounded-2xl border border-white/10 bg-white/10 p-3.5 text-center backdrop-blur-md">
+                <div className="font-mono text-xl font-bold text-white">{overview.users.totalUsers}</div>
+                <div className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-200">Users</div>
+              </div>
+              <div className="min-w-[96px] rounded-2xl border border-white/10 bg-white/10 p-3.5 text-center backdrop-blur-md">
+                <div className="font-mono text-xl font-bold text-amber-300">{overview.financial.activePaidSubscriptions}</div>
+                <div className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-200">Paid Subs</div>
+              </div>
+              <div className="min-w-[110px] rounded-2xl border border-white/10 bg-white/10 p-3.5 text-center backdrop-blur-md">
+                <div className="font-mono text-xl font-bold text-emerald-300">
+                  ₹{overview.financial.successfulVolumeInr.toLocaleString("en-IN")}
+                </div>
+                <div className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-200">Revenue</div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <AdminDateFilterBar value={dateFilter} onChange={setDateFilter} onRefresh={load} />
         {overview && (
-          <span className="font-mono text-[11px] text-slate-400">
+          <span className="font-mono text-[11px] text-zinc-500">
             Window: {overview.range.from.slice(0, 10)} → {overview.range.to.slice(0, 10)}
           </span>
         )}
@@ -87,7 +123,7 @@ export default function AdminOverviewPage() {
         <div className="space-y-8">
           {/* User Stats */}
           <section>
-            <h2 className="mb-3 text-xs font-mono uppercase tracking-wider text-slate-400">
+            <h2 className="mb-3 font-mono text-xs font-semibold uppercase tracking-wider text-zinc-500">
               User Statistics
             </h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
@@ -102,7 +138,7 @@ export default function AdminOverviewPage() {
 
           {/* Financial Stats */}
           <section>
-            <h2 className="mb-3 text-xs font-mono uppercase tracking-wider text-slate-400">
+            <h2 className="mb-3 font-mono text-xs font-semibold uppercase tracking-wider text-zinc-500">
               Financial & Subscription Statistics
             </h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
@@ -123,7 +159,7 @@ export default function AdminOverviewPage() {
           {/* Learning & Nova AI Stats */}
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
             <section className="space-y-3">
-              <h2 className="text-xs font-mono uppercase tracking-wider text-slate-400">
+              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-zinc-500">
                 Learning Statistics
               </h2>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
@@ -149,7 +185,7 @@ export default function AdminOverviewPage() {
             </section>
 
             <section className="space-y-3">
-              <h2 className="text-xs font-mono uppercase tracking-wider text-slate-400">
+              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-zinc-500">
                 Nova AI Operational Summary
               </h2>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
@@ -194,16 +230,16 @@ export default function AdminOverviewPage() {
           </div>
 
           {/* Metric Definitions */}
-          <div className="rounded-xl border border-white/[0.08] bg-[#11161D] p-5">
-            <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-slate-200">
-              <Info className="h-4 w-4 text-[#00C896]" />
+          <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
+            <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-zinc-900">
+              <Info className="h-4 w-4 text-teal-700" />
               <span>Metric Definitions (Source-Grounded)</span>
             </div>
             <dl className="grid grid-cols-1 gap-3 text-xs md:grid-cols-2">
               {Object.entries(overview.metricDefinitions).map(([k, desc]) => (
-                <div key={k} className="rounded-lg border border-white/[0.05] bg-[#0B0F14]/70 p-3">
-                  <dt className="font-mono font-semibold text-[#00C896]">{k}</dt>
-                  <dd className="mt-1 text-slate-400">{desc}</dd>
+                <div key={k} className="rounded-xl border border-zinc-200 bg-[#FAF9F5] p-3">
+                  <dt className="font-mono font-semibold text-teal-800">{k}</dt>
+                  <dd className="mt-1 text-zinc-600">{desc}</dd>
                 </div>
               ))}
             </dl>

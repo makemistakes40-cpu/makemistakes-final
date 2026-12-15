@@ -111,8 +111,8 @@ export default function AdminPaymentsPage() {
       subtitle="Read-only verified ledger across Cashfree and historical Razorpay orders (refunds read-only)"
       requiredPermission="admin:read_payments"
     >
-      <div className="mb-4 flex items-center gap-2 rounded-xl border border-[#00C896]/25 bg-[#00C896]/10 px-4 py-2.5 text-xs text-[#00C896]">
-        <ShieldCheck className="h-4 w-4 shrink-0" />
+      <div className="mb-4 flex items-center gap-2 rounded-2xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs text-teal-900">
+        <ShieldCheck className="h-4 w-4 shrink-0 text-teal-700" />
         <span>
           Payment integrity enforced: manual payment-success overrides are disabled. Status reflects trusted provider verification only.
         </span>
@@ -130,7 +130,7 @@ export default function AdminPaymentsPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-500" />
+            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-zinc-400" />
             <input
               type="text"
               value={search}
@@ -139,7 +139,7 @@ export default function AdminPaymentsPage() {
                 setSearch(e.target.value);
               }}
               placeholder="Order ID, email, payment ID..."
-              className="rounded-lg border border-white/[0.1] bg-[#11161D] py-1.5 pl-8 pr-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#00C896] focus:outline-none"
+              className="rounded-xl border border-zinc-200 bg-white py-1.5 pl-8 pr-3 text-xs text-zinc-900 placeholder:text-zinc-400 shadow-xs focus:border-teal-700 focus:outline-none"
             />
           </div>
           <select
@@ -148,7 +148,7 @@ export default function AdminPaymentsPage() {
               setPage(1);
               setStatusFilter(e.target.value);
             }}
-            className="rounded-lg border border-white/[0.1] bg-[#11161D] px-2.5 py-1.5 text-xs text-slate-200"
+            className="rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-700 shadow-xs focus:border-teal-700 focus:outline-none"
           >
             <option value="ALL">All Statuses</option>
             <option value="PAID">Successful (PAID)</option>
@@ -162,7 +162,7 @@ export default function AdminPaymentsPage() {
               setPage(1);
               setPlanFilter(e.target.value);
             }}
-            className="rounded-lg border border-white/[0.1] bg-[#11161D] px-2.5 py-1.5 text-xs text-slate-200"
+            className="rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-700 shadow-xs focus:border-teal-700 focus:outline-none"
           >
             <option value="ALL">All Plans</option>
             <option value="BUILDER">BUILDER</option>
@@ -180,10 +180,10 @@ export default function AdminPaymentsPage() {
       />
 
       {!loading && !error && items.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#11161D]">
+        <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-white/[0.08] bg-[#0E131A] font-mono text-[10px] uppercase tracking-wider text-slate-400">
+              <thead className="border-b border-zinc-200 bg-[#FAF9F5] font-mono text-[10px] uppercase tracking-wider text-zinc-500">
                 <tr>
                   <th className="px-4 py-3">Order ID</th>
                   <th className="px-4 py-3">User</th>
@@ -195,36 +195,36 @@ export default function AdminPaymentsPage() {
                   <th className="px-4 py-3 text-right">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06]">
+              <tbody className="divide-y divide-zinc-100">
                 {items.map((p) => (
-                  <tr key={p.orderId} className="hover:bg-white/[0.02]">
-                    <td className="px-4 py-3 font-mono text-[11px] text-slate-200">{p.orderId}</td>
+                  <tr key={p.orderId} className="hover:bg-[#FAF9F5]">
+                    <td className="px-4 py-3 font-mono text-[11px] text-zinc-800">{p.orderId}</td>
                     <td className="px-4 py-3">
-                      <Link href={`/admin/users/${p.userId}`} className="text-slate-200 hover:text-[#00C896]">
+                      <Link href={`/admin/users/${p.userId}`} className="font-medium text-zinc-800 hover:text-teal-700">
                         {p.userEmail}
                       </Link>
                     </td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-slate-300">
+                    <td className="px-4 py-3 font-mono text-[11px] text-zinc-600">
                       {p.plan} · {p.gateway}
                     </td>
-                    <td className="px-4 py-3 font-mono font-semibold text-slate-100">
+                    <td className="px-4 py-3 font-mono font-semibold text-zinc-900">
                       ₹{p.amountInr.toLocaleString("en-IN")} {p.currency}
                     </td>
                     <td className="px-4 py-3">
                       <AdminStatusBadge status={p.status} />
                     </td>
-                    <td className="px-4 py-3 font-mono text-[10px] text-slate-400">
+                    <td className="px-4 py-3 font-mono text-[10px] text-zinc-500">
                       <div>Ord: {p.gatewayOrderId || "—"}</div>
                       <div>Pay: {p.gatewayPaymentId || "—"}</div>
                     </td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-slate-400">
+                    <td className="px-4 py-3 font-mono text-[11px] text-zinc-500">
                       {p.createdAt.slice(0, 10)}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <button
                         type="button"
                         onClick={() => void openDetail(p.orderId)}
-                        className="rounded-md border border-white/[0.1] px-2.5 py-1 text-[11px] text-slate-300 hover:border-[#00C896]/40 hover:text-white"
+                        className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-medium text-teal-800 hover:bg-teal-100"
                       >
                         Inspect
                       </button>
@@ -239,54 +239,54 @@ export default function AdminPaymentsPage() {
       )}
 
       {selectedDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-white/[0.12] bg-[#11161D] p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between">
               <div>
-                <h3 className="text-sm font-bold text-slate-100">Payment Order Details</h3>
-                <p className="font-mono text-xs text-[#00C896]">{selectedDetail.orderId}</p>
+                <h3 className="font-serif text-base font-bold text-zinc-900">Payment Order Details</h3>
+                <p className="font-mono text-xs text-teal-700">{selectedDetail.orderId}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedDetail(null)}
-                className="rounded p-1 text-slate-400 hover:bg-white/[0.06]"
+                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <dl className="mt-4 space-y-2 text-xs">
+            <dl className="mt-4 space-y-2 rounded-xl border border-zinc-200 bg-[#FAF9F5] p-4 text-xs">
               <div className="flex justify-between">
-                <dt className="text-slate-400">User</dt>
-                <dd className="text-slate-200">{selectedDetail.userEmail}</dd>
+                <dt className="text-zinc-500">User</dt>
+                <dd className="font-medium text-zinc-900">{selectedDetail.userEmail}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-400">Amount / Plan</dt>
-                <dd className="font-mono text-slate-100">
+                <dt className="text-zinc-500">Amount / Plan</dt>
+                <dd className="font-mono font-semibold text-zinc-900">
                   ₹{selectedDetail.amountInr} {selectedDetail.currency} · {selectedDetail.plan}
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-400">Gateway / Status</dt>
-                <dd className="font-mono text-slate-200">
+                <dt className="text-zinc-500">Gateway / Status</dt>
+                <dd className="font-mono text-zinc-800">
                   {selectedDetail.gateway} · {selectedDetail.status}
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-400">Provider Order ID</dt>
-                <dd className="font-mono text-slate-300">{selectedDetail.gatewayOrderId || "—"}</dd>
+                <dt className="text-zinc-500">Provider Order ID</dt>
+                <dd className="font-mono text-zinc-700">{selectedDetail.gatewayOrderId || "—"}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-400">Provider Payment ID</dt>
-                <dd className="font-mono text-slate-300">{selectedDetail.gatewayPaymentId || "—"}</dd>
+                <dt className="text-zinc-500">Provider Payment ID</dt>
+                <dd className="font-mono text-zinc-700">{selectedDetail.gatewayPaymentId || "—"}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-400">Activated At</dt>
-                <dd className="font-mono text-slate-300">{selectedDetail.activatedAt || "Not activated"}</dd>
+                <dt className="text-zinc-500">Activated At</dt>
+                <dd className="font-mono text-zinc-700">{selectedDetail.activatedAt || "Not activated"}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-400">Subscription Sync</dt>
-                <dd className="font-mono text-slate-300">
+                <dt className="text-zinc-500">Subscription Sync</dt>
+                <dd className="font-mono text-zinc-700">
                   {selectedDetail.subscription
                     ? `${selectedDetail.subscription.plan} (${selectedDetail.subscription.status})`
                     : "None"}
