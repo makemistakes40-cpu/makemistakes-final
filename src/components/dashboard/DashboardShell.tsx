@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   Trophy,
 } from "lucide-react";
-import BrandLogo from "@/components/ui/BrandLogo";
+import DashboardSidebarLogo from "@/components/dashboard/DashboardSidebarLogo";
 import { getOnboardingProfile } from "@/lib/onboardingStore";
 
 const navigationItems = [
@@ -61,12 +61,7 @@ function DashboardSidebar({ collapsed = false }: { collapsed?: boolean }) {
             collapsed ? "justify-center" : ""
           }`}
         >
-          <BrandLogo
-            size="sm"
-            showWordmark={!collapsed}
-            wordmark="MakeMistakes"
-            subtitle="MakeMistakes OS v6.0"
-          />
+          <DashboardSidebarLogo collapsed={collapsed} />
         </Link>
 
         <nav className="flex flex-col gap-1">

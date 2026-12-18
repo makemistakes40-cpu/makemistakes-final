@@ -17,7 +17,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { getOnboardingProfile, UserOnboardingProfile } from "@/lib/onboardingStore";
-import BrandLogo from "@/components/ui/BrandLogo";
+import DashboardSidebarLogo from "@/components/dashboard/DashboardSidebarLogo";
 import { getJourneyUserId } from "@/lib/journeyUser";
 
 interface ProfileState {
@@ -155,7 +155,7 @@ export default function ProfilePage() {
             href="/"
             className="flex items-center text-zinc-900 font-bold no-underline group px-1"
           >
-            <BrandLogo size="sm" wordmark="BuildOS" subtitle="MakeMistakes OS v6.0" />
+            <DashboardSidebarLogo />
           </Link>
 
           <nav className="flex flex-col gap-1">

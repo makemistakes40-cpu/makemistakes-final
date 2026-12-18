@@ -29,7 +29,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
-import BrandLogo from "@/components/ui/BrandLogo";
+import DashboardSidebarLogo from "@/components/dashboard/DashboardSidebarLogo";
 import { getJourneyUserId } from "@/lib/journeyUser";
 import {
   saveProblemsToCache,
@@ -635,7 +635,7 @@ export default function BuildOSPage() {
             href="/"
             className="flex items-center text-zinc-900 font-bold no-underline group px-1"
           >
-            <BrandLogo size="sm" wordmark="MakeMistakes" subtitle="MakeMistakes OS v6.0" />
+            <DashboardSidebarLogo />
           </Link>
 
           {/* Navigation */}
