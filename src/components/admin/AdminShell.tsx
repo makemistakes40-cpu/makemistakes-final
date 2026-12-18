@@ -19,11 +19,11 @@ import {
   Settings,
   Shield,
   ShieldAlert,
-  Terminal,
   Ticket,
   Users,
   X,
 } from "lucide-react";
+import BrandLogo from "@/components/ui/BrandLogo";
 
 export interface AdminViewerInfo {
   email: string;
@@ -106,6 +106,7 @@ export default function AdminShell({
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F5F5F0] text-zinc-700">
         <div className="flex items-center gap-3 rounded-2xl border border-zinc-200 bg-white px-5 py-3 text-sm font-mono shadow-sm">
+          <BrandLogo size="xs" showWordmark={false} />
           <Activity className="h-4 w-4 animate-pulse text-teal-700" />
           Verifying administrator session...
         </div>
@@ -116,16 +117,8 @@ export default function AdminShell({
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between border-r border-zinc-200 bg-white px-3.5 py-6">
       <div>
-        <Link href="/admin" className="mb-6 flex items-center gap-2.5 px-1.5 no-underline group">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-700 text-white shadow-sm shadow-teal-700/20 group-hover:scale-105 transition-transform">
-            <Terminal className="h-4 w-4 text-white" />
-          </div>
-          <div className="leading-tight">
-            <p className="text-base font-bold tracking-tight text-zinc-900">MakeMistakes</p>
-            <p className="-mt-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-teal-700">
-              Admin OS
-            </p>
-          </div>
+        <Link href="/admin" className="mb-6 flex items-center px-1.5 no-underline group">
+          <BrandLogo size="sm" wordmark="MakeMistakes" subtitle="Admin OS" />
         </Link>
 
         <nav className="space-y-1">

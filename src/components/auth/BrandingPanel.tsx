@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { Check, Terminal, Activity, Zap, Trophy, Play, CheckCircle2, Sparkles, Bug } from "lucide-react";
+import BrandLogo from "@/components/ui/BrandLogo";
 
 export default function BrandingPanel() {
   const [isDebugFixed, setIsDebugFixed] = useState(false);
@@ -26,13 +27,8 @@ export default function BrandingPanel() {
     <div className="hidden lg:flex flex-col justify-between p-10 lg:p-12 bg-[#FAF9F5] text-zinc-900 border-r border-zinc-200/80 relative overflow-hidden h-full select-none">
       {/* Top Header & Logo */}
       <div className="relative z-10 space-y-6">
-        <Link href="/" className="inline-flex items-center gap-2.5 no-underline group">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-700 text-white font-mono font-bold text-xs shadow-sm group-hover:bg-teal-800 transition-all">
-            <Terminal className="h-4 w-4" />
-          </div>
-          <span className="font-bold text-xl text-zinc-900 tracking-tight font-sans">
-            Make<span className="text-teal-700">Mistakes</span>
-          </span>
+        <Link href="/" className="inline-flex items-center no-underline group">
+          <BrandLogo size="md" wordmarkVariant="split" titleClassName="text-xl" />
         </Link>
 
         <div className="space-y-3.5 max-w-md pt-2">

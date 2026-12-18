@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
+import BrandLogo from "@/components/ui/BrandLogo";
 import { clearJourneyUserIdCache } from "@/lib/journeyUser";
 import { getOnboardingProfile, syncUserOnboardingWithBackend } from "@/lib/onboardingStore";
 
@@ -71,7 +72,10 @@ export default function GoogleAuthCompletePage() {
         </p>
       ) : (
         <>
-          <Loader2 className="h-7 w-7 animate-spin text-teal-700 mx-auto" />
+          <div className="mx-auto flex flex-col items-center gap-3">
+            <BrandLogo size="lg" showWordmark={false} />
+            <Loader2 className="h-5 w-5 animate-spin text-teal-700" />
+          </div>
           <div className="space-y-1">
             <h2 className="font-serif text-xl text-zinc-900">Signing you in with Google</h2>
             <p className="text-xs text-zinc-500 font-sans">

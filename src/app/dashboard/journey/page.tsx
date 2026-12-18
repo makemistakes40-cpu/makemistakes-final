@@ -11,7 +11,6 @@ import {
   Users,
   Settings,
   CreditCard,
-  Terminal,
   Lock,
   CheckCircle2,
   ChevronDown,
@@ -23,6 +22,7 @@ import {
   Package2,
 } from "lucide-react";
 import { getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
+import BrandLogo from "@/components/ui/BrandLogo";
 import { getJourneyUserId } from "@/lib/journeyUser";
 import {
   getOrInitJourneyProgress,
@@ -97,17 +97,9 @@ export default function JourneyRoadmapPage() {
         <div className="flex flex-col gap-6">
           <Link
             href="/"
-            className="flex items-center gap-2.5 text-zinc-900 font-bold no-underline group px-1"
+            className="flex items-center text-zinc-900 font-bold no-underline group px-1"
           >
-            <div className="h-8 w-8 rounded-xl bg-teal-700 flex items-center justify-center text-white font-black text-xs font-mono shadow-sm shadow-teal-700/20 group-hover:scale-105 transition-transform shrink-0">
-              <Terminal className="h-4 w-4 text-white" />
-            </div>
-            <div className="leading-tight">
-              <span className="font-bold text-base block text-zinc-900 tracking-tight">BuildOS</span>
-              <span className="text-[10px] font-mono text-teal-700 block font-semibold -mt-0.5">
-                MakeMistakes OS v6.0
-              </span>
-            </div>
+            <BrandLogo size="sm" wordmark="BuildOS" subtitle="MakeMistakes OS v6.0" />
           </Link>
 
           <nav className="flex flex-col gap-1">

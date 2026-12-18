@@ -10,7 +10,6 @@ import {
   ShieldCheck,
   Settings,
   CreditCard,
-  Terminal,
   ArrowRight,
   Bell,
   Search,
@@ -30,6 +29,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
+import BrandLogo from "@/components/ui/BrandLogo";
 import { getJourneyUserId } from "@/lib/journeyUser";
 import {
   saveProblemsToCache,
@@ -633,17 +633,9 @@ export default function BuildOSPage() {
           {/* Brand */}
           <Link
             href="/"
-            className="flex items-center gap-2.5 text-zinc-900 font-bold no-underline group px-1"
+            className="flex items-center text-zinc-900 font-bold no-underline group px-1"
           >
-            <div className="h-8 w-8 rounded-xl bg-teal-700 flex items-center justify-center text-white font-black text-xs font-mono shadow-sm shadow-teal-700/20 group-hover:scale-105 transition-transform shrink-0">
-              <Terminal className="h-4 w-4 text-white" />
-            </div>
-            <div className="leading-tight">
-              <span className="font-bold text-base block text-zinc-900 tracking-tight">MakeMistakes</span>
-              <span className="text-[10px] font-mono text-teal-700 block font-semibold -mt-0.5">
-                MakeMistakes OS v6.0
-              </span>
-            </div>
+            <BrandLogo size="sm" wordmark="MakeMistakes" subtitle="MakeMistakes OS v6.0" />
           </Link>
 
           {/* Navigation */}

@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import {
-  Terminal,
   CheckCircle2,
   Sparkles,
   ArrowRight,
@@ -12,6 +11,7 @@ import {
   Globe,
   Cpu,
 } from "lucide-react";
+import BrandLogo from "@/components/ui/BrandLogo";
 
 interface StepMissionControlProps {
   onCompleteMissionControl: () => void;
@@ -59,9 +59,7 @@ export default function StepMissionControl({
             </h1>
           </div>
 
-          <div className="h-10 w-10 rounded-xl bg-teal-700 text-white flex items-center justify-center font-mono font-bold text-sm shadow-md shadow-teal-700/20">
-            <Terminal className="h-5 w-5 text-white" />
-          </div>
+          <BrandLogo size="md" showWordmark={false} />
         </div>
 
         {/* Boot Logs Terminal Screen */}

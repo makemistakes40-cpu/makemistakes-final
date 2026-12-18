@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { AlertCircle, Calendar, ChevronLeft, ChevronRight, Loader2, RefreshCw, X } from "lucide-react";
+import BrandLogo from "@/components/ui/BrandLogo";
 
 export function AdminStatCard({
   label,
@@ -245,7 +246,8 @@ export function AdminStatePanel({
 }) {
   if (loading) {
     return (
-      <div className="flex items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white py-14 text-sm text-zinc-500 shadow-xs">
+      <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-zinc-200 bg-white py-14 text-sm text-zinc-500 shadow-xs">
+        <BrandLogo size="xs" showWordmark={false} />
         <Loader2 className="h-4 w-4 animate-spin text-teal-700" />
         Loading administrative records...
       </div>

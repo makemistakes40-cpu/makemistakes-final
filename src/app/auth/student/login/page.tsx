@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Mail, Lock, ArrowRight, CheckCircle2 } from "lucide-react";
 import AuthInput from "@/components/auth/AuthInput";
 import SocialButtons from "@/components/auth/SocialButtons";
+import BrandLogo from "@/components/ui/BrandLogo";
 
 export default function StudentLogin() {
   const router = useRouter();
@@ -54,7 +55,10 @@ export default function StudentLogin() {
   return (
     <div className="bg-white rounded-2xl border border-zinc-200/80 p-6 sm:p-8 shadow-xl shadow-zinc-200/50 space-y-6 w-full animate-in fade-in duration-300">
       {/* Header */}
-      <div className="space-y-2 text-left">
+      <div className="space-y-3 text-left">
+        <Link href="/" className="inline-flex items-center no-underline">
+          <BrandLogo size="sm" wordmarkVariant="split" titleClassName="text-lg" />
+        </Link>
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-mono text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-full font-semibold uppercase">
             Student Portal

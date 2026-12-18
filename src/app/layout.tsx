@@ -17,8 +17,12 @@ export const metadata: Metadata = {
   title: "MakeMistakes — Proving You Can Build Systems",
   description: "Ditch the tutorial hell. Build real startup system specs, survive simulated traffic spikes, and get hired through verifiable Proof of Work.",
   icons: {
-    icon: "/favicon.ico",
-  }
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.png", type: "image/png" },
+    ],
+    apple: "/apple-icon.png",
+  },
 };
 
 export default function RootLayout({

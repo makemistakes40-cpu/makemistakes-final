@@ -2,7 +2,8 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, Terminal, Sparkles } from "lucide-react";
+import { ArrowLeft, Sparkles } from "lucide-react";
+import BrandLogo from "@/components/ui/BrandLogo";
 
 interface OnboardingHeaderProps {
   currentStep?: number;
@@ -47,13 +48,8 @@ export default function OnboardingHeader({
               <span>Back</span>
             </button>
           ) : (
-            <Link href="/" className="flex items-center gap-2.5 no-underline group">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-700 text-white font-mono font-bold text-xs shadow-sm">
-                <Terminal className="h-4 w-4 text-white" />
-              </div>
-              <span className="font-bold text-sm text-zinc-900 tracking-tight font-sans">
-                Make<span className="text-teal-700">Mistakes</span>
-              </span>
+            <Link href="/" className="flex items-center no-underline group">
+              <BrandLogo size="xs" wordmarkVariant="split" titleClassName="text-sm" />
             </Link>
           )}
         </div>

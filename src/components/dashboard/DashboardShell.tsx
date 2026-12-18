@@ -10,9 +10,9 @@ import {
   Map,
   Settings,
   ShieldCheck,
-  Terminal,
   Trophy,
 } from "lucide-react";
+import BrandLogo from "@/components/ui/BrandLogo";
 import { getOnboardingProfile } from "@/lib/onboardingStore";
 
 const navigationItems = [
@@ -30,7 +30,7 @@ function isActivePath(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function DashboardSidebar() {
+function DashboardSidebar({ collapsed = false }: { collapsed?: boolean }) {
   const pathname = usePathname();
   const [userInitial, setUserInitial] = useState("B");
 
@@ -47,21 +47,26 @@ function DashboardSidebar() {
   }, []);
 
   return (
-    <aside className="w-full lg:w-[210px] h-auto lg:h-screen bg-white border-b lg:border-b-0 lg:border-r border-zinc-200 flex flex-col justify-between shrink-0 py-6 px-4 overflow-y-auto lg:sticky lg:top-0 z-30">
+    <aside
+      className={`w-full ${
+        collapsed ? "lg:w-[76px]" : "lg:w-[210px]"
+      } h-auto lg:h-screen bg-white border-b lg:border-b-0 lg:border-r border-zinc-200 flex flex-col justify-between shrink-0 py-6 px-4 overflow-y-auto lg:sticky lg:top-0 z-30`}
+    >
       <div className="flex flex-col gap-6">
         <Link
           href="/"
-          className="flex items-center gap-2.5 text-zinc-900 font-bold no-underline group px-1"
+          title="MakeMistakes"
+          aria-label="MakeMistakes"
+          className={`flex items-center text-zinc-900 font-bold no-underline group px-1 ${
+            collapsed ? "justify-center" : ""
+          }`}
         >
-          <div className="h-8 w-8 rounded-xl bg-teal-700 flex items-center justify-center text-white font-black text-xs font-mono shadow-sm shadow-teal-700/20 group-hover:scale-105 transition-transform shrink-0">
-            <Terminal className="h-4 w-4 text-white" />
-          </div>
-          <div className="leading-tight">
-            <span className="font-bold text-base block text-zinc-900 tracking-tight">MakeMistakes</span>
-            <span className="text-[10px] font-mono text-teal-700 block font-semibold -mt-0.5">
-              MakeMistakes OS v6.0
-            </span>
-          </div>
+          <BrandLogo
+            size="sm"
+            showWordmark={!collapsed}
+            wordmark="MakeMistakes"
+            subtitle="MakeMistakes OS v6.0"
+          />
         </Link>
 
         <nav className="flex flex-col gap-1">
@@ -80,7 +85,7 @@ function DashboardSidebar() {
                 }`}
               >
                 <Icon className={`h-4 w-4 shrink-0 ${active ? "text-teal-700" : "text-zinc-400"}`} />
-                <span className="truncate">{item.label}</span>
+                {!collapsed && <span className="truncate">{item.label}</span>}
               </Link>
             );
           })}
@@ -97,17 +102,23 @@ function DashboardSidebar() {
           <div className="h-5 w-5 shrink-0 rounded-full bg-zinc-800 flex items-center justify-center text-white text-[10px] font-bold font-mono">
             {userInitial}
           </div>
-          <span className="truncate">Profile</span>
+          {!collapsed && <span className="truncate">Profile</span>}
         </Link>
       </div>
     </aside>
   );
 }
 
-export default function DashboardShell({ children }: { children: ReactNode }) {
+export default function DashboardShell({
+  children,
+  collapsed = false,
+}: {
+  children: ReactNode;
+  collapsed?: boolean;
+}) {
   return (
     <div className="h-screen bg-[#F5F5F0] text-zinc-900 font-sans antialiased selection:bg-teal-700 selection:text-white flex flex-col lg:flex-row overflow-hidden">
-      <DashboardSidebar />
+      <DashboardSidebar collapsed={collapsed} />
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto">{children}</div>
     </div>
   );

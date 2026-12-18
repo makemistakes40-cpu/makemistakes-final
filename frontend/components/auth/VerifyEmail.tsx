@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, ArrowRight, Mail, ExternalLink, AlertCircle, Edit2, Check, Key } from "lucide-react";
 import OTPInput from "./OTPInput";
 import ResendTimer from "./ResendTimer";
+import BrandLogo from "@/components/ui/BrandLogo";
 
 import { getOnboardingProfile, syncUserOnboardingWithBackend } from "@/lib/onboardingStore";
 
@@ -273,10 +274,15 @@ export function VerifyEmailContent() {
   return (
     <div className="bg-white rounded-2xl border border-zinc-200/80 p-6 sm:p-8 shadow-xl shadow-zinc-200/50 space-y-6 w-full animate-in fade-in duration-300">
       {/* Header */}
-      <div className="space-y-2 text-left">
-        <span className="text-[10px] font-mono text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-full font-semibold uppercase">
-          VERIFICATION REQUIRED
-        </span>
+      <div className="space-y-2.5 text-left">
+        <Link href="/" className="hidden lg:inline-flex items-center no-underline mb-1">
+          <BrandLogo size="sm" wordmarkVariant="split" titleClassName="text-lg" />
+        </Link>
+        <div>
+          <span className="text-[10px] font-mono text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-full font-semibold uppercase">
+            VERIFICATION REQUIRED
+          </span>
+        </div>
         <h2 className="font-serif text-2xl sm:text-3xl text-zinc-900 leading-tight">
           Verify Your Email
         </h2>

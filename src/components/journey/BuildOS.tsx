@@ -18,8 +18,8 @@ import {
   Sparkles,
   PanelLeftClose,
   PanelRightClose,
-  Terminal as TerminalIcon,
 } from "lucide-react";
+import BrandLogo from "@/components/ui/BrandLogo";
 import { getJourneyUserId } from "@/lib/journeyUser";
 import { ProblemData } from "@/lib/problemContent";
 import { deriveBuildWorkspace, BuildMission } from "@/lib/buildWorkspace";
@@ -2036,9 +2036,9 @@ export default function BuildOS({ problemId, productName: propName, problemData,
             href="/"
             aria-label="MakeMistakes home"
             title="MakeMistakes home"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-700 text-white transition-colors hover:bg-teal-600"
+            className="inline-flex shrink-0 items-center justify-center rounded-lg px-1 py-0.5 transition-colors hover:bg-zinc-100"
           >
-            <TerminalIcon className="h-4 w-4" />
+            <BrandLogo size="sm" showWordmark={false} />
           </Link>
 
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">

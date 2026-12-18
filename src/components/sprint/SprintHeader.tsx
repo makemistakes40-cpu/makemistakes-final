@@ -8,8 +8,8 @@ import {
   ArrowRight,
   ChevronDown,
   Command,
-  Terminal,
 } from "lucide-react";
+import BrandLogo from "@/components/ui/BrandLogo";
 
 interface SprintHeaderProps {
   sprintNumber?: number;
@@ -32,13 +32,8 @@ export default function SprintHeader({
     <header className="h-16 border-b border-zinc-200/80 bg-[#FAF9F5]/90 backdrop-blur-xl px-4 sm:px-6 flex items-center justify-between shrink-0 sticky top-0 z-40">
       {/* Left: Brand & Sprint Selector */}
       <div className="flex items-center gap-4">
-        <Link href="/dashboard" className="flex items-center gap-2.5 no-underline group">
-          <div className="h-7 w-7 rounded-lg bg-teal-700 flex items-center justify-center text-white font-black text-xs font-mono shadow-sm">
-            <Terminal className="h-4 w-4 text-white" />
-          </div>
-          <span className="font-bold text-sm text-zinc-900 tracking-tight hidden sm:inline font-sans">
-            Make<span className="text-teal-700">Mistakes</span>
-          </span>
+        <Link href="/dashboard" className="flex items-center no-underline group">
+          <BrandLogo size="xs" wordmarkVariant="split" className="[&>span:last-child]:hidden sm:[&>span:last-child]:block" />
         </Link>
 
         <div className="h-4 w-px bg-zinc-200 hidden sm:block" />

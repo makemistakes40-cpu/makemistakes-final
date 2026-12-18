@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import BrandLogo from "@/components/ui/BrandLogo";
 
 const VERIFICATION_ATTEMPTS = 5;
 const RETRY_DELAY_MS = 1000;
@@ -75,6 +76,9 @@ export default function PaymentReturnPage() {
   return (
     <main className="min-h-screen flex items-center justify-center bg-zinc-950 px-6 text-zinc-100">
       <section className="w-full max-w-md space-y-5 rounded-2xl border border-zinc-800 bg-zinc-900 p-8 text-center">
+        <div className="flex justify-center">
+          <BrandLogo size="sm" surface="dark" wordmarkVariant="split" />
+        </div>
         <h1 className="text-xl font-semibold">
           {isVerifying ? "Confirming your payment…" : "Payment confirmation"}
         </h1>

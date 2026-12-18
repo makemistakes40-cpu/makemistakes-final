@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { AlertCircle, ArrowRight, KeyRound, Lock, Mail, Terminal } from "lucide-react";
+import { AlertCircle, ArrowRight, KeyRound, Lock, Mail } from "lucide-react";
+import BrandLogo from "@/components/ui/BrandLogo";
 
 export default function AdminLoginClient() {
   const [step, setStep] = useState<"email" | "otp">("email");
@@ -71,9 +72,7 @@ export default function AdminLoginClient() {
         <div className="relative overflow-hidden bg-gradient-to-r from-teal-900 via-teal-800 to-zinc-900 px-7 py-6 text-white">
           <div className="pointer-events-none absolute right-0 top-0 h-36 w-36 translate-x-8 -translate-y-8 rounded-full bg-teal-400/15 blur-2xl" />
           <div className="relative z-10 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/10 backdrop-blur-md">
-              <Terminal className="h-5 w-5 text-white" />
-            </div>
+            <BrandLogo size="md" showWordmark={false} surface="dark" />
             <div>
               <h1 className="font-serif text-xl font-bold tracking-tight text-white">
                 Restricted Access

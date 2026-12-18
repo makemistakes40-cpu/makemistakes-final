@@ -11,7 +11,6 @@ import {
   Users,
   Settings,
   CreditCard,
-  Terminal,
   ArrowRight,
   CheckCircle2,
   Clock,
@@ -20,13 +19,13 @@ import {
   Trophy,
   Sparkles,
   RefreshCw,
-  FolderPlus,
   Layers,
   Award,
   Activity,
   Code2,
 } from "lucide-react";
 import { getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
+import BrandLogo from "@/components/ui/BrandLogo";
 import { getJourneyUserId } from "@/lib/journeyUser";
 
 interface ProjectCardData {
@@ -210,19 +209,9 @@ export default function PortfolioPage() {
         <div className="flex flex-col gap-6">
           <Link
             href="/"
-            className="flex items-center gap-2.5 text-zinc-900 font-bold no-underline group px-1"
+            className="flex items-center text-zinc-900 font-bold no-underline group px-1"
           >
-            <div className="h-8 w-8 rounded-xl bg-teal-700 flex items-center justify-center text-white font-black text-xs font-mono shadow-sm shadow-teal-700/20 group-hover:scale-105 transition-transform shrink-0">
-              <Terminal className="h-4 w-4 text-white" />
-            </div>
-            <div className="leading-tight">
-              <span className="font-bold text-base block text-zinc-900 tracking-tight">
-                BuildOS
-              </span>
-              <span className="text-[10px] font-mono text-teal-700 block font-semibold -mt-0.5">
-                MakeMistakes OS v6.0
-              </span>
-            </div>
+            <BrandLogo size="sm" wordmark="BuildOS" subtitle="MakeMistakes OS v6.0" />
           </Link>
 
           <nav className="flex flex-col gap-1">
@@ -462,15 +451,18 @@ export default function PortfolioPage() {
               )}
 
               {loading ? (
-                <div className="py-16 text-center bg-white border border-zinc-200 rounded-2xl">
-                  <RefreshCw className="h-6 w-6 animate-spin text-teal-700 mx-auto mb-2" />
+                <div className="py-16 text-center bg-white border border-zinc-200 rounded-2xl space-y-3">
+                  <div className="flex items-center justify-center gap-2.5">
+                    <BrandLogo size="md" showWordmark={false} />
+                    <RefreshCw className="h-5 w-5 animate-spin text-teal-700" />
+                  </div>
                   <p className="text-xs font-mono text-zinc-400">Loading database projects...</p>
                 </div>
               ) : projects.length === 0 ? (
                 /* EMPTY STATE */
                 <div className="bg-white border border-zinc-200 rounded-3xl p-10 sm:p-14 text-center max-w-xl mx-auto space-y-5 shadow-xs">
-                  <div className="h-16 w-16 bg-teal-50 border border-teal-100 rounded-2xl flex items-center justify-center text-teal-700 mx-auto">
-                    <FolderPlus className="h-8 w-8 text-teal-700" />
+                  <div className="h-16 w-16 bg-teal-50/70 border border-teal-100 rounded-2xl flex items-center justify-center mx-auto">
+                    <BrandLogo size="md" showWordmark={false} />
                   </div>
 
                   <div className="space-y-2">

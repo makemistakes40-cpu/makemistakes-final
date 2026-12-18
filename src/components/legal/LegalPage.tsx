@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BrandLogo from "@/components/ui/BrandLogo";
 import { companyLegalInfo } from "@/lib/legalConfig";
 
 type LegalSection = {
@@ -39,6 +40,19 @@ export default function LegalPage({
 }: LegalPageProps) {
   return (
     <main className="bg-[#FAF9F5] text-zinc-900">
+      <div className="border-b border-zinc-200/80 bg-white/80 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
+          <Link href="/" className="inline-flex items-center no-underline">
+            <BrandLogo size="sm" wordmarkVariant="split" titleClassName="text-lg" />
+          </Link>
+          <Link
+            href="/"
+            className="text-xs font-mono font-semibold text-zinc-600 hover:text-teal-700 no-underline transition-colors"
+          >
+            Back to Home →
+          </Link>
+        </div>
+      </div>
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, CalendarDays, CheckCircle2, CreditCard, RefreshCw, Zap } from "lucide-react";
 import DashboardShell from "@/components/dashboard/DashboardShell";
+import BrandLogo from "@/components/ui/BrandLogo";
 import { PLANS, type PlanTier } from "@/lib/plans";
 
 interface SubscriptionOrder {
@@ -111,9 +112,12 @@ export default function BillingPage() {
         )}
 
         {loading ? (
-          <div className="rounded-3xl border border-zinc-200 bg-white p-12 text-center text-sm text-zinc-500">
-            <RefreshCw className="mx-auto mb-3 h-5 w-5 animate-spin text-teal-700" />
-            Loading billing details…
+          <div className="rounded-3xl border border-zinc-200 bg-white p-12 text-center text-sm text-zinc-500 space-y-3">
+            <div className="flex items-center justify-center gap-2.5">
+              <BrandLogo size="md" showWordmark={false} />
+              <RefreshCw className="h-4 w-4 animate-spin text-teal-700" />
+            </div>
+            <p className="text-xs font-mono text-zinc-400">Loading billing details…</p>
           </div>
         ) : !error && subscription ? (
           <>

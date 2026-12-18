@@ -4,7 +4,6 @@ import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Terminal,
   ArrowRight,
   Sparkles,
   CheckCircle2,
@@ -20,6 +19,7 @@ import {
   Quote,
 } from "lucide-react";
 import { motion } from "framer-motion";
+import BrandLogo from "@/components/ui/BrandLogo";
 
 import { getOnboardingProfile, syncUserOnboardingWithBackend } from "@/lib/onboardingStore";
 
@@ -91,13 +91,8 @@ export default function PhilosophyScreen() {
       {/* Header Bar */}
       <header className="w-full border-b border-zinc-200/80 bg-[#FAF9F5]/90 backdrop-blur-xl sticky top-0 z-40 transition-colors">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5 no-underline group">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-700 text-white font-mono font-bold text-xs shadow-sm">
-              <Terminal className="h-4 w-4 text-white" />
-            </div>
-            <span className="font-bold text-sm text-zinc-900 tracking-tight font-sans">
-              Make<span className="text-teal-700">Mistakes</span>
-            </span>
+          <Link href="/" className="flex items-center no-underline group">
+            <BrandLogo size="xs" wordmarkVariant="split" titleClassName="text-sm" />
           </Link>
 
           <div className="flex items-center gap-3">

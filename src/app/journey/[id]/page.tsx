@@ -4,7 +4,6 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import {
-  Terminal,
   Map,
   Globe,
   ShieldCheck,
@@ -13,6 +12,7 @@ import {
   LayoutDashboard,
   Lock,
 } from "lucide-react";
+import BrandLogo from "@/components/ui/BrandLogo";
 import { getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
 import { getJourneyUserId } from "@/lib/journeyUser";
 import { clearProblemJourneyData } from "@/lib/productJourney/journeyStore";
@@ -423,17 +423,9 @@ export default function GenericProblemJourneyPage() {
             {/* Brand */}
             <Link
               href="/"
-              className="flex items-center gap-2.5 text-zinc-900 font-bold no-underline group px-1"
+              className="flex items-center text-zinc-900 font-bold no-underline group px-1"
             >
-              <div className="h-8 w-8 rounded-xl bg-teal-700 flex items-center justify-center text-white font-black text-xs font-mono shadow-sm shadow-teal-700/20 group-hover:scale-105 transition-transform shrink-0">
-                <Terminal className="h-4 w-4 text-white" />
-              </div>
-              <div className="leading-tight">
-                <span className="font-bold text-base block text-zinc-900 tracking-tight">BuildOS</span>
-                <span className="text-[10px] font-mono text-teal-700 block font-semibold -mt-0.5">
-                  MakeMistakes OS v6.0
-                </span>
-              </div>
+              <BrandLogo size="sm" wordmark="BuildOS" subtitle="MakeMistakes OS v6.0" />
             </Link>
 
             {/* Navigation */}
@@ -572,11 +564,18 @@ export default function GenericProblemJourneyPage() {
               }`}
             >
               <div className="flex flex-col items-center gap-3 px-6 text-center">
-                <div
-                  className={`h-8 w-8 rounded-full border-2 border-t-transparent animate-spin ${
-                    currentStep === 5 ? "border-emerald-400" : "border-teal-700"
-                  }`}
-                />
+                <div className="flex items-center gap-3">
+                  <BrandLogo
+                    size="md"
+                    showWordmark={false}
+                    surface={currentStep === 5 ? "dark" : "light"}
+                  />
+                  <div
+                    className={`h-6 w-6 rounded-full border-2 border-t-transparent animate-spin ${
+                      currentStep === 5 ? "border-emerald-400" : "border-teal-700"
+                    }`}
+                  />
+                </div>
                 <p className="text-sm font-semibold">
                   {currentStep === 5
                     ? "Opening your Build workspace..."
