@@ -7,15 +7,19 @@ process.env.DATABASE_URL = "mongodb://pdf-question-test.invalid/test";
 
 const [
   { POST: postPdfQuestions },
+  { POST: postValidatePdfAnswer },
   {
     analyzePdfAndGenerateQuestions,
     buildFallbackPdfAnalysis,
+    evaluatePdfAnswerFallback,
     extractPdfTextFromBuffer,
     parseGeneratedPdfAnalysis,
+    validatePdfQuestionAnswer,
   },
   { signSessionToken },
 ] = await Promise.all([
   import("../../src/app/api/nova/pdf-questions/route.ts"),
+  import("../../src/app/api/nova/pdf-questions/validate/route.ts"),
   import("../../src/lib/nova/pdfQuestionGenerator.ts"),
   import("../../src/lib/authSession.ts"),
 ]);
@@ -214,11 +218,12 @@ test("analyzePdfAndGenerateQuestions extracts PRD text and generates grounded No
   assert.equal(analysis.source, "nova");
   assert.equal(analysis.fileName, "RetailLink_PRD.pdf");
   assert.equal(analysis.pageCount, 1);
-  assert.equal(analysis.questions.length, 3);
+  assert.equal(analysis.questions.length, 4);
+  assert.match(analysis.documentExcerpt, /RetailLink PRD v1\.2/i);
   assert.match(analysis.questions[0].question, /15-minute payment hold/i);
 });
 
-test("analyzePdfAndGenerateQuestions falls back to extracted PDF lines if LLM providers fail", async () => {
+test("analyzePdfAndGenerateQuestions falls back to exactly 4 extracted PDF questions if LLM providers fail", async () => {
   const specPdf = buildMinimalPdfBuffer([
     "Notification Engine Specification v2",
     "Retry policy uses exponential backoff up to 5 delivery attempts.",
@@ -240,7 +245,7 @@ test("analyzePdfAndGenerateQuestions falls back to extracted PDF lines if LLM pr
   });
 
   assert.equal(analysis.source, "extracted");
-  assert.ok(analysis.questions.length >= 3);
+  assert.equal(analysis.questions.length, 4);
   assert.match(analysis.questions[0].question, /Notification Engine Specification v2/i);
   assert.match(buildFallbackPdfAnalysis("Line A with enough characters\nLine B with enough details", "a.pdf").documentSummary, /a\.pdf/);
   assert.equal(parseGeneratedPdfAnalysis("not json"), null);
@@ -289,7 +294,109 @@ test("POST /api/nova/pdf-questions analyzes valid PDF end-to-end when authentica
     assert.equal(data.ok, true);
     assert.equal(data.fileName, "RetailLink_PRD.pdf");
     assert.equal(data.pageCount, 1);
-    assert.ok(Array.isArray(data.questions) && data.questions.length >= 3);
+    assert.equal(data.questions.length, 4);
+  } finally {
+    globalThis.fetch = originalFetch;
+    globalThis.__novaChatRouteTestDb = undefined;
+  }
+});
+
+test("POST /api/nova/pdf-questions/validate enforces auth, checks empty answers, and validates student response", async () => {
+  const unauthRes = await postValidatePdfAnswer(
+    new Request("http://localhost/api/nova/pdf-questions/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: "Q1?", userAnswer: "My answer" }),
+    })
+  );
+  assert.equal(unauthRes.status, 401);
+
+  globalThis.__novaChatRouteTestDb = makeFakeDb();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("chat/completions")) {
+      return new Response("offline", { status: 503 });
+    }
+    return originalFetch(url);
+  };
+
+  try {
+    const token = signSessionToken({ userId: "student@example.com", email: "student@example.com", role: "student" });
+    const emptyRes = await postValidatePdfAnswer(
+      new Request("http://localhost/api/nova/pdf-questions/validate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          cookie: `makemistakes_session=${token}`,
+        },
+        body: JSON.stringify({ problemId: "P000002", question: "Q1?", userAnswer: "   " }),
+      })
+    );
+    assert.equal(emptyRes.status, 400);
+
+    const okRes = await postValidatePdfAnswer(
+      new Request("http://localhost/api/nova/pdf-questions/validate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          cookie: `makemistakes_session=${token}`,
+        },
+        body: JSON.stringify({
+          problemId: "P000002",
+          fileName: "RetailLink_PRD.pdf",
+          question: "How does POST /api/orders prevent overselling?",
+          expectedSignal: "Uses a 15-minute stock reservation hold and atomic inventory decrement.",
+          documentExcerpt: "POST /api/orders reserves warehouse stock with 15-minute payment hold.",
+          userAnswer: "POST /api/orders places a 15-minute reservation hold on warehouse stock and performs an atomic inventory check so no overselling happens.",
+        }),
+      })
+    );
+    const evaluated = await okRes.json();
+    assert.equal(okRes.status, 200);
+    assert.equal(evaluated.ok, true);
+    assert.equal(evaluated.verdict, "accurate");
+    assert.ok(evaluated.feedback.length > 10);
+    assert.match(evaluated.suggestedAnswer, /15-minute/i);
+
+    const poor = evaluatePdfAnswerFallback({
+      question: "How does POST /api/orders prevent overselling?",
+      expectedSignal: "Uses a 15-minute stock reservation hold.",
+      userAnswer: "ok",
+    });
+    assert.equal(poor.verdict, "needs_improvement");
+
+    const llmEval = await validatePdfQuestionAnswer({
+      fileName: "prd.pdf",
+      question: "What is the P95 checkout latency SLA?",
+      userAnswer: "Below 450ms",
+      providerConfigs: [
+        {
+          provider: "openai",
+          apiKey: "test-key",
+          baseUrl: "https://mock-llm.invalid/v1",
+          model: "test-model",
+        },
+      ],
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    verdict: "accurate",
+                    feedback: "Correct — the PRD specifies P95 checkout latency below 450ms.",
+                    suggestedAnswer: "The PRD requires P95 checkout latency below 450ms on POST /api/orders.",
+                  }),
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        ),
+    });
+    assert.equal(llmEval.source, "nova");
+    assert.equal(llmEval.verdict, "accurate");
   } finally {
     globalThis.fetch = originalFetch;
     globalThis.__novaChatRouteTestDb = undefined;

@@ -9,6 +9,7 @@ import { resolveAppBaseUrl } from "@/lib/security/appBaseUrl";
 import type { Db } from "mongodb";
 
 export const MAX_PDF_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB safe under Vercel 4.5 MB limit
+export const QUESTIONS_PER_PDF = 4;
 const MAX_PROMPT_PDF_CHARS = 14_000;
 const MIN_READABLE_TEXT_CHARS = 30;
 
@@ -24,9 +25,19 @@ export interface PdfConfidenceAnalysis {
   fileName: string;
   pageCount: number;
   extractedChars: number;
+  documentExcerpt: string;
   documentSummary: string;
   questions: PdfConfidenceQuestion[];
   source: "nova" | "extracted";
+}
+
+export type PdfAnswerVerdict = "accurate" | "partial" | "needs_improvement";
+
+export interface PdfAnswerValidationResult {
+  verdict: PdfAnswerVerdict;
+  feedback: string;
+  suggestedAnswer: string;
+  source: "nova" | "evaluated";
 }
 
 let workerInitialized = false;
@@ -71,7 +82,7 @@ export async function extractPdfTextFromBuffer(
       const { getData } = await import("pdf-parse/worker");
       PDFParse.setWorker(getData());
     } catch {
-      // Node runtime can still operate with default resolution when worker helper is unavailable.
+      // Node runtime can operate cleanly when bundled external worker helper is omitted.
     }
     workerInitialized = true;
   }
@@ -101,161 +112,23 @@ function truncatePdfForPrompt(text: string): string {
   if (text.length <= MAX_PROMPT_PDF_CHARS) return text;
   const slice = text.slice(0, MAX_PROMPT_PDF_CHARS);
   const lastBreak = slice.lastIndexOf("\n");
-  return (lastBreak > MAX_PROMPT_PDF_CHARS * 0.7 ? slice.slice(0, lastBreak) : slice) +
-    "\n\n[Truncated after initial document excerpt for analysis]";
+  return (
+    (lastBreak > MAX_PROMPT_PDF_CHARS * 0.7 ? slice.slice(0, lastBreak) : slice) +
+    "\n\n[Truncated after initial document excerpt for analysis]"
+  );
 }
 
 /**
- * Parses Nova's JSON output (handling optional markdown code fences) into typed questions.
+ * Resolves active LLM provider configs after honoring admin emergency kill switches.
  */
-export function parseGeneratedPdfAnalysis(raw: string): {
-  documentSummary: string;
-  questions: PdfConfidenceQuestion[];
-} | null {
-  if (!raw || typeof raw !== "string") return null;
-  const stripped = raw
-    .trim()
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/```\s*$/i, "")
-    .trim();
-
-  const jsonStart = stripped.indexOf("{");
-  const jsonEnd = stripped.lastIndexOf("}");
-  if (jsonStart === -1 || jsonEnd <= jsonStart) return null;
-
-  try {
-    const parsed = JSON.parse(stripped.slice(jsonStart, jsonEnd + 1)) as {
-      documentSummary?: unknown;
-      questions?: unknown;
-    };
-    const summary =
-      typeof parsed.documentSummary === "string" && parsed.documentSummary.trim()
-        ? parsed.documentSummary.trim().slice(0, 400)
-        : "Uploaded document analyzed.";
-
-    if (!Array.isArray(parsed.questions)) return null;
-    const questions: PdfConfidenceQuestion[] = parsed.questions
-      .map((item, idx): PdfConfidenceQuestion | null => {
-        if (!item || typeof item !== "object") return null;
-        const rec = item as Record<string, unknown>;
-        const qText = typeof rec.question === "string" ? rec.question.trim() : "";
-        if (!qText) return null;
-        return {
-          id: typeof rec.id === "string" && rec.id.trim() ? rec.id.trim() : `q${idx + 1}`,
-          question: qText.slice(0, 320),
-          focusArea:
-            typeof rec.focusArea === "string" && rec.focusArea.trim()
-              ? rec.focusArea.trim().slice(0, 60)
-              : "Document Check",
-          whyItMatters:
-            typeof rec.whyItMatters === "string" && rec.whyItMatters.trim()
-              ? rec.whyItMatters.trim().slice(0, 240)
-              : "Confirms your understanding of this section in the uploaded PDF.",
-          expectedSignal:
-            typeof rec.expectedSignal === "string" && rec.expectedSignal.trim()
-              ? rec.expectedSignal.trim().slice(0, 320)
-              : "Reference the specific requirement, decision, or constraint written in your document.",
-        };
-      })
-      .filter((q): q is PdfConfidenceQuestion => q !== null)
-      .slice(0, 5);
-
-    if (questions.length === 0) return null;
-    return { documentSummary: summary, questions };
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Deterministic fallback grounded strictly in extracted document lines when no LLM provider responds.
- */
-export function buildFallbackPdfAnalysis(
-  text: string,
-  fileName: string
-): { documentSummary: string; questions: PdfConfidenceQuestion[] } {
-  const lines = text
-    .split(/\n+/)
-    .map((line) => line.replace(/\s+/g, " ").trim())
-    .filter((line) => line.length >= 18);
-
-  const uniqueSnippets: string[] = [];
-  for (const line of lines) {
-    if (uniqueSnippets.length >= 4) break;
-    if (!uniqueSnippets.some((existing) => existing.toLowerCase() === line.toLowerCase())) {
-      uniqueSnippets.push(line.slice(0, 140));
-    }
-  }
-
-  const lead = uniqueSnippets[0] || fileName;
-  const documentSummary = `Extracted content from "${fileName}" beginning with: ${lead}`;
-
-  const questions: PdfConfidenceQuestion[] = [];
-  if (uniqueSnippets[0]) {
-    questions.push({
-      id: "q1",
-      focusArea: "Core Objective",
-      question: `Your document opens around "${uniqueSnippets[0]}". How would you summarize the primary problem or goal this PDF defines in your own words?`,
-      whyItMatters: "Verifies you understand the main objective before submitting your work.",
-      expectedSignal: `Explains the core intent described near "${uniqueSnippets[0]}".`,
-    });
-  }
-  if (uniqueSnippets[1]) {
-    questions.push({
-      id: "q2",
-      focusArea: "Key Requirement",
-      question: `The PDF mentions "${uniqueSnippets[1]}". What concrete deliverables, APIs, or user behaviors are required to satisfy this point?`,
-      whyItMatters: "Checks that requirements in the PDF translate into verifiable implementation details.",
-      expectedSignal: `Connects "${uniqueSnippets[1]}" to specific components or acceptance criteria.`,
-    });
-  }
-  if (uniqueSnippets[2]) {
-    questions.push({
-      id: "q3",
-      focusArea: "Constraints & Scope",
-      question: `Regarding "${uniqueSnippets[2]}", what edge cases, constraints, or dependencies in your document must hold true in production?`,
-      whyItMatters: "Builds confidence on boundaries and risks covered inside your uploaded doc.",
-      expectedSignal: `Identifies key constraints or failure cases tied to "${uniqueSnippets[2]}".`,
-    });
-  }
-  if (questions.length < 3) {
-    questions.push({
-      id: `q${questions.length + 1}`,
-      focusArea: "Implementation Verification",
-      question: `Based on "${fileName}", how would you demonstrate that your implementation matches what is written in this document?`,
-      whyItMatters: "Ensures alignment between your PDF specification and your submitted evidence.",
-      expectedSignal: "Lists concrete checks or outputs directly matching the uploaded PDF.",
-    });
-  }
-
-  return { documentSummary: documentSummary.slice(0, 400), questions };
-}
-
-export interface GeneratePdfQuestionsInput {
-  fileName: string;
-  buffer: Buffer;
-  productName?: string;
-  stepTitle?: string;
-  db?: Db | null;
-  req?: Request;
-  providerConfigs?: LlmProviderConfig[];
-  fetchImpl?: typeof fetch;
-}
-
-/**
- * Extracts text from an uploaded PDF and uses Nova AI to generate 3-5 targeted
- * confidence-check questions grounded strictly in the document's contents.
- */
-export async function analyzePdfAndGenerateQuestions(
-  input: GeneratePdfQuestionsInput
-): Promise<PdfConfidenceAnalysis> {
-  const { text, pageCount } = await extractPdfTextFromBuffer(input.buffer);
-  const excerpt = truncatePdfForPrompt(text);
-
-  let providers = input.providerConfigs ?? getProviderConfigs();
-  if (input.db) {
+async function resolveActiveProviders(
+  db?: Db | null,
+  overrideProviders?: LlmProviderConfig[]
+): Promise<LlmProviderConfig[]> {
+  let providers = overrideProviders ?? getProviderConfigs();
+  if (db) {
     try {
-      const pricing = await getEffectivePricingConfig(input.db);
+      const pricing = await getEffectivePricingConfig(db);
       const disabled = new Set(
         (pricing.emergencyDisabledProviders || []).map((p) => p.toLowerCase())
       );
@@ -263,50 +136,33 @@ export async function analyzePdfAndGenerateQuestions(
         providers = providers.filter((p) => !disabled.has(p.provider.toLowerCase()));
       }
     } catch {
-      // Fall through with configured providers if pricing lookup is unavailable.
+      // Keep configured providers if pricing lookup is unavailable.
     }
   }
+  return providers;
+}
 
-  const contextHint = [
-    input.productName ? `Project: ${input.productName}` : "",
-    input.stepTitle ? `Current Mission: ${input.stepTitle}` : "",
-    `File Name: ${input.fileName}`,
-    `Page Count: ${pageCount}`,
-  ]
-    .filter(Boolean)
-    .join(" | ");
-
-  const systemPrompt = `You are Nova, a senior software engineering mentor on MakeMistakes.
-A student just uploaded a PDF document from their computer so you can check how confidently they understand what is actually inside their document (for example a PRD, spec, architecture doc, or notes).
-
-Rules:
-- Read the uploaded PDF excerpt carefully. Base every question ONLY on real facts, requirements, features, metrics, APIs, flows, or constraints written in the uploaded PDF excerpt. Do NOT invent features not present in the PDF.
-- Generate 4 concise, sharp confidence-check questions (minimum 3, maximum 5) that test whether the student clearly understands what is in their document.
-- Return ONLY valid raw JSON matching this exact schema (no markdown outside JSON):
-{
-  "documentSummary": "1-2 sentence factual summary of what this uploaded PDF contains",
-  "questions": [
-    {
-      "id": "q1",
-      "focusArea": "Short 2-4 word topic from the PDF",
-      "question": "Clear, specific question referencing details in the uploaded PDF",
-      "whyItMatters": "1 sentence on what answering this verifies",
-      "expectedSignal": "1-2 sentences describing what a confident, accurate answer based on the PDF covers"
-    }
-  ]
-}`;
-
-  const userPrompt = `CONTEXT: ${contextHint}\n\nUPLOADED PDF EXCERPT:\n"""\n${excerpt}\n"""`;
-  const fetchFn = input.fetchImpl ?? fetch;
-
-  for (const provider of providers) {
+/**
+ * Calls the first responding configured LLM provider and parses its JSON response.
+ */
+async function callProvidersForJson<T>(opts: {
+  providers: LlmProviderConfig[];
+  systemPrompt: string;
+  userPrompt: string;
+  maxTokens: number;
+  req?: Request;
+  fetchImpl?: typeof fetch;
+  parser: (rawText: string) => T | null;
+}): Promise<T | null> {
+  const fetchFn = opts.fetchImpl ?? fetch;
+  for (const provider of opts.providers) {
     try {
       const headers: Record<string, string> = {
         "Content-Type": "application/json",
         Authorization: `Bearer ${provider.apiKey}`,
       };
-      if (provider.provider === "openrouter" && input.req) {
-        headers["HTTP-Referer"] = process.env.OPENROUTER_SITE_URL || resolveAppBaseUrl(input.req);
+      if (provider.provider === "openrouter" && opts.req) {
+        headers["HTTP-Referer"] = process.env.OPENROUTER_SITE_URL || resolveAppBaseUrl(opts.req);
         headers["X-Title"] = process.env.OPENROUTER_APP_NAME || DEFAULT_OPENROUTER_APP_NAME;
       }
 
@@ -319,11 +175,11 @@ Rules:
         body: JSON.stringify({
           model: provider.model,
           messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: userPrompt },
+            { role: "system", content: opts.systemPrompt },
+            { role: "user", content: opts.userPrompt },
           ],
           temperature: 0.3,
-          max_tokens: 1200,
+          max_tokens: opts.maxTokens,
           stream: false,
         }),
       }).finally(() => clearTimeout(timer));
@@ -331,20 +187,235 @@ Rules:
       if (!res.ok) continue;
       const payload = await res.json();
       const assistantText = extractAssistantMessageText(payload);
-      const parsed = parseGeneratedPdfAnalysis(assistantText);
-      if (parsed) {
-        return {
-          fileName: input.fileName,
-          pageCount,
-          extractedChars: text.length,
-          documentSummary: parsed.documentSummary,
-          questions: parsed.questions,
-          source: "nova",
-        };
-      }
+      const parsed = opts.parser(assistantText);
+      if (parsed) return parsed;
     } catch {
-      // Try next configured provider or deterministic fallback.
+      // Try next configured provider.
     }
+  }
+  return null;
+}
+
+function extractJsonObject(raw: string): Record<string, unknown> | null {
+  if (!raw || typeof raw !== "string") return null;
+  const stripped = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/```\s*$/i, "")
+    .trim();
+  const start = stripped.indexOf("{");
+  const end = stripped.lastIndexOf("}");
+  if (start === -1 || end <= start) return null;
+  try {
+    const parsed = JSON.parse(stripped.slice(start, end + 1));
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Parses Nova's JSON output into typed confidence questions (capped to 4 per PDF).
+ */
+export function parseGeneratedPdfAnalysis(raw: string): {
+  documentSummary: string;
+  questions: PdfConfidenceQuestion[];
+} | null {
+  const parsed = extractJsonObject(raw);
+  if (!parsed || !Array.isArray(parsed.questions)) return null;
+
+  const summary =
+    typeof parsed.documentSummary === "string" && parsed.documentSummary.trim()
+      ? parsed.documentSummary.trim().slice(0, 400)
+      : "Uploaded document analyzed.";
+
+  const questions: PdfConfidenceQuestion[] = parsed.questions
+    .map((item, idx): PdfConfidenceQuestion | null => {
+      if (!item || typeof item !== "object") return null;
+      const rec = item as Record<string, unknown>;
+      const qText = typeof rec.question === "string" ? rec.question.trim() : "";
+      if (!qText) return null;
+      return {
+        id: typeof rec.id === "string" && rec.id.trim() ? rec.id.trim() : `q${idx + 1}`,
+        question: qText.slice(0, 320),
+        focusArea:
+          typeof rec.focusArea === "string" && rec.focusArea.trim()
+            ? rec.focusArea.trim().slice(0, 60)
+            : "Document Check",
+        whyItMatters:
+          typeof rec.whyItMatters === "string" && rec.whyItMatters.trim()
+            ? rec.whyItMatters.trim().slice(0, 240)
+            : "Confirms your understanding of this section in the uploaded PDF.",
+        expectedSignal:
+          typeof rec.expectedSignal === "string" && rec.expectedSignal.trim()
+            ? rec.expectedSignal.trim().slice(0, 420)
+            : "Reference the specific requirement, decision, or constraint written in your document.",
+      };
+    })
+    .filter((q): q is PdfConfidenceQuestion => q !== null)
+    .slice(0, QUESTIONS_PER_PDF);
+
+  if (questions.length === 0) return null;
+  return { documentSummary: summary, questions };
+}
+
+/**
+ * Deterministic fallback producing exactly 4 questions grounded in extracted lines from the PDF.
+ */
+export function buildFallbackPdfAnalysis(
+  text: string,
+  fileName: string
+): { documentSummary: string; questions: PdfConfidenceQuestion[] } {
+  const lines = text
+    .split(/\n+/)
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter((line) => line.length >= 16);
+
+  const uniqueSnippets: string[] = [];
+  for (const line of lines) {
+    if (uniqueSnippets.length >= QUESTIONS_PER_PDF) break;
+    if (!uniqueSnippets.some((existing) => existing.toLowerCase() === line.toLowerCase())) {
+      uniqueSnippets.push(line.slice(0, 140));
+    }
+  }
+
+  const lead = uniqueSnippets[0] || fileName;
+  const documentSummary = `Extracted content from "${fileName}" beginning with: ${lead}`;
+
+  const fallbackTemplates: Array<{
+    focusArea: string;
+    buildQuestion: (snippet: string) => string;
+    whyItMatters: string;
+    buildSignal: (snippet: string) => string;
+  }> = [
+    {
+      focusArea: "Core Objective",
+      buildQuestion: (s) =>
+        `Your document opens around "${s}". How would you explain the primary goal and target outcome defined here?`,
+      whyItMatters: "Verifies clear ownership of the primary objective in this document.",
+      buildSignal: (s) => `Clearly summarizes the core goal and user impact tied to: "${s}".`,
+    },
+    {
+      focusArea: "Key Requirements",
+      buildQuestion: (s) =>
+        `The PDF states "${s}". Which specific workflows, endpoints, or data structures implement this requirement?`,
+      whyItMatters: "Checks how requirements inside the PDF translate into concrete implementation.",
+      buildSignal: (s) => `Maps "${s}" directly to concrete APIs, flows, or data models.`,
+    },
+    {
+      focusArea: "Constraints & Scope",
+      buildQuestion: (s) =>
+        `Regarding "${s}", what edge cases, failure states, or constraints must hold true in production?`,
+      whyItMatters: "Builds confidence on error handling, boundaries, and technical risks in the doc.",
+      buildSignal: (s) => `Identifies validation rules, failure handling, or limits related to: "${s}".`,
+    },
+    {
+      focusArea: "Verification Criteria",
+      buildQuestion: (s) =>
+        `How will you test or demonstrate that "${s}" is completely satisfied in your working build?`,
+      whyItMatters: "Ensures alignment between the uploaded specification and verifiable proof.",
+      buildSignal: (s) => `Lists observable checks or outputs verifying: "${s}".`,
+    },
+  ];
+
+  const questions: PdfConfidenceQuestion[] = fallbackTemplates.map((tpl, idx) => {
+    const snippet = uniqueSnippets[idx] || uniqueSnippets[0] || fileName;
+    return {
+      id: `q${idx + 1}`,
+      focusArea: tpl.focusArea,
+      question: tpl.buildQuestion(snippet).slice(0, 320),
+      whyItMatters: tpl.whyItMatters,
+      expectedSignal: tpl.buildSignal(snippet).slice(0, 420),
+    };
+  });
+
+  return { documentSummary: documentSummary.slice(0, 400), questions };
+}
+
+export interface GeneratePdfQuestionsInput {
+  fileName: string;
+  buffer: Buffer;
+  productName?: string;
+  stepTitle?: string;
+  deliverableLabel?: string;
+  db?: Db | null;
+  req?: Request;
+  providerConfigs?: LlmProviderConfig[];
+  fetchImpl?: typeof fetch;
+}
+
+/**
+ * Extracts text from an uploaded PDF and uses Nova AI to generate 4 targeted
+ * confidence-check questions grounded strictly in the document's contents.
+ */
+export async function analyzePdfAndGenerateQuestions(
+  input: GeneratePdfQuestionsInput
+): Promise<PdfConfidenceAnalysis> {
+  const { text, pageCount } = await extractPdfTextFromBuffer(input.buffer);
+  const excerpt = truncatePdfForPrompt(text);
+  const providers = await resolveActiveProviders(input.db, input.providerConfigs);
+
+  const contextHint = [
+    input.productName ? `Project: ${input.productName}` : "",
+    input.stepTitle ? `Current Mission: ${input.stepTitle}` : "",
+    input.deliverableLabel ? `Deliverable Slot: ${input.deliverableLabel}` : "",
+    `File Name: ${input.fileName}`,
+    `Page Count: ${pageCount}`,
+  ]
+    .filter(Boolean)
+    .join(" | ");
+
+  const systemPrompt = `You are Nova, a senior software engineering mentor on MakeMistakes.
+A student uploaded a PDF document from their computer so you can check how confidently they understand what is actually inside their document (for example a PRD or User Journey Mapping Document).
+
+Rules:
+- Base every question ONLY on concrete facts, personas, workflows, requirements, metrics, APIs, or constraints written in the uploaded PDF excerpt. Do NOT invent features not present in the PDF.
+- Generate EXACTLY ${QUESTIONS_PER_PDF} sharp confidence-check questions so 2 uploaded documents produce 8 questions total.
+- Return ONLY valid raw JSON matching this schema (no markdown outside JSON):
+{
+  "documentSummary": "1-2 sentence factual summary of this uploaded PDF",
+  "questions": [
+    {
+      "id": "q1",
+      "focusArea": "Short 2-4 word topic from the PDF",
+      "question": "Specific question testing the student's understanding of this PDF",
+      "whyItMatters": "1 concise sentence on what answering this confirms",
+      "expectedSignal": "2-3 sentence accurate reference answer grounded strictly in the PDF"
+    }
+  ]
+}`;
+
+  const userPrompt = `CONTEXT: ${contextHint}\n\nUPLOADED PDF EXCERPT:\n"""\n${excerpt}\n"""`;
+  const parsed = await callProvidersForJson({
+    providers,
+    systemPrompt,
+    userPrompt,
+    maxTokens: 1300,
+    req: input.req,
+    fetchImpl: input.fetchImpl,
+    parser: parseGeneratedPdfAnalysis,
+  });
+
+  if (parsed) {
+    const fallback = buildFallbackPdfAnalysis(text, input.fileName);
+    const mergedQuestions = [...parsed.questions];
+    while (mergedQuestions.length < QUESTIONS_PER_PDF) {
+      const nextFallback = fallback.questions[mergedQuestions.length];
+      if (!nextFallback) break;
+      mergedQuestions.push({
+        ...nextFallback,
+        id: `q${mergedQuestions.length + 1}`,
+      });
+    }
+    return {
+      fileName: input.fileName,
+      pageCount,
+      extractedChars: text.length,
+      documentExcerpt: excerpt,
+      documentSummary: parsed.documentSummary,
+      questions: mergedQuestions.slice(0, QUESTIONS_PER_PDF),
+      source: "nova",
+    };
   }
 
   const fallback = buildFallbackPdfAnalysis(text, input.fileName);
@@ -352,8 +423,190 @@ Rules:
     fileName: input.fileName,
     pageCount,
     extractedChars: text.length,
+    documentExcerpt: excerpt,
     documentSummary: fallback.documentSummary,
     questions: fallback.questions,
     source: "extracted",
   };
+}
+
+const STOP_WORDS = new Set([
+  "about", "after", "also", "been", "being", "both", "could", "does", "each",
+  "from", "have", "here", "into", "just", "more", "most", "must", "only", "other",
+  "over", "should", "some", "such", "than", "that", "their", "them", "then",
+  "there", "these", "they", "this", "through", "under", "using", "very", "what",
+  "when", "where", "which", "while", "will", "with", "would", "your",
+]);
+
+function extractKeywords(text: string): string[] {
+  return Array.from(
+    new Set(
+      String(text || "")
+        .toLowerCase()
+        .split(/[^a-z0-9/_-]+/)
+        .filter((w) => w.length >= 4 && !STOP_WORDS.has(w))
+    )
+  );
+}
+
+/**
+ * Parses Nova's JSON answer validation payload.
+ */
+export function parseAnswerValidation(
+  raw: string,
+  fallbackSuggestedAnswer: string
+): Omit<PdfAnswerValidationResult, "source"> | null {
+  const parsed = extractJsonObject(raw);
+  if (!parsed) return null;
+
+  const rawVerdict = typeof parsed.verdict === "string" ? parsed.verdict.trim().toLowerCase() : "";
+  const verdict: PdfAnswerVerdict =
+    rawVerdict === "accurate" || rawVerdict === "partial" || rawVerdict === "needs_improvement"
+      ? rawVerdict
+      : "partial";
+
+  const feedback =
+    typeof parsed.feedback === "string" && parsed.feedback.trim()
+      ? parsed.feedback.trim().slice(0, 600)
+      : "";
+  if (!feedback) return null;
+
+  const suggestedAnswer =
+    typeof parsed.suggestedAnswer === "string" && parsed.suggestedAnswer.trim()
+      ? parsed.suggestedAnswer.trim().slice(0, 600)
+      : fallbackSuggestedAnswer;
+
+  return { verdict, feedback, suggestedAnswer };
+}
+
+/**
+ * Deterministic fallback evaluator comparing the student's answer against keywords
+ * in the question's ground-truth signal and uploaded PDF excerpt.
+ */
+export function evaluatePdfAnswerFallback(opts: {
+  question: string;
+  userAnswer: string;
+  expectedSignal?: string;
+  documentExcerpt?: string;
+}): Omit<PdfAnswerValidationResult, "source"> {
+  const reference = [opts.expectedSignal || "", opts.documentExcerpt || ""].join(" ").trim();
+  const signalKeywords = extractKeywords(opts.expectedSignal || opts.question);
+  const answerKeywords = new Set(extractKeywords(opts.userAnswer));
+  const docKeywords = extractKeywords(reference).slice(0, 30);
+
+  const signalMatches = signalKeywords.filter((k) => answerKeywords.has(k));
+  const docMatches = docKeywords.filter((k) => answerKeywords.has(k));
+  const wordCount = opts.userAnswer.trim().split(/\s+/).filter(Boolean).length;
+
+  const signalRatio = signalKeywords.length > 0 ? signalMatches.length / signalKeywords.length : 0;
+  const combinedHits = new Set([...signalMatches, ...docMatches]).size;
+
+  const suggestedAnswer =
+    (opts.expectedSignal && opts.expectedSignal.trim()) ||
+    "Ensure your explanation directly cites the specific workflow, entities, and constraints documented in your uploaded PDF.";
+
+  if (wordCount < 5 || combinedHits === 0) {
+    return {
+      verdict: "needs_improvement",
+      feedback:
+        "Your answer is too brief or misses the specific details written in your uploaded PDF. Expand with concrete workflows, actors, endpoints, or rules from the document.",
+      suggestedAnswer,
+    };
+  }
+
+  if (signalRatio >= 0.35 || (combinedHits >= 3 && wordCount >= 12)) {
+    return {
+      verdict: "accurate",
+      feedback:
+        `Good alignment with your uploaded PDF — your answer references key concepts (${[...new Set([...signalMatches, ...docMatches])].slice(0, 4).join(", ")}). Compare with the suggested answer below to double-check completeness.`,
+      suggestedAnswer,
+    };
+  }
+
+  return {
+    verdict: "partial",
+    feedback:
+      "You captured part of the concept, but key specifics from the uploaded PDF are missing. Review the suggested answer below and tighten your explanation around concrete rules/outcomes from the doc.",
+    suggestedAnswer,
+  };
+}
+
+export interface ValidatePdfAnswerInput {
+  fileName: string;
+  question: string;
+  userAnswer: string;
+  expectedSignal?: string;
+  documentExcerpt?: string;
+  db?: Db | null;
+  req?: Request;
+  providerConfigs?: LlmProviderConfig[];
+  fetchImpl?: typeof fetch;
+}
+
+/**
+ * Validates a student's typed answer against the uploaded PDF excerpt and returns
+ * constructive feedback plus a grounded suggested answer.
+ */
+export async function validatePdfQuestionAnswer(
+  input: ValidatePdfAnswerInput
+): Promise<PdfAnswerValidationResult> {
+  const userAnswer = input.userAnswer.trim();
+  if (!userAnswer) {
+    throw Object.assign(new Error("Please type an answer before checking."), { status: 400 });
+  }
+
+  const excerpt = truncatePdfForPrompt(input.documentExcerpt || "");
+  const fallbackSignal =
+    (input.expectedSignal && input.expectedSignal.trim()) ||
+    "Ground your answer in the concrete requirements and workflows stated in the uploaded PDF.";
+
+  const providers = await resolveActiveProviders(input.db, input.providerConfigs);
+  const systemPrompt = `You are Nova, evaluating a student's typed answer against their uploaded PDF document on MakeMistakes.
+
+Rules:
+- Compare the student's answer strictly against the question and uploaded PDF excerpt.
+- Judge accuracy fairly:
+  - "accurate": Student accurately answers the question using correct facts/logic matching the uploaded PDF.
+  - "partial": Student captures part of the concept but misses key specifics, steps, or constraints from the PDF.
+  - "needs_improvement": Student's answer is wrong, off-topic, too vague, or contradicts the uploaded PDF.
+- Provide concise constructive feedback explaining what is right and what is missing.
+- Provide a clear suggestedAnswer grounded strictly in the uploaded PDF excerpt.
+- Return ONLY raw JSON:
+{
+  "verdict": "accurate" | "partial" | "needs_improvement",
+  "feedback": "2-3 sentence critique of the student's answer",
+  "suggestedAnswer": "2-3 sentence accurate model answer based on the uploaded PDF"
+}`;
+
+  const userPrompt = [
+    `FILE: ${input.fileName}`,
+    `QUESTION: ${input.question}`,
+    input.expectedSignal ? `REFERENCE SIGNAL: ${input.expectedSignal}` : "",
+    `STUDENT ANSWER: ${userAnswer}`,
+    excerpt ? `UPLOADED PDF EXCERPT:\n"""\n${excerpt}\n"""` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  const parsed = await callProvidersForJson({
+    providers,
+    systemPrompt,
+    userPrompt,
+    maxTokens: 700,
+    req: input.req,
+    fetchImpl: input.fetchImpl,
+    parser: (raw) => parseAnswerValidation(raw, fallbackSignal),
+  });
+
+  if (parsed) {
+    return { ...parsed, source: "nova" };
+  }
+
+  const fallback = evaluatePdfAnswerFallback({
+    question: input.question,
+    userAnswer,
+    expectedSignal: input.expectedSignal,
+    documentExcerpt: excerpt,
+  });
+  return { ...fallback, source: "evaluated" };
 }

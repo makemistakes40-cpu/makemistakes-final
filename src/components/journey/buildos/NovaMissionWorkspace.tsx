@@ -25,6 +25,8 @@ import {
   X,
 } from "lucide-react";
 import type {
+  PdfAnswerValidationResult,
+  PdfAnswerVerdict,
   PdfConfidenceAnalysis,
 } from "@/lib/nova/pdfQuestionGenerator";
 import type {
@@ -136,11 +138,23 @@ export default function NovaMissionWorkspace({
   const [expandedTasksByStep, setExpandedTasksByStep] = useState<Record<string, Record<number, boolean>>>({});
   const [localCompletedTasksByStep, setLocalCompletedTasksByStep] = useState<Record<string, number[]>>({});
   const [expandedDeliverablesByStep, setExpandedDeliverablesByStep] = useState<Record<string, Record<number, boolean>>>({});
-  const [pdfAnalysisByStep, setPdfAnalysisByStep] = useState<Record<string, PdfConfidenceAnalysis | null>>({});
-  const [pdfBusyByStep, setPdfBusyByStep] = useState<Record<string, boolean>>({});
+  const [pdfDocsByStep, setPdfDocsByStep] = useState<
+    Record<string, [PdfConfidenceAnalysis | null, PdfConfidenceAnalysis | null]>
+  >({});
+  const [pdfSlotBusyByStep, setPdfSlotBusyByStep] = useState<Record<string, [boolean, boolean]>>({});
   const [pdfErrorByStep, setPdfErrorByStep] = useState<Record<string, string | null>>({});
-  const [revealedSignalsByStep, setRevealedSignalsByStep] = useState<Record<string, Record<string, boolean>>>({});
-  const pdfInputRef = useRef<HTMLInputElement | null>(null);
+  const [pdfAnswersByStep, setPdfAnswersByStep] = useState<Record<string, Record<string, string>>>({});
+  const [pdfValidationsByStep, setPdfValidationsByStep] = useState<
+    Record<string, Record<string, PdfAnswerValidationResult>>
+  >({});
+  const [pdfValidatingByStep, setPdfValidatingByStep] = useState<
+    Record<string, Record<string, boolean>>
+  >({});
+  const [pdfValidateErrorsByStep, setPdfValidateErrorsByStep] = useState<
+    Record<string, Record<string, string>>
+  >({});
+  const pdfSlot0InputRef = useRef<HTMLInputElement | null>(null);
+  const pdfSlot1InputRef = useRef<HTMLInputElement | null>(null);
   const resolvedCompletedTasks = completedTasks ?? localCompletedTasksByStep[step.id] ?? [];
   const completedTaskSet = new Set(resolvedCompletedTasks);
 
@@ -220,11 +234,29 @@ export default function NovaMissionWorkspace({
     onSubmit(step.id, { type: evidenceType, value: evidenceValue });
   };
 
-  const pdfAnalysis = pdfAnalysisByStep[step.id] ?? null;
-  const isPdfAnalyzing = Boolean(pdfBusyByStep[step.id]);
+  const pdfSlots = pdfDocsByStep[step.id] ?? [null, null];
+  const pdfSlotBusy = pdfSlotBusyByStep[step.id] ?? [false, false];
   const pdfError = pdfErrorByStep[step.id] ?? null;
+  const slotLabels: [string, string] = [
+    step.deliverables?.[0] || "Document 1 (e.g. Product Requirements Document)",
+    step.deliverables?.[1] || "Document 2 (e.g. User Journey Mapping Document)",
+  ];
+  const uploadedDocEntries = pdfSlots
+    .map((doc, slotIndex) => (doc ? { doc, slotIndex } : null))
+    .filter((entry): entry is { doc: PdfConfidenceAnalysis; slotIndex: number } => entry !== null);
+  const combinedPdfQuestions = uploadedDocEntries.flatMap(({ doc, slotIndex }) =>
+    doc.questions.map((question) => ({
+      key: `${slotIndex}-${question.id}`,
+      slotIndex,
+      doc,
+      question,
+    }))
+  );
 
-  const handlePdfUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePdfSlotUpload = async (
+    slotIndex: 0 | 1,
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
@@ -245,7 +277,12 @@ export default function NovaMissionWorkspace({
     }
 
     const stepId = step.id;
-    setPdfBusyByStep((previous) => ({ ...previous, [stepId]: true }));
+    setPdfSlotBusyByStep((previous) => {
+      const curr = previous[stepId] ?? [false, false];
+      const next: [boolean, boolean] = [curr[0], curr[1]];
+      next[slotIndex] = true;
+      return { ...previous, [stepId]: next };
+    });
     setPdfErrorByStep((previous) => ({ ...previous, [stepId]: null }));
 
     try {
@@ -254,6 +291,7 @@ export default function NovaMissionWorkspace({
       if (problemId) formData.append("problemId", problemId);
       formData.append("stepTitle", step.title);
       formData.append("productName", productName);
+      formData.append("deliverableLabel", slotLabels[slotIndex]);
 
       const res = await fetch("/api/nova/pdf-questions", {
         method: "POST",
@@ -265,25 +303,161 @@ export default function NovaMissionWorkspace({
         throw new Error(data?.error || "Could not analyze this PDF.");
       }
 
-      setPdfAnalysisByStep((previous) => ({
-        ...previous,
-        [stepId]: {
-          fileName: data.fileName,
-          pageCount: data.pageCount,
-          extractedChars: data.extractedChars,
-          documentSummary: data.documentSummary,
-          questions: Array.isArray(data.questions) ? data.questions : [],
-          source: data.source === "nova" ? "nova" : "extracted",
-        },
-      }));
-      setRevealedSignalsByStep((previous) => ({ ...previous, [stepId]: {} }));
+      const nextDoc: PdfConfidenceAnalysis = {
+        fileName: data.fileName,
+        pageCount: data.pageCount,
+        extractedChars: data.extractedChars,
+        documentExcerpt: typeof data.documentExcerpt === "string" ? data.documentExcerpt : "",
+        documentSummary: data.documentSummary,
+        questions: Array.isArray(data.questions) ? data.questions : [],
+        source: data.source === "nova" ? "nova" : "extracted",
+      };
+
+      setPdfDocsByStep((previous) => {
+        const curr = previous[stepId] ?? [null, null];
+        const next: [PdfConfidenceAnalysis | null, PdfConfidenceAnalysis | null] = [curr[0], curr[1]];
+        next[slotIndex] = nextDoc;
+        return { ...previous, [stepId]: next };
+      });
+      // Reset old typed answers/validations only for questions belonging to the replaced slot.
+      setPdfAnswersByStep((previous) => {
+        const curr = { ...(previous[stepId] || {}) };
+        for (const key of Object.keys(curr)) {
+          if (key.startsWith(`${slotIndex}-`)) delete curr[key];
+        }
+        return { ...previous, [stepId]: curr };
+      });
+      setPdfValidationsByStep((previous) => {
+        const curr = { ...(previous[stepId] || {}) };
+        for (const key of Object.keys(curr)) {
+          if (key.startsWith(`${slotIndex}-`)) delete curr[key];
+        }
+        return { ...previous, [stepId]: curr };
+      });
+      setPdfValidateErrorsByStep((previous) => {
+        const curr = { ...(previous[stepId] || {}) };
+        for (const key of Object.keys(curr)) {
+          if (key.startsWith(`${slotIndex}-`)) delete curr[key];
+        }
+        return { ...previous, [stepId]: curr };
+      });
     } catch (err) {
       setPdfErrorByStep((previous) => ({
         ...previous,
         [stepId]: err instanceof Error ? err.message : "Failed to analyze the uploaded PDF.",
       }));
     } finally {
-      setPdfBusyByStep((previous) => ({ ...previous, [stepId]: false }));
+      setPdfSlotBusyByStep((previous) => {
+        const curr = previous[stepId] ?? [false, false];
+        const next: [boolean, boolean] = [curr[0], curr[1]];
+        next[slotIndex] = false;
+        return { ...previous, [stepId]: next };
+      });
+    }
+  };
+
+  const clearPdfSlot = (slotIndex: 0 | 1) => {
+    const stepId = step.id;
+    setPdfDocsByStep((previous) => {
+      const curr = previous[stepId] ?? [null, null];
+      const next: [PdfConfidenceAnalysis | null, PdfConfidenceAnalysis | null] = [curr[0], curr[1]];
+      next[slotIndex] = null;
+      return { ...previous, [stepId]: next };
+    });
+    setPdfAnswersByStep((previous) => {
+      const curr = { ...(previous[stepId] || {}) };
+      for (const key of Object.keys(curr)) {
+        if (key.startsWith(`${slotIndex}-`)) delete curr[key];
+      }
+      return { ...previous, [stepId]: curr };
+    });
+    setPdfValidationsByStep((previous) => {
+      const curr = { ...(previous[stepId] || {}) };
+      for (const key of Object.keys(curr)) {
+        if (key.startsWith(`${slotIndex}-`)) delete curr[key];
+      }
+      return { ...previous, [stepId]: curr };
+    });
+  };
+
+  const handleCheckPdfAnswer = async (entry: {
+    key: string;
+    slotIndex: number;
+    doc: PdfConfidenceAnalysis;
+    question: PdfConfidenceAnalysis["questions"][number];
+  }) => {
+    const stepId = step.id;
+    const typedAnswer = (pdfAnswersByStep[stepId]?.[entry.key] || "").trim();
+    if (!typedAnswer) {
+      setPdfValidateErrorsByStep((previous) => ({
+        ...previous,
+        [stepId]: {
+          ...(previous[stepId] || {}),
+          [entry.key]: "Please type your answer first so Nova can check it.",
+        },
+      }));
+      return;
+    }
+
+    setPdfValidatingByStep((previous) => ({
+      ...previous,
+      [stepId]: { ...(previous[stepId] || {}), [entry.key]: true },
+    }));
+    setPdfValidateErrorsByStep((previous) => {
+      const curr = { ...(previous[stepId] || {}) };
+      delete curr[entry.key];
+      return { ...previous, [stepId]: curr };
+    });
+
+    try {
+      const res = await fetch("/api/nova/pdf-questions/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          problemId,
+          fileName: entry.doc.fileName,
+          question: entry.question.question,
+          expectedSignal: entry.question.expectedSignal,
+          documentExcerpt: entry.doc.documentExcerpt,
+          userAnswer: typedAnswer,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error || "Could not validate your answer.");
+      }
+
+      const verdict: PdfAnswerVerdict =
+        data.verdict === "accurate" || data.verdict === "partial" || data.verdict === "needs_improvement"
+          ? data.verdict
+          : "partial";
+
+      setPdfValidationsByStep((previous) => ({
+        ...previous,
+        [stepId]: {
+          ...(previous[stepId] || {}),
+          [entry.key]: {
+            verdict,
+            feedback: data.feedback,
+            suggestedAnswer: data.suggestedAnswer,
+            source: data.source === "nova" ? "nova" : "evaluated",
+          },
+        },
+      }));
+    } catch (err) {
+      setPdfValidateErrorsByStep((previous) => ({
+        ...previous,
+        [stepId]: {
+          ...(previous[stepId] || {}),
+          [entry.key]: err instanceof Error ? err.message : "Failed to validate answer.",
+        },
+      }));
+    } finally {
+      setPdfValidatingByStep((previous) => ({
+        ...previous,
+        [stepId]: { ...(previous[stepId] || {}), [entry.key]: false },
+      }));
     }
   };
 
@@ -659,109 +833,212 @@ export default function NovaMissionWorkspace({
             </div>
           )}
 
-          <div className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50/70 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2 text-[11px] text-zinc-600">
+          <div className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50/70 p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-[11px] font-medium text-zinc-700">
                 <FileText className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
                 <span>
-                  Upload a project PDF (e.g. PRD or spec, max 4 MB) so Nova generates questions to test your confidence.
+                  Upload both project PDFs (4 questions generated per doc, 8 questions total) and answer them below to verify your confidence.
                 </span>
               </div>
+              {uploadedDocEntries.length > 0 && (
+                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                  {combinedPdfQuestions.length} / 8 Questions Ready
+                </span>
+              )}
+            </div>
 
-              <input
-                ref={pdfInputRef}
-                type="file"
-                accept=".pdf,application/pdf"
-                onChange={(event) => void handlePdfUpload(event)}
-                className="hidden"
-                aria-label="Upload PDF document for Nova question generation"
-              />
-              <button
-                type="button"
-                onClick={() => pdfInputRef.current?.click()}
-                disabled={isPdfAnalyzing}
-                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-600/40 bg-white px-3 py-1.5 text-[11px] font-semibold text-emerald-800 transition-colors hover:border-emerald-600 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isPdfAnalyzing ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-700" />
-                ) : (
-                  <Upload className="h-3.5 w-3.5 text-emerald-700" />
-                )}
-                {isPdfAnalyzing ? "Analyzing PDF…" : pdfAnalysis ? "Upload another PDF" : "Upload PDF"}
-              </button>
+            <input
+              ref={pdfSlot0InputRef}
+              type="file"
+              accept=".pdf,application/pdf"
+              onChange={(event) => void handlePdfSlotUpload(0, event)}
+              className="hidden"
+              aria-label={`Upload PDF for ${slotLabels[0]}`}
+            />
+            <input
+              ref={pdfSlot1InputRef}
+              type="file"
+              accept=".pdf,application/pdf"
+              onChange={(event) => void handlePdfSlotUpload(1, event)}
+              className="hidden"
+              aria-label={`Upload PDF for ${slotLabels[1]}`}
+            />
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {([0, 1] as const).map((slotIndex) => {
+                const uploaded = pdfSlots[slotIndex];
+                const isSlotBusy = pdfSlotBusy[slotIndex];
+                const inputRef = slotIndex === 0 ? pdfSlot0InputRef : pdfSlot1InputRef;
+                return (
+                  <div
+                    key={slotIndex}
+                    className={`rounded-md border p-2.5 transition-colors ${
+                      uploaded ? "border-emerald-200 bg-white" : "border-zinc-200 bg-white/80"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                          Document {slotIndex + 1} · 4 Questions
+                        </p>
+                        <p className="truncate text-[11px] font-medium text-zinc-800" title={slotLabels[slotIndex]}>
+                          {slotLabels[slotIndex]}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => inputRef.current?.click()}
+                        disabled={isSlotBusy}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-emerald-600/40 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-800 transition-colors hover:border-emerald-600 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {isSlotBusy ? (
+                          <Loader2 className="h-3 w-3 animate-spin text-emerald-700" />
+                        ) : (
+                          <Upload className="h-3 w-3 text-emerald-700" />
+                        )}
+                        {isSlotBusy ? "Analyzing…" : uploaded ? "Replace PDF" : "Upload PDF"}
+                      </button>
+                    </div>
+                    {uploaded && (
+                      <div className="mt-2 flex items-center justify-between gap-2 rounded bg-emerald-50/70 px-2 py-1 text-[10px] text-emerald-900">
+                        <span className="truncate font-mono">
+                          {uploaded.fileName} · {uploaded.pageCount}{" "}
+                          {uploaded.pageCount === 1 ? "page" : "pages"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => clearPdfSlot(slotIndex)}
+                          aria-label={`Remove Document ${slotIndex + 1}`}
+                          className="shrink-0 rounded p-0.5 text-emerald-700 hover:bg-emerald-100"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
             {pdfError && (
-              <p role="alert" className="mt-2.5 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] leading-5 text-rose-800">
+              <p role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] leading-5 text-rose-800">
                 {pdfError}
               </p>
             )}
 
-            {pdfAnalysis && (
-              <div className="mt-3 rounded-md border border-emerald-200 bg-white p-3.5 space-y-3">
-                <div className="flex flex-wrap items-start justify-between gap-2 border-b border-zinc-100 pb-2.5">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-800">
-                        <Sparkles className="h-3 w-3 text-emerald-600" />
-                        Nova PDF Confidence Check
-                      </span>
-                      <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] text-zinc-700">
-                        {pdfAnalysis.fileName} · {pdfAnalysis.pageCount}{" "}
-                        {pdfAnalysis.pageCount === 1 ? "page" : "pages"}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[12px] leading-5 text-zinc-700">
-                      {pdfAnalysis.documentSummary}
+            {uploadedDocEntries.length > 0 && (
+              <div className="rounded-md border border-emerald-200 bg-white p-3.5 space-y-3">
+                <div className="space-y-1.5 border-b border-zinc-100 pb-2.5">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-800">
+                    <Sparkles className="h-3 w-3 text-emerald-600" />
+                    Nova PDF Confidence Check ({combinedPdfQuestions.length} Questions)
+                  </span>
+                  {uploadedDocEntries.map(({ doc, slotIndex }) => (
+                    <p key={slotIndex} className="text-[11px] leading-5 text-zinc-700">
+                      <span className="font-semibold text-zinc-900">
+                        Doc {slotIndex + 1} ({doc.fileName}):
+                      </span>{" "}
+                      {doc.documentSummary}
                     </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPdfAnalysisByStep((previous) => ({ ...previous, [step.id]: null }));
-                      setPdfErrorByStep((previous) => ({ ...previous, [step.id]: null }));
-                    }}
-                    aria-label="Clear PDF confidence questions"
-                    className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
+                  ))}
                 </div>
 
-                <ol className="space-y-2.5">
-                  {pdfAnalysis.questions.map((item, qIdx) => {
-                    const isRevealed = Boolean(revealedSignalsByStep[step.id]?.[item.id]);
+                <ol className="space-y-3">
+                  {combinedPdfQuestions.map((entry, idx) => {
+                    const userAnswer = pdfAnswersByStep[step.id]?.[entry.key] ?? "";
+                    const validation = pdfValidationsByStep[step.id]?.[entry.key];
+                    const isValidating = Boolean(pdfValidatingByStep[step.id]?.[entry.key]);
+                    const validateErr = pdfValidateErrorsByStep[step.id]?.[entry.key];
+
+                    const verdictStyles: Record<PdfAnswerVerdict, { label: string; className: string }> = {
+                      accurate: {
+                        label: "Verified Accurate",
+                        className: "border-emerald-200 bg-emerald-50 text-emerald-800",
+                      },
+                      partial: {
+                        label: "Partially Covered",
+                        className: "border-amber-200 bg-amber-50 text-amber-800",
+                      },
+                      needs_improvement: {
+                        label: "Needs Revision",
+                        className: "border-rose-200 bg-rose-50 text-rose-800",
+                      },
+                    };
+
                     return (
                       <li
-                        key={item.id}
-                        className="rounded-md border border-zinc-200/90 bg-zinc-50/60 p-2.5 text-[12px] leading-5"
+                        key={entry.key}
+                        className="rounded-md border border-zinc-200/90 bg-zinc-50/60 p-3 text-[12px] leading-5 space-y-2"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-800">
-                            Q{qIdx + 1} · {item.focusArea}
+                            Q{idx + 1} · Doc {entry.slotIndex + 1} · {entry.question.focusArea}
                           </span>
+                          {validation && (
+                            <span
+                              className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                verdictStyles[validation.verdict].className
+                              }`}
+                            >
+                              {verdictStyles[validation.verdict].label}
+                            </span>
+                          )}
+                        </div>
+
+                        <p className="font-medium text-zinc-900">{entry.question.question}</p>
+                        <p className="text-[11px] text-zinc-500">{entry.question.whyItMatters}</p>
+
+                        <textarea
+                          value={userAnswer}
+                          onChange={(event) =>
+                            setPdfAnswersByStep((previous) => ({
+                              ...previous,
+                              [step.id]: {
+                                ...(previous[step.id] || {}),
+                                [entry.key]: event.target.value,
+                              },
+                            }))
+                          }
+                          rows={2}
+                          placeholder="Type your answer based on your uploaded PDF…"
+                          aria-label={`Answer for Question ${idx + 1}`}
+                          className="w-full resize-y rounded-md border border-zinc-300 bg-white px-2.5 py-2 text-[12px] leading-5 text-zinc-800 outline-none placeholder:text-zinc-400 focus:border-emerald-500"
+                        />
+
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <button
                             type="button"
-                            onClick={() =>
-                              setRevealedSignalsByStep((previous) => ({
-                                ...previous,
-                                [step.id]: {
-                                  ...(previous[step.id] || {}),
-                                  [item.id]: !isRevealed,
-                                },
-                              }))
-                            }
-                            className="text-[10px] font-medium text-emerald-700 hover:text-emerald-900 underline"
+                            onClick={() => void handleCheckPdfAnswer(entry)}
+                            disabled={isValidating || !userAnswer.trim()}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-600 bg-white px-3 py-1.5 text-[11px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-45"
                           >
-                            {isRevealed ? "Hide confident answer guide" : "What a confident answer covers"}
+                            {isValidating ? (
+                              <Loader2 className="h-3 w-3 animate-spin text-emerald-700" />
+                            ) : (
+                              <CheckCircle2 className="h-3 w-3 text-emerald-700" />
+                            )}
+                            {isValidating ? "Checking answer…" : validation ? "Re-check Answer" : "Check Answer"}
                           </button>
                         </div>
-                        <p className="mt-1.5 font-medium text-zinc-900">{item.question}</p>
-                        <p className="mt-0.5 text-[11px] text-zinc-500">{item.whyItMatters}</p>
-                        {isRevealed && (
-                          <p className="mt-2 rounded border border-emerald-200/70 bg-white px-2.5 py-2 text-[11px] leading-5 text-emerald-900">
-                            {item.expectedSignal}
+
+                        {validateErr && (
+                          <p role="alert" className="rounded border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] text-rose-800">
+                            {validateErr}
                           </p>
+                        )}
+
+                        {validation && (
+                          <div className="space-y-1.5 rounded-md border border-zinc-200 bg-white p-2.5 text-[11px] leading-5">
+                            <p className="text-zinc-800">
+                              <span className="font-semibold text-zinc-900">Nova Validation: </span>
+                              {validation.feedback}
+                            </p>
+                            <p className="rounded border border-emerald-200/70 bg-emerald-50/50 px-2.5 py-1.5 text-emerald-950">
+                              <span className="font-semibold text-emerald-800">Suggested Answer: </span>
+                              {validation.suggestedAnswer}
+                            </p>
+                          </div>
                         )}
                       </li>
                     );

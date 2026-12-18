@@ -63,6 +63,7 @@ export async function POST(req: Request) {
     const problemId = cleanField(formData.get("problemId"), 120);
     const stepTitle = cleanField(formData.get("stepTitle"), 160);
     const productName = cleanField(formData.get("productName"), 120);
+    const deliverableLabel = cleanField(formData.get("deliverableLabel"), 160);
 
     let db = null;
     if (problemId) {
@@ -82,6 +83,7 @@ export async function POST(req: Request) {
       buffer,
       productName: productName || undefined,
       stepTitle: stepTitle || undefined,
+      deliverableLabel: deliverableLabel || undefined,
       db,
       req,
     });
