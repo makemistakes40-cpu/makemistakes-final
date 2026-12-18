@@ -164,6 +164,38 @@ test("Part 3 route: also accepts a nested evidence object", async () => {
   assert.ok(data.implementationPlan);
 });
 
+test("Part 3 route: accepts attachedPdfs alongside optional notes value", async () => {
+  const response = await POST(
+    postRequest({
+      problemId: "problem-123",
+      stepId: "step-1",
+      type: "notes",
+      value: "",
+      attachedPdfs: [
+        {
+          slotIndex: 0,
+          deliverableLabel: "A definition",
+          fileName: "Problem_Def.pdf",
+          pageCount: 2,
+          documentSummary: "Defines problem statement clearly.",
+          documentExcerpt: "Problem definition is clear across user segments.",
+          qaChecks: [
+            {
+              question: "What problem is solved?",
+              userAnswer: "Direct retail access without middleman delays.",
+              verdict: "accurate",
+            },
+          ],
+        },
+      ],
+    })
+  );
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.ok, true);
+  assert.ok(data.review);
+});
+
 test("Part 3 route: rejects missing evidence", async () => {
   const response = await POST(
     postRequest({

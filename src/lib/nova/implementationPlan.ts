@@ -34,6 +34,23 @@ export type NovaStepReviewStatus =
   | "more_evidence"
   | "unable_to_verify";
 
+export interface NovaAttachedPdfAnswerEvidence {
+  question: string;
+  userAnswer: string;
+  verdict?: "accurate" | "partial" | "needs_improvement";
+  feedback?: string;
+}
+
+export interface NovaAttachedPdfDocumentEvidence {
+  slotIndex: number;
+  deliverableLabel?: string;
+  fileName: string;
+  pageCount?: number;
+  documentSummary?: string;
+  documentExcerpt?: string;
+  qaChecks: NovaAttachedPdfAnswerEvidence[];
+}
+
 export interface NovaStepEvidence {
   type: NovaStepEvidenceType;
   value: string;
@@ -42,6 +59,8 @@ export interface NovaStepEvidence {
   reviewStatus: NovaStepReviewStatus;
   /** Human-readable feedback from the review path (optional until review runs). */
   feedback?: string;
+  /** Uploaded deliverable PDFs and confidence Q&A checks evaluated alongside notes. */
+  attachedPdfs?: NovaAttachedPdfDocumentEvidence[];
 }
 
 /** Professional roles introduced by the role-based product-development framework. */

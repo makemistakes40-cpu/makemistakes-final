@@ -30,6 +30,7 @@ import type {
   PdfConfidenceAnalysis,
 } from "@/lib/nova/pdfQuestionGenerator";
 import type {
+  NovaAttachedPdfDocumentEvidence,
   NovaImplementationPlan,
   NovaImplementationStep,
   NovaStepEvidence,
@@ -51,7 +52,14 @@ export interface NovaMissionWorkspaceProps {
   completedTasks?: number[];
   onToggleTaskComplete?: (stepId: string, taskIndex: number) => void;
   onAskNovaExplain?: (promptText: string, step: NovaImplementationStep) => void;
-  onSubmit: (stepId: string, evidence: { type: NovaStepEvidenceType; value: string }) => void;
+  onSubmit: (
+    stepId: string,
+    evidence: {
+      type: NovaStepEvidenceType;
+      value: string;
+      attachedPdfs?: NovaAttachedPdfDocumentEvidence[];
+    }
+  ) => void;
   onReview: (stepId: string) => void;
   reviewBusy?: boolean;
   busy: boolean;
@@ -199,10 +207,6 @@ export default function NovaMissionWorkspace({
   const trimmedSummary = referenceSummary.trim();
   const needsReferenceSummary = evidenceType === "github" || evidenceType === "url";
   const isSubmittingOrReviewing = Boolean(busy || reviewBusy);
-  const canSubmit =
-    Boolean(evidenceValue) &&
-    (!needsReferenceSummary || Boolean(trimmedSummary)) &&
-    !isSubmittingOrReviewing;
 
   const insertChecklistTemplate = () => {
     const criteria = step.acceptanceCriteria.filter(Boolean);
@@ -219,19 +223,6 @@ export default function NovaMissionWorkspace({
         },
       };
     });
-  };
-
-  const handleOneClickSubmitAndReview = () => {
-    if (!canSubmit) return;
-    if (needsReferenceSummary) {
-      const label = evidenceType === "github" ? "GitHub commit" : "Deployment URL";
-      onSubmit(step.id, {
-        type: "notes",
-        value: `${label}: ${evidenceValue}\n\n${trimmedSummary}`,
-      });
-      return;
-    }
-    onSubmit(step.id, { type: evidenceType, value: evidenceValue });
   };
 
   const pdfSlots = pdfDocsByStep[step.id] ?? [null, null];
@@ -252,6 +243,59 @@ export default function NovaMissionWorkspace({
       question,
     }))
   );
+
+  const stepPdfAnswers = pdfAnswersByStep[step.id] || {};
+  const stepPdfValidations = pdfValidationsByStep[step.id] || {};
+  const answeredPdfQuestionCount = combinedPdfQuestions.filter(
+    (entry) => (stepPdfAnswers[entry.key] || "").trim().length > 0
+  ).length;
+  const attachedPdfsPayload: NovaAttachedPdfDocumentEvidence[] =
+    uploadedDocEntries.length > 0
+      ? uploadedDocEntries.map(({ doc, slotIndex }) => ({
+          slotIndex,
+          deliverableLabel: slotLabels[slotIndex],
+          fileName: doc.fileName,
+          pageCount: doc.pageCount,
+          documentSummary: doc.documentSummary,
+          documentExcerpt: doc.documentExcerpt,
+          qaChecks: doc.questions.map((question) => {
+            const key = `${slotIndex}-${question.id}`;
+            const validation = stepPdfValidations[key];
+            return {
+              question: question.question,
+              userAnswer: (stepPdfAnswers[key] || "").trim(),
+              ...(validation
+                ? { verdict: validation.verdict, feedback: validation.feedback }
+                : {}),
+            };
+          }),
+        }))
+      : evidence?.attachedPdfs || [];
+
+  const canSubmit = needsReferenceSummary
+    ? Boolean(evidenceValue) && Boolean(trimmedSummary) && !isSubmittingOrReviewing
+    : (Boolean(evidenceValue) || attachedPdfsPayload.length > 0) && !isSubmittingOrReviewing;
+
+  const handleOneClickSubmitAndReview = () => {
+    if (!canSubmit) return;
+    if (needsReferenceSummary) {
+      const label = evidenceType === "github" ? "GitHub commit" : "Deployment URL";
+      onSubmit(step.id, {
+        type: "notes",
+        value: `${label}: ${evidenceValue}\n\n${trimmedSummary}`,
+        ...(attachedPdfsPayload.length > 0 ? { attachedPdfs: attachedPdfsPayload } : {}),
+      });
+      return;
+    }
+    const resolvedValue =
+      evidenceValue ||
+      `Submitted ${attachedPdfsPayload.length} PDF deliverable${attachedPdfsPayload.length === 1 ? "" : "s"} (${attachedPdfsPayload.map((doc) => doc.fileName).join(", ")}) with confidence Q&A validation.`;
+    onSubmit(step.id, {
+      type: evidenceType,
+      value: resolvedValue,
+      ...(attachedPdfsPayload.length > 0 ? { attachedPdfs: attachedPdfsPayload } : {}),
+    });
+  };
 
   const handlePdfSlotUpload = async (
     slotIndex: 0 | 1,
@@ -843,7 +887,7 @@ export default function NovaMissionWorkspace({
               </div>
               {uploadedDocEntries.length > 0 && (
                 <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800">
-                  {combinedPdfQuestions.length} / 8 Questions Ready
+                  {combinedPdfQuestions.length} / 8 Questions Ready · {answeredPdfQuestionCount} Answered
                 </span>
               )}
             </div>
@@ -1070,6 +1114,23 @@ export default function NovaMissionWorkspace({
                 Submitted <time dateTime={evidence.submittedAt}>{evidence.submittedAt}</time>
               </p>
               <p className="mt-1 whitespace-pre-wrap break-words font-mono text-[11px] text-zinc-800">{evidence.value}</p>
+              {evidence.attachedPdfs && evidence.attachedPdfs.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {evidence.attachedPdfs.map((pdf, index) => {
+                    const answeredCount = (pdf.qaChecks || []).filter(
+                      (qa) => qa.userAnswer && qa.userAnswer.trim().length > 0
+                    ).length;
+                    return (
+                      <span
+                        key={`${pdf.fileName}-${index}`}
+                        className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50/60 px-2 py-0.5 text-[10px] font-medium text-emerald-900"
+                      >
+                        {pdf.fileName} · {answeredCount}/{pdf.qaChecks?.length || 0} Q&amp;As
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
               {evidence.feedback && (
                 <p
                   className={`mt-2 text-[11px] leading-5 ${

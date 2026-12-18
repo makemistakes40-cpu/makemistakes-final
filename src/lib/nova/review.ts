@@ -41,6 +41,9 @@ const SYNONYM_MAP: Record<string, string> = {
   user: "user", users: "user", customer: "user", customers: "user",
   client: "user", clients: "user", member: "user", members: "user",
   audience: "user", persona: "user", personas: "user", student: "user", students: "user",
+  "5": "five",
+  map: "map", maps: "map", mapping: "map", mapped: "map",
+  journey: "journey", journeys: "journey", workflow: "journey", workflows: "journey",
   auth: "auth", login: "auth", logins: "auth", signin: "auth", signup: "auth",
   authenticate: "auth", authenticated: "auth", authentication: "auth",
   session: "auth", sessions: "auth", password: "auth", passwords: "auth",
@@ -160,6 +163,22 @@ function criterionIsAddressed(criterion: string, evidenceTerms: Set<string>): bo
   return matched >= required;
 }
 
+function evaluateCriteriaCoverage(
+  criteria: string[],
+  terms: Set<string>
+): { matchedCriteria: string[]; missingCriteria: string[] } {
+  const matchedCriteria: string[] = [];
+  const missingCriteria: string[] = [];
+  for (const criterion of criteria) {
+    if (criterionIsAddressed(criterion, terms)) {
+      matchedCriteria.push(criterion);
+    } else {
+      missingCriteria.push(criterion);
+    }
+  }
+  return { matchedCriteria, missingCriteria };
+}
+
 export interface NovaReviewVerdict {
   reviewStatus: NovaStepReviewStatus;
   feedback: string;
@@ -183,7 +202,10 @@ export function reviewNovaStepEvidence(
     };
   }
 
-  if (!value) {
+  const attachedPdfs = Array.isArray(evidence.attachedPdfs) ? evidence.attachedPdfs : [];
+  const hasAttachedPdfs = attachedPdfs.length > 0;
+
+  if (!value && !hasAttachedPdfs) {
     return {
       reviewStatus: "more_evidence",
       feedback:
@@ -208,44 +230,140 @@ export function reviewNovaStepEvidence(
     };
   }
 
-  const evidenceTerms = extractPositiveEvidenceTerms(value);
-  const matchedCriteria: string[] = [];
-  const missingCriteria: string[] = [];
+  const noteTerms = extractPositiveEvidenceTerms(value);
 
-  for (const criterion of criteria) {
-    if (criterionIsAddressed(criterion, evidenceTerms)) {
-      matchedCriteria.push(criterion);
-    } else {
-      missingCriteria.push(criterion);
+  if (!hasAttachedPdfs) {
+    const { matchedCriteria, missingCriteria } = evaluateCriteriaCoverage(criteria, noteTerms);
+
+    if (missingCriteria.length === 0) {
+      return {
+        reviewStatus: "approved",
+        feedback: "Your evidence addresses every acceptance criterion. This mission is approved.",
+        matchedCriteria,
+        missingCriteria,
+      };
     }
-  }
 
-  if (missingCriteria.length === 0) {
+    if (matchedCriteria.length === 0) {
+      return {
+        reviewStatus: "more_evidence",
+        feedback:
+          "The evidence provided does not yet address the mission's acceptance criteria. Please add detail for each criterion below.",
+        matchedCriteria,
+        missingCriteria,
+      };
+    }
+
     return {
-      reviewStatus: "approved",
-      feedback: "Your evidence addresses every acceptance criterion. This mission is approved.",
+      reviewStatus: "changes_required",
+      feedback:
+        "Your evidence covers some acceptance criteria but is missing: " +
+        missingCriteria.join("; ") +
+        ". Please update your submission and review again.",
       matchedCriteria,
       missingCriteria,
     };
   }
 
-  if (matchedCriteria.length === 0) {
+  const combinedTerms = new Set<string>(noteTerms);
+  const unansweredDocs: string[] = [];
+  const revisionNeededDocs: string[] = [];
+
+  for (const pdf of attachedPdfs) {
+    const docLabel = pdf.fileName?.trim() || `Document ${(pdf.slotIndex ?? 0) + 1}`;
+    const qaChecks = Array.isArray(pdf.qaChecks) ? pdf.qaChecks : [];
+
+    // Do not merge the UI slot label so placeholder labels cannot game keyword matching.
+    const docText = [pdf.fileName, pdf.documentSummary, pdf.documentExcerpt]
+      .filter((part): part is string => typeof part === "string" && part.trim().length > 0)
+      .join("\n");
+    for (const term of extractPositiveEvidenceTerms(docText)) {
+      combinedTerms.add(term);
+    }
+
+    let passingAnswerCount = 0;
+    let needsRevisionCount = 0;
+
+    for (const qa of qaChecks) {
+      const answer = typeof qa.userAnswer === "string" ? qa.userAnswer.trim() : "";
+      if (qa.verdict === "needs_improvement") {
+        needsRevisionCount += 1;
+        continue;
+      }
+      const isPassing =
+        qa.verdict === "accurate" ||
+        qa.verdict === "partial" ||
+        answer.length >= 10;
+      if (isPassing) {
+        passingAnswerCount += 1;
+        for (const term of extractPositiveEvidenceTerms(`${qa.question || ""}\n${answer}`)) {
+          combinedTerms.add(term);
+        }
+      }
+    }
+
+    if (passingAnswerCount === 0) {
+      if (needsRevisionCount > 0) {
+        revisionNeededDocs.push(docLabel);
+      } else {
+        unansweredDocs.push(docLabel);
+      }
+    }
+  }
+
+  const notesOnlyMissing = value
+    ? evaluateCriteriaCoverage(criteria, noteTerms).missingCriteria
+    : criteria;
+
+  const { matchedCriteria, missingCriteria } = evaluateCriteriaCoverage(criteria, combinedTerms);
+
+  if (missingCriteria.length > 0) {
+    if (matchedCriteria.length === 0) {
+      return {
+        reviewStatus: "more_evidence",
+        feedback:
+          "The submitted notes, uploaded PDF content, and confidence answers do not yet address the mission's acceptance criteria. Upload the relevant deliverable PDF(s), validate your answers, or add detail for each criterion below.",
+        matchedCriteria,
+        missingCriteria,
+      };
+    }
+
     return {
-      reviewStatus: "more_evidence",
+      reviewStatus: "changes_required",
       feedback:
-        "The evidence provided does not yet address the mission's acceptance criteria. Please add detail for each criterion below.",
+        "Your evidence and uploaded PDF(s) cover some acceptance criteria, but are still missing: " +
+        missingCriteria.join("; ") +
+        ". Upload any missing deliverable document or add detail covering those criteria and resubmit.",
       matchedCriteria,
       missingCriteria,
+    };
+  }
+
+  if (notesOnlyMissing.length > 0 && revisionNeededDocs.length > 0) {
+    return {
+      reviewStatus: "changes_required",
+      feedback:
+        `Your uploaded PDF content matches the acceptance criteria, but your confidence check answer(s) for ${revisionNeededDocs.join(", ")} marked "Needs Revision" must be updated and re-checked before approval.`,
+      matchedCriteria,
+      missingCriteria: [],
+    };
+  }
+
+  if (notesOnlyMissing.length > 0 && unansweredDocs.length > 0) {
+    return {
+      reviewStatus: "changes_required",
+      feedback:
+        `Your uploaded PDF content matches the acceptance criteria. Answer and check at least one Nova PDF Confidence Check question for ${unansweredDocs.join(", ")} above, then click Resubmit & Review.`,
+      matchedCriteria,
+      missingCriteria: [],
     };
   }
 
   return {
-    reviewStatus: "changes_required",
+    reviewStatus: "approved",
     feedback:
-      "Your evidence covers some acceptance criteria but is missing: " +
-      missingCriteria.join("; ") +
-      ". Please update your submission and review again.",
+      "Your submitted evidence, uploaded PDF deliverable(s), and validated confidence answers address every acceptance criterion. This mission is approved.",
     matchedCriteria,
-    missingCriteria,
+    missingCriteria: [],
   };
 }

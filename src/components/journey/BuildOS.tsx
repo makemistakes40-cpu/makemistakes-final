@@ -30,7 +30,13 @@ import {
   type ProposalStatus,
   NovaImplementationRoadmap,
 } from "@/components/journey/buildos/BuildOSControls";
-import type { ImplementationStepStatus, NovaImplementationPlan, NovaImplementationStep, NovaStepEvidenceType } from "@/lib/nova/implementationPlan";
+import type {
+  ImplementationStepStatus,
+  NovaAttachedPdfDocumentEvidence,
+  NovaImplementationPlan,
+  NovaImplementationStep,
+  NovaStepEvidenceType,
+} from "@/lib/nova/implementationPlan";
 import {
   NovaMessageContent,
 } from "@/components/journey/buildos/NovaConversation";
@@ -1653,7 +1659,11 @@ export default function BuildOS({ problemId, productName: propName, problemData,
 
   const handleSubmitStepEvidence = async (
     stepId: string,
-    evidence: { type: NovaStepEvidenceType; value: string }
+    evidence: {
+      type: NovaStepEvidenceType;
+      value: string;
+      attachedPdfs?: NovaAttachedPdfDocumentEvidence[];
+    }
   ) => {
     if (submittingStepId || reviewingStepId) return;
     if (!activeNovaConversationId) {
@@ -1673,6 +1683,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
           stepId,
           type: evidence.type,
           value: evidence.value,
+          ...(evidence.attachedPdfs?.length ? { attachedPdfs: evidence.attachedPdfs } : {}),
         }),
       });
       const data = await response.json();

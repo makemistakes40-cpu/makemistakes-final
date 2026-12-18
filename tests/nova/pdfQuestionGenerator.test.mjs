@@ -17,11 +17,13 @@ const [
     validatePdfQuestionAnswer,
   },
   { signSessionToken },
+  { reviewNovaStepEvidence },
 ] = await Promise.all([
   import("../../src/app/api/nova/pdf-questions/route.ts"),
   import("../../src/app/api/nova/pdf-questions/validate/route.ts"),
   import("../../src/lib/nova/pdfQuestionGenerator.ts"),
   import("../../src/lib/authSession.ts"),
+  import("../../src/lib/nova/review.ts"),
 ]);
 
 function buildMinimalPdfBuffer(lines) {
@@ -427,4 +429,139 @@ test("POST /api/nova/pdf-questions blocks access to another user's problemId", a
   } finally {
     globalThis.__novaChatRouteTestDb = undefined;
   }
+});
+
+test("reviewNovaStepEvidence connects uploaded PDFs and validated Q&As to approve matching missions", () => {
+  const step = {
+    id: "step-1",
+    title: "Product Strategy & Requirement Alignment",
+    explanation: "",
+    technicalObjective: "",
+    relevantFiles: [],
+    proposedChanges: [],
+    dependsOn: [],
+    acceptanceCriteria: [
+      "All five user personas have documented end-to-end journey maps.",
+      "Core features mapped to technical requirements.",
+    ],
+    validationMethod: "review",
+    status: "executing",
+  };
+
+  // Unanswered Q&As with short notes are still rejected cleanly instead of passing blindly
+  const unansweredVerdict = reviewNovaStepEvidence(step, {
+    type: "notes",
+    value: "i uploaded PRD of RetailLink Project.",
+    submittedAt: new Date().toISOString(),
+    reviewStatus: "submitted",
+    attachedPdfs: [
+      {
+        slotIndex: 0,
+        deliverableLabel: "Product Requirements Document (PRD)",
+        fileName: "RetailLink_PRD.pdf",
+        documentSummary: "Core features and technical requirements for RetailLink.",
+        documentExcerpt:
+          "5 user personas with documented end-to-end journey maps and core features mapped to technical requirements.",
+        qaChecks: [
+          { question: "What transitions happen in Workflow 1?", userAnswer: "" },
+        ],
+      },
+    ],
+  });
+  assert.equal(unansweredVerdict.reviewStatus, "changes_required");
+  assert.match(unansweredVerdict.feedback, /Confidence Check/i);
+
+  // Needs-revision Q&As also block final approval
+  const revisionVerdict = reviewNovaStepEvidence(step, {
+    type: "notes",
+    value: "i uploaded PRD of RetailLink Project.",
+    submittedAt: new Date().toISOString(),
+    reviewStatus: "submitted",
+    attachedPdfs: [
+      {
+        slotIndex: 0,
+        deliverableLabel: "Product Requirements Document (PRD)",
+        fileName: "RetailLink_PRD.pdf",
+        documentSummary: "RetailLink PRD.",
+        documentExcerpt:
+          "All five user personas documented end-to-end journey maps. Core features mapped to technical requirements.",
+        qaChecks: [
+          {
+            question: "What transitions happen in Workflow 1?",
+            userAnswer: "Not sure",
+            verdict: "needs_improvement",
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(revisionVerdict.reviewStatus, "changes_required");
+  assert.match(revisionVerdict.feedback, /Needs Revision/i);
+
+  // Unrelated PDFs still fail honest criteria check even if deliverableLabel sounds relevant and Q&As are answered
+  const unrelatedVerdict = reviewNovaStepEvidence(step, {
+    type: "notes",
+    value: "i uploaded PRD of RetailLink Project.",
+    submittedAt: new Date().toISOString(),
+    reviewStatus: "submitted",
+    attachedPdfs: [
+      {
+        slotIndex: 1,
+        deliverableLabel: "User Journey Mapping Document",
+        fileName: "Pastry_Recipe.pdf",
+        documentSummary: "Chocolate croissant baking instructions.",
+        documentExcerpt: "Preheat oven to 200C and bake butter dough for 22 minutes.",
+        qaChecks: [
+          {
+            question: "What temperature is used?",
+            userAnswer: "200C oven bake for 22 minutes.",
+            verdict: "accurate",
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(unrelatedVerdict.reviewStatus, "more_evidence");
+
+  // Real matching PRD + User Journey Mapping PDFs + verified answers approve even with brief notes
+  const approvedVerdict = reviewNovaStepEvidence(step, {
+    type: "notes",
+    value: "i uploaded PRD of RetailLink Project.",
+    submittedAt: new Date().toISOString(),
+    reviewStatus: "submitted",
+    attachedPdfs: [
+      {
+        slotIndex: 0,
+        deliverableLabel: "Product Requirements Document (PRD)",
+        fileName: "RetailLink_PRD.pdf",
+        documentSummary: "Defines core RetailLink platform features and technical requirements.",
+        documentExcerpt:
+          "Section 2: Core features mapped to technical requirements including catalog APIs, order ledger, and RBAC.",
+        qaChecks: [
+          {
+            question: "How does Workflow 1 route product submissions?",
+            userAnswer: "Business Owner submits product item into Pending Operations Review queue.",
+            verdict: "accurate",
+          },
+        ],
+      },
+      {
+        slotIndex: 1,
+        deliverableLabel: "User Journey Mapping Document",
+        fileName: "RetailLink_User_Journeys.pdf",
+        documentSummary: "End-to-end journey maps across all 5 RetailLink user personas.",
+        documentExcerpt:
+          "Documented end-to-end journey maps for all five user personas: Retailer, Brand, Ops, Logistics, Admin.",
+        qaChecks: [
+          {
+            question: "Which personas have end-to-end flows?",
+            userAnswer: "All five user personas including Retailer, Brand, Ops, Logistics, and Admin.",
+            verdict: "accurate",
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(approvedVerdict.reviewStatus, "approved");
+  assert.deepEqual(approvedVerdict.missingCriteria, []);
 });

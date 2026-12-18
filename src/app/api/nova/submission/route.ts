@@ -4,7 +4,12 @@ import { getAuthenticatedIdentity } from "@/lib/security/sessionIdentity";
 import { requireOwnedWorkspace } from "@/lib/security/workspaceOwnership";
 import { getOrCreateNovaConversation, persistNovaStepEvidence } from "@/lib/nova/conversations";
 import { loadPreparedRoadmap, resolveMissionAccess } from "@/lib/nova/missionExecution";
-import type { NovaStepEvidenceType } from "@/lib/nova/implementationPlan";
+import type {
+  NovaAttachedPdfAnswerEvidence,
+  NovaAttachedPdfDocumentEvidence,
+  NovaStepEvidence,
+  NovaStepEvidenceType,
+} from "@/lib/nova/implementationPlan";
 import {
   evaluateSubmission,
   getMissionSubmissionHistory,
@@ -27,6 +32,73 @@ function normalizeEvidenceType(raw: unknown): NovaStepEvidenceType | null {
   if (typeof raw !== "string") return null;
   if (!EVIDENCE_TYPES.has(raw)) return null;
   return raw as NovaStepEvidenceType;
+}
+
+const VALID_QA_VERDICTS: ReadonlySet<string> = new Set([
+  "accurate",
+  "partial",
+  "needs_improvement",
+]);
+
+function trimBounded(value: unknown, maxLen: number): string {
+  return typeof value === "string" ? value.trim().slice(0, maxLen) : "";
+}
+
+/**
+ * Normalizes uploaded PDF deliverable and Q&A validation payloads sent alongside
+ * mission submissions so storage sizes stay strictly bounded.
+ */
+function normalizeAttachedPdfs(raw: unknown): NovaAttachedPdfDocumentEvidence[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const docs: NovaAttachedPdfDocumentEvidence[] = [];
+
+  for (const item of raw.slice(0, 2)) {
+    if (!item || typeof item !== "object") continue;
+    const obj = item as Record<string, unknown>;
+    const fileName = trimBounded(obj.fileName, 180);
+    if (!fileName) continue;
+
+    const rawChecks = Array.isArray(obj.qaChecks) ? obj.qaChecks.slice(0, 8) : [];
+    const qaChecks: NovaAttachedPdfAnswerEvidence[] = [];
+    for (const qa of rawChecks) {
+      if (!qa || typeof qa !== "object") continue;
+      const qaObj = qa as Record<string, unknown>;
+      const question = trimBounded(qaObj.question, 400);
+      if (!question) continue;
+      const userAnswer = trimBounded(qaObj.userAnswer, 2000);
+      const verdictRaw = typeof qaObj.verdict === "string" ? qaObj.verdict : "";
+      const verdict = VALID_QA_VERDICTS.has(verdictRaw)
+        ? (verdictRaw as NovaAttachedPdfAnswerEvidence["verdict"])
+        : undefined;
+      const feedback = trimBounded(qaObj.feedback, 800);
+      qaChecks.push({
+        question,
+        userAnswer,
+        ...(verdict ? { verdict } : {}),
+        ...(feedback ? { feedback } : {}),
+      });
+    }
+
+    const deliverableLabel = trimBounded(obj.deliverableLabel, 160);
+    const documentSummary = trimBounded(obj.documentSummary, 1200);
+    const documentExcerpt = trimBounded(obj.documentExcerpt, 14_000);
+    const pageCount =
+      typeof obj.pageCount === "number" && Number.isFinite(obj.pageCount) && obj.pageCount > 0
+        ? Math.floor(obj.pageCount)
+        : undefined;
+
+    docs.push({
+      slotIndex: obj.slotIndex === 1 ? 1 : 0,
+      ...(deliverableLabel ? { deliverableLabel } : {}),
+      fileName,
+      ...(pageCount ? { pageCount } : {}),
+      ...(documentSummary ? { documentSummary } : {}),
+      ...(documentExcerpt ? { documentExcerpt } : {}),
+      qaChecks,
+    });
+  }
+
+  return docs.length > 0 ? docs : undefined;
 }
 
 const EMPTY_REVIEW = {
@@ -127,7 +199,15 @@ export async function POST(req: Request) {
     const evidenceType = normalizeEvidenceType(evidenceRaw.type);
     if (!evidenceType) return message("evidence.type must be 'github', 'url' or 'notes'");
     const evidenceValue = typeof evidenceRaw.value === "string" ? evidenceRaw.value.trim() : "";
-    if (!evidenceValue) return message("evidence.value is required");
+    const attachedPdfs = normalizeAttachedPdfs(
+      body.attachedPdfs ?? evidenceRaw.attachedPdfs
+    );
+    if (!evidenceValue && !attachedPdfs?.length) {
+      return message("evidence.value is required");
+    }
+    const resolvedEvidenceValue =
+      evidenceValue ||
+      `Submitted ${attachedPdfs!.length} PDF deliverable${attachedPdfs!.length === 1 ? "" : "s"} (${attachedPdfs!.map((doc) => doc.fileName).join(", ")}) with confidence Q&A validation.`;
 
     const { userId } = await requireOwnedWorkspace(identity, problemId);
     const db = await getDb();
@@ -148,11 +228,12 @@ export async function POST(req: Request) {
       return json({ ok: false, locked: true, reason: access.reason }, 403);
     }
 
-    const evidence = {
+    const evidence: NovaStepEvidence = {
       type: evidenceType,
-      value: evidenceValue,
+      value: resolvedEvidenceValue,
       submittedAt: new Date().toISOString(),
-      reviewStatus: "submitted" as const,
+      reviewStatus: "submitted",
+      ...(attachedPdfs ? { attachedPdfs } : {}),
     };
 
     // Evaluate the actual submission against the mission's acceptance criteria.
@@ -181,10 +262,11 @@ export async function POST(req: Request) {
       stepId,
       {
         type: evidenceType,
-        value: evidenceValue,
+        value: resolvedEvidenceValue,
         submittedAt: evidence.submittedAt,
         reviewStatus: verdict.reviewStatus,
         feedback: verdict.feedback,
+        ...(attachedPdfs ? { attachedPdfs } : {}),
       }
     );
 
