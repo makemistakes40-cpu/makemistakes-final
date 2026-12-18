@@ -1,0 +1,323 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+process.env.JWT_ACCESS_SECRET =
+  process.env.JWT_ACCESS_SECRET || "pdf-question-test-secret-0123456789abcdef";
+process.env.DATABASE_URL = "mongodb://pdf-question-test.invalid/test";
+
+const [
+  { POST: postPdfQuestions },
+  {
+    analyzePdfAndGenerateQuestions,
+    buildFallbackPdfAnalysis,
+    extractPdfTextFromBuffer,
+    parseGeneratedPdfAnalysis,
+  },
+  { signSessionToken },
+] = await Promise.all([
+  import("../../src/app/api/nova/pdf-questions/route.ts"),
+  import("../../src/lib/nova/pdfQuestionGenerator.ts"),
+  import("../../src/lib/authSession.ts"),
+]);
+
+function buildMinimalPdfBuffer(lines) {
+  const escaped = lines.map((line) => line.replace(/[()\\]/g, "\\$&"));
+  const streamLines = ["BT", "/F1 12 Tf", "50 740 Td"];
+  escaped.forEach((line, idx) => {
+    if (idx > 0) streamLines.push("0 -18 Td");
+    streamLines.push(`(${line}) Tj`);
+  });
+  streamLines.push("ET");
+  const streamContent = streamLines.join("\n");
+
+  const obj1 = "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n";
+  const obj2 = "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n";
+  const obj3 =
+    "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n";
+  const obj4 = `4 0 obj\n<< /Length ${Buffer.byteLength(streamContent, "latin1")} >>\nstream\n${streamContent}\nendstream\nendobj\n`;
+  const obj5 =
+    "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n";
+
+  const header = "%PDF-1.4\n";
+  const bodyObjects = [obj1, obj2, obj3, obj4, obj5];
+  const offsets = [];
+  let cursor = Buffer.byteLength(header, "latin1");
+  for (const obj of bodyObjects) {
+    offsets.push(cursor);
+    cursor += Buffer.byteLength(obj, "latin1");
+  }
+  const xrefStart = cursor;
+  const xrefEntries = offsets
+    .map((off) => `${String(off).padStart(10, "0")} 00000 n \n`)
+    .join("");
+  const trailer = `xref\n0 6\n0000000000 65535 f \n${xrefEntries}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`;
+
+  return Buffer.from(header + bodyObjects.join("") + trailer, "latin1");
+}
+
+function makeFakeDb() {
+  const workspaces = [
+    {
+      workspaceId: "ws-1",
+      problemId: "P000002",
+      userId: "student@example.com",
+    },
+  ];
+  return {
+    collection(name) {
+      return {
+        async findOne(query) {
+          if (name === "build_workspaces" || name === "workspaces" || name === "user_journeys") {
+            return (
+              workspaces.find(
+                (w) => w.problemId === query.problemId && w.userId === query.userId
+              ) || null
+            );
+          }
+          return null;
+        },
+        find() {
+          return {
+            sort() {
+              return this;
+            },
+            limit() {
+              return this;
+            },
+            async toArray() {
+              return [];
+            },
+          };
+        },
+      };
+    },
+  };
+}
+
+test("POST /api/nova/pdf-questions rejects unauthenticated callers", async () => {
+  const form = new FormData();
+  form.set("file", new File([buildMinimalPdfBuffer(["RetailLink PRD Overview"])], "prd.pdf", { type: "application/pdf" }));
+
+  const res = await postPdfQuestions(
+    new Request("http://localhost/api/nova/pdf-questions", {
+      method: "POST",
+      body: form,
+    })
+  );
+  assert.equal(res.status, 401);
+});
+
+test("POST /api/nova/pdf-questions rejects non-PDF or spoofed magic header uploads", async () => {
+  const token = signSessionToken({ userId: "student@example.com", email: "student@example.com", role: "student" });
+  const form = new FormData();
+  form.set(
+    "file",
+    new File([Buffer.from("<html><body>Not a real PDF</body></html>")], "fake.pdf", {
+      type: "application/pdf",
+    })
+  );
+
+  const res = await postPdfQuestions(
+    new Request("http://localhost/api/nova/pdf-questions", {
+      method: "POST",
+      headers: { cookie: `makemistakes_session=${token}` },
+      body: form,
+    })
+  );
+  const data = await res.json();
+  assert.equal(res.status, 400);
+  assert.equal(data.ok, false);
+});
+
+test("extractPdfTextFromBuffer rejects image-only or empty-text PDFs cleanly", async () => {
+  const emptyTextPdf = buildMinimalPdfBuffer(["Hi"]);
+  await assert.rejects(
+    () => extractPdfTextFromBuffer(emptyTextPdf),
+    (err) => err?.status === 422 && /No readable text/i.test(err.message)
+  );
+});
+
+test("analyzePdfAndGenerateQuestions extracts PRD text and generates grounded Nova questions", async () => {
+  const prdPdf = buildMinimalPdfBuffer([
+    "RetailLink PRD v1.2 - Direct Store Inventory Sync",
+    "Objective: Eliminate distributor middleman markups for neighborhood kirana stores.",
+    "Primary API: POST /api/orders reserves warehouse stock with 15-minute payment hold.",
+    "Acceptance Target: P95 checkout latency below 450ms and zero oversold inventory.",
+  ]);
+
+  let capturedPrompt = "";
+  const mockFetch = async (_url, init) => {
+    const parsedBody = JSON.parse(init.body);
+    capturedPrompt = parsedBody.messages[1].content;
+    return new Response(
+      JSON.stringify({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                documentSummary:
+                  "This PRD defines RetailLink v1.2 for direct store inventory sync via POST /api/orders with a 15-minute reservation hold.",
+                questions: [
+                  {
+                    id: "q1",
+                    focusArea: "Stock Reservation Hold",
+                    question:
+                      "Your PRD specifies a 15-minute payment hold on POST /api/orders. How does your system release stock cleanly if payment expires?",
+                    whyItMatters: "Prevents permanent inventory lockups when checkouts are abandoned.",
+                    expectedSignal:
+                      "Describes an expiration check or atomic status release so inventory is never oversold.",
+                  },
+                  {
+                    id: "q2",
+                    focusArea: "Latency & Scale",
+                    question:
+                      "The document sets a P95 checkout latency target below 450ms. Which database operations sit on the critical path of POST /api/orders?",
+                    whyItMatters: "Confirms awareness of query latency bottlenecks against the stated SLA.",
+                    expectedSignal: "Identifies stock check, order write, and indexed lookup steps.",
+                  },
+                  {
+                    id: "q3",
+                    focusArea: "Business Scope",
+                    question:
+                      "How does RetailLink eliminate distributor markups for kirana stores in your architecture?",
+                    whyItMatters: "Checks core domain alignment between the PRD goal and implementation.",
+                    expectedSignal: "Links direct brand catalog pricing and warehouse dispatch directly to stores.",
+                  },
+                ],
+              }),
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  };
+
+  const analysis = await analyzePdfAndGenerateQuestions({
+    fileName: "RetailLink_PRD.pdf",
+    buffer: prdPdf,
+    productName: "RetailLink",
+    stepTitle: "Architecture & Stock Reservation",
+    providerConfigs: [
+      {
+        provider: "openai",
+        apiKey: "test-key",
+        baseUrl: "https://mock-llm.invalid/v1",
+        model: "test-model",
+      },
+    ],
+    fetchImpl: mockFetch,
+  });
+
+  assert.match(capturedPrompt, /RetailLink PRD v1\.2/i);
+  assert.match(capturedPrompt, /POST \/api\/orders/i);
+  assert.equal(analysis.source, "nova");
+  assert.equal(analysis.fileName, "RetailLink_PRD.pdf");
+  assert.equal(analysis.pageCount, 1);
+  assert.equal(analysis.questions.length, 3);
+  assert.match(analysis.questions[0].question, /15-minute payment hold/i);
+});
+
+test("analyzePdfAndGenerateQuestions falls back to extracted PDF lines if LLM providers fail", async () => {
+  const specPdf = buildMinimalPdfBuffer([
+    "Notification Engine Specification v2",
+    "Retry policy uses exponential backoff up to 5 delivery attempts.",
+    "Dead-letter alerts route failed webhook payloads to ops monitoring.",
+  ]);
+
+  const analysis = await analyzePdfAndGenerateQuestions({
+    fileName: "NotificationSpec.pdf",
+    buffer: specPdf,
+    providerConfigs: [
+      {
+        provider: "groq",
+        apiKey: "bad-key",
+        baseUrl: "https://mock-llm.invalid/v1",
+        model: "mock",
+      },
+    ],
+    fetchImpl: async () => new Response("Provider down", { status: 503 }),
+  });
+
+  assert.equal(analysis.source, "extracted");
+  assert.ok(analysis.questions.length >= 3);
+  assert.match(analysis.questions[0].question, /Notification Engine Specification v2/i);
+  assert.match(buildFallbackPdfAnalysis("Line A with enough characters\nLine B with enough details", "a.pdf").documentSummary, /a\.pdf/);
+  assert.equal(parseGeneratedPdfAnalysis("not json"), null);
+});
+
+test("POST /api/nova/pdf-questions analyzes valid PDF end-to-end when authenticated", async () => {
+  globalThis.__novaChatRouteTestDb = makeFakeDb();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("chat/completions")) {
+      return new Response("offline", { status: 503 });
+    }
+    return originalFetch(url);
+  };
+
+  try {
+    const token = signSessionToken({ userId: "student@example.com", email: "student@example.com", role: "student" });
+    const form = new FormData();
+    form.set(
+      "file",
+      new File(
+        [
+          buildMinimalPdfBuffer([
+            "RetailLink PRD Goal Direct Store Access and Invoice Reconciliation",
+            "Milestone One requires order creation API and stock audit ledger.",
+            "Security rule requires strict userId tenant scoping on every API call.",
+          ]),
+        ],
+        "RetailLink_PRD.pdf",
+        { type: "application/pdf" }
+      )
+    );
+    form.set("problemId", "P000002");
+    form.set("stepTitle", "Order Creation API");
+    form.set("productName", "RetailLink");
+
+    const res = await postPdfQuestions(
+      new Request("http://localhost/api/nova/pdf-questions", {
+        method: "POST",
+        headers: { cookie: `makemistakes_session=${token}` },
+        body: form,
+      })
+    );
+    const data = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(data.ok, true);
+    assert.equal(data.fileName, "RetailLink_PRD.pdf");
+    assert.equal(data.pageCount, 1);
+    assert.ok(Array.isArray(data.questions) && data.questions.length >= 3);
+  } finally {
+    globalThis.fetch = originalFetch;
+    globalThis.__novaChatRouteTestDb = undefined;
+  }
+});
+
+test("POST /api/nova/pdf-questions blocks access to another user's problemId", async () => {
+  globalThis.__novaChatRouteTestDb = makeFakeDb();
+  try {
+    const token = signSessionToken({ userId: "other@example.com", email: "other@example.com", role: "student" });
+    const form = new FormData();
+    form.set(
+      "file",
+      new File([buildMinimalPdfBuffer(["RetailLink PRD Overview Scope Goals"])], "prd.pdf", {
+        type: "application/pdf",
+      })
+    );
+    form.set("problemId", "P000002");
+
+    const res = await postPdfQuestions(
+      new Request("http://localhost/api/nova/pdf-questions", {
+        method: "POST",
+        headers: { cookie: `makemistakes_session=${token}` },
+        body: form,
+      })
+    );
+    assert.ok(res.status === 403 || res.status === 404);
+  } finally {
+    globalThis.__novaChatRouteTestDb = undefined;
+  }
+});

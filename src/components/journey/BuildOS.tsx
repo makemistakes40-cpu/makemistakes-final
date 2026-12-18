@@ -2310,6 +2310,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                 step={currentImplementationStep}
                 stepIndex={implementationPlan.steps.findIndex((step) => step.id === currentImplementationStep.id)}
                 progressLabel={`${implementationPlan.steps.filter((step) => step.status === "completed").length}/${implementationPlan.steps.length}`}
+                problemId={problemId}
                 productName={productName}
                 evidence={currentImplementationStep.evidence}
                 focusedTaskIndex={
