@@ -21,6 +21,7 @@ export function VerifyEmailContent() {
   const [otp, setOtp] = useState<string[]>(["", "", "", "", "", ""]);
   const [loading, setLoading] = useState<boolean>(false);
   const [resending, setResending] = useState<boolean>(false);
+  const [otpSent, setOtpSent] = useState<boolean>(false);
   const [verified, setVerified] = useState<boolean>(false);
   const [notification, setNotification] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -40,6 +41,7 @@ export function VerifyEmailContent() {
 
     try {
       setResending(true);
+      setOtpSent(false);
       setErrorMsg(null);
 
       const endpoint = isResend ? "/api/auth/resend-otp" : "/api/auth/send-otp";
@@ -53,6 +55,7 @@ export function VerifyEmailContent() {
       setResending(false);
 
       if (data.success) {
+        setOtpSent(true);
         if (data.previewUrl) {
           setPreviewUrl(data.previewUrl);
         } else {
@@ -66,10 +69,14 @@ export function VerifyEmailContent() {
         setNotification(data.message || `Verification code sent to ${targetEmail}.`);
         setTimeout(() => setNotification(null), 6000);
       } else {
+        setOtpSent(false);
+        fetchedEmailRef.current = null;
         setErrorMsg(data.message || "Failed to send verification code.");
       }
     } catch {
       setResending(false);
+      setOtpSent(false);
+      fetchedEmailRef.current = null;
       setErrorMsg("Network error sending verification code.");
     }
   };
@@ -132,6 +139,7 @@ export function VerifyEmailContent() {
 
         const urlOtp = searchParams.get("otp") || searchParams.get("code");
         if (urlOtp && urlOtp.length === 6 && /^\d{6}$/.test(urlOtp)) {
+          setOtpSent(true);
           setOtp(urlOtp.split(""));
           autoVerifyOTP(activeEmail, urlOtp, finalTarget);
         } else if (fetchedEmailRef.current !== activeEmail) {
@@ -308,7 +316,13 @@ export function VerifyEmailContent() {
           </form>
         ) : (
           <p className="text-xs sm:text-sm text-zinc-600 font-sans leading-relaxed flex items-center flex-wrap gap-1.5">
-            <span>We sent a 6-digit security code to</span>
+            <span>
+              {otpSent
+                ? "We sent a 6-digit security code to"
+                : resending
+                  ? "Sending a 6-digit security code to"
+                  : "Verify your email address:"}
+            </span>
             <span className="font-semibold text-teal-800">{email}</span>
             <button
               type="button"
@@ -328,7 +342,13 @@ export function VerifyEmailContent() {
           <div className="flex items-center gap-2">
             <Mail className="h-4 w-4 text-teal-700 shrink-0" />
             <span className="text-xs font-semibold text-teal-900">
-              Security OTP Sent to {email || 'your email'}
+              {otpSent
+                ? `Security OTP Sent to ${email || "your email"}`
+                : resending
+                  ? `Sending Security OTP to ${email || "your email"}...`
+                  : errorMsg
+                    ? `Could not send OTP to ${email || "your email"}`
+                    : `Ready to verify ${email || "your email"}`}
             </span>
           </div>
         </div>
@@ -354,9 +374,19 @@ export function VerifyEmailContent() {
       )}
 
       {errorMsg && (
-        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium text-center flex items-center justify-center gap-1.5 animate-in fade-in duration-200">
-          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-          <span>{errorMsg}</span>
+        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium text-center flex flex-col items-center justify-center gap-1.5 animate-in fade-in duration-200">
+          <div className="flex items-center justify-center gap-1.5">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+          {/no account found/i.test(errorMsg) && (
+            <Link
+              href="/auth/student/signup"
+              className="text-teal-700 hover:text-teal-900 font-semibold underline"
+            >
+              Create a new account →
+            </Link>
+          )}
         </div>
       )}
 

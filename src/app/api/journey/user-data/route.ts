@@ -10,8 +10,6 @@ import {
   type StoredJourneyDoc,
 } from "@/lib/journey/userDataLoader";
 
-export { computeMaxAllowedPhase };
-
 export const runtime = "nodejs";
 export const maxDuration = 60;
 

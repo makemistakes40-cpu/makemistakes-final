@@ -6,6 +6,9 @@ process.env.JWT_ACCESS_SECRET = "auth-intent-regression-test-secret-0123456789";
 
 const { POST: verifyOtpPost } = await import("../../src/app/api/auth/verify-otp/route.ts");
 const { POST: verifyCodePost } = await import("../../src/app/api/auth/verify-code/route.ts");
+const { POST: loginPost } = await import("../../src/app/api/auth/login/route.ts");
+const { POST: signupPost } = await import("../../src/app/api/auth/signup/route.ts");
+const bcrypt = (await import("bcryptjs")).default;
 
 const EXISTING_EMAIL = "existing@example.test";
 const UNREGISTERED_EMAIL = "never-registered@example.test";
@@ -201,6 +204,105 @@ test("verify-code: signup intent still creates account", async () => {
   assert.equal(body.success, true);
   assert.equal(body.verified, true);
   assert.equal(calls.create, 1);
+});
+
+test("login: valid email and password signs in directly without OTP", async () => {
+  const passwordHash = await bcrypt.hash("StrongPass123!", 4);
+  installPrismaMock({
+    id: "u-login-1",
+    email: EXISTING_EMAIL,
+    role: "student",
+    name: "Test Builder",
+    passwordHash,
+  });
+  const res = await loginPost(makeReq({ email: EXISTING_EMAIL, password: "StrongPass123!" }));
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.success, true);
+  assert.equal(body.authenticated, true);
+  assert.equal(body.user.email, EXISTING_EMAIL);
+  assert.ok(body.token);
+});
+
+test("login: incorrect password or unknown email is rejected", async () => {
+  const passwordHash = await bcrypt.hash("StrongPass123!", 4);
+  installPrismaMock({
+    id: "u-login-1",
+    email: EXISTING_EMAIL,
+    role: "student",
+    passwordHash,
+  });
+  const badPassRes = await loginPost(makeReq({ email: EXISTING_EMAIL, password: "WrongPassword" }));
+  assert.equal(badPassRes.status, 401);
+
+  installPrismaMock(null);
+  const unknownRes = await loginPost(makeReq({ email: UNREGISTERED_EMAIL, password: "StrongPass123!" }));
+  assert.equal(unknownRes.status, 401);
+});
+
+test("login: legacy account without passwordHash returns helpful 400", async () => {
+  installPrismaMock({
+    id: "u-legacy-1",
+    email: EXISTING_EMAIL,
+    role: "student",
+    passwordHash: null,
+  });
+  const res = await loginPost(makeReq({ email: EXISTING_EMAIL, password: "StrongPass123!" }));
+  assert.equal(res.status, 400);
+  const body = await res.json();
+  assert.match(body.message, /No password is set/);
+});
+
+test("signup: initializes pending verification with hashed password and rejects duplicate accounts", async () => {
+  let savedVerification = null;
+  globalThis.__novaPrismaMock = {
+    user: {
+      async findUnique() {
+        return null;
+      },
+    },
+    emailVerification: {
+      async findUnique() {
+        return null;
+      },
+      async create(args) {
+        savedVerification = args.data;
+        return savedVerification;
+      },
+    },
+  };
+
+  const res = await signupPost(
+    makeReq({
+      fullName: "New Builder",
+      email: "NewBuilder@Example.Test",
+      password: "StrongPass123!",
+      role: "student",
+    })
+  );
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.success, true);
+  assert.equal(savedVerification.email, "newbuilder@example.test");
+  assert.equal(savedVerification.pendingName, "New Builder");
+  assert.notEqual(savedVerification.pendingPasswordHash, "StrongPass123!");
+  assert.equal(await bcrypt.compare("StrongPass123!", savedVerification.pendingPasswordHash), true);
+
+  globalThis.__novaPrismaMock = {
+    user: {
+      async findUnique() {
+        return { id: "u1", passwordHash: "already-hashed" };
+      },
+    },
+  };
+  const dupRes = await signupPost(
+    makeReq({
+      fullName: "New Builder",
+      email: "existing@example.test",
+      password: "StrongPass123!",
+    })
+  );
+  assert.equal(dupRes.status, 409);
 });
 
 process.env.JWT_ACCESS_SECRET = originalJwt;

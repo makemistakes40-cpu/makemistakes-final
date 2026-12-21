@@ -155,35 +155,52 @@ const inFlightUserResolution = new Map<
   Promise<{ id: string; email: string; role: string; emailVerified: boolean }>
 >();
 
+export interface SignupUserProfile {
+  name?: string | null;
+  passwordHash?: string | null;
+  role?: string | null;
+}
+
 /**
  * Ensures or retrieves the authoritative internal User account record by email.
  * Guarantees a stable internal ObjectId in the database.
  */
-export async function resolveOrCreateUser(emailInput: string): Promise<{
+export async function resolveOrCreateUser(
+  emailInput: string,
+  profile?: SignupUserProfile
+): Promise<{
   id: string;
   email: string;
   role: string;
   emailVerified: boolean;
 }> {
   const email = emailInput.trim().toLowerCase();
-  const existingPromise = inFlightUserResolution.get(email);
+  const hasProfile = Boolean(profile?.name || profile?.passwordHash || profile?.role);
+  const existingPromise = !hasProfile ? inFlightUserResolution.get(email) : undefined;
   if (existingPromise) {
     return existingPromise;
   }
 
   const promise = (async () => {
     try {
-      return await _resolveOrCreateUserInternal(email);
+      return await _resolveOrCreateUserInternal(email, profile);
     } finally {
-      inFlightUserResolution.delete(email);
+      if (!hasProfile) {
+        inFlightUserResolution.delete(email);
+      }
     }
   })();
 
-  inFlightUserResolution.set(email, promise);
+  if (!hasProfile) {
+    inFlightUserResolution.set(email, promise);
+  }
   return promise;
 }
 
-async function _resolveOrCreateUserInternal(email: string): Promise<{
+async function _resolveOrCreateUserInternal(
+  email: string,
+  profile?: SignupUserProfile
+): Promise<{
   id: string;
   email: string;
   role: string;
@@ -199,13 +216,26 @@ async function _resolveOrCreateUserInternal(email: string): Promise<{
   });
 
   if (existingUser) {
-    // If email is not yet marked verified, update it
+    const updateData: { emailVerified?: boolean; name?: string; passwordHash?: string; role?: string } = {};
     if (!existingUser.emailVerified) {
+      updateData.emailVerified = true;
+      existingUser.emailVerified = true;
+    }
+    if (profile?.name && !existingUser.name) {
+      updateData.name = profile.name;
+    }
+    if (profile?.passwordHash && !existingUser.passwordHash) {
+      updateData.passwordHash = profile.passwordHash;
+    }
+    if (profile?.role === "recruiter" && existingUser.role !== "recruiter") {
+      updateData.role = "recruiter";
+      existingUser.role = "recruiter";
+    }
+    if (Object.keys(updateData).length > 0) {
       await prisma.user.update({
         where: { id: existingUser.id },
-        data: { emailVerified: true },
+        data: updateData,
       });
-      existingUser.emailVerified = true;
     }
 
     // Ensure default credit balance exists if missing (repair state)
@@ -254,7 +284,9 @@ async function _resolveOrCreateUserInternal(email: string): Promise<{
       data: {
         email,
         emailVerified: true,
-        role: "student",
+        role: profile?.role === "recruiter" ? "recruiter" : "student",
+        ...(profile?.name ? { name: profile.name } : {}),
+        ...(profile?.passwordHash ? { passwordHash: profile.passwordHash } : {}),
       },
     });
   } catch (err: unknown) {

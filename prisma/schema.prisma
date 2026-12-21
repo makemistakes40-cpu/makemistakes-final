@@ -10,17 +10,20 @@ datasource db {
 }
 
 model EmailVerification {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  email       String   @unique
-  otpHash     String
-  expiresAt   DateTime
-  attempts    Int      @default(0)
-  verified    Boolean  @default(false)
-  lastSentAt  DateTime @default(now())
-  hourlyCount Int      @default(1)
-  windowStart DateTime @default(now())
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                  String   @id @default(auto()) @map("_id") @db.ObjectId
+  email               String   @unique
+  otpHash             String
+  expiresAt           DateTime
+  attempts            Int      @default(0)
+  verified            Boolean  @default(false)
+  lastSentAt          DateTime @default(now())
+  hourlyCount         Int      @default(1)
+  windowStart         DateTime @default(now())
+  pendingName         String?
+  pendingPasswordHash String?
+  pendingRole         String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 }
 
 model ProblemStatement {
@@ -47,14 +50,16 @@ model ProblemStatement {
 }
 
 model User {
-  id            String    @id @default(auto()) @map("_id") @db.ObjectId
-  email         String    @unique
-  emailVerified Boolean   @default(true)
-  name          String?
-  role          String    @default("student")
-  entitledProblemId String? // set-once free-tier entitlement (P000001 or grandfathered journey)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id                  String    @id @default(auto()) @map("_id") @db.ObjectId
+  email               String    @unique
+  emailVerified       Boolean   @default(true)
+  name                String?
+  passwordHash        String?
+  role                String    @default("student")
+  onboardingCompleted Boolean?  @default(false)
+  entitledProblemId   String? // set-once free-tier entitlement (P000001 or grandfathered journey)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   subscription  Subscription?
   orders        PaymentOrder[]

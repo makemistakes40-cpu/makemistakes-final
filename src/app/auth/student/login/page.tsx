@@ -2,20 +2,21 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Mail, Lock, ArrowRight, CheckCircle2 } from "lucide-react";
+import { Mail, Lock, ArrowRight, CheckCircle2, AlertCircle } from "lucide-react";
 import AuthInput from "@/components/auth/AuthInput";
 import SocialButtons from "@/components/auth/SocialButtons";
 import BrandLogo from "@/components/ui/BrandLogo";
+import { clearJourneyUserIdCache } from "@/lib/journeyUser";
+import { getOnboardingProfile, syncUserOnboardingWithBackend } from "@/lib/onboardingStore";
 
 export default function StudentLogin() {
-  const router = useRouter();
   const [formData, setFormData] = useState({ email: "", password: "", remember: false });
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [authError, setAuthError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const newErrors: { email?: string; password?: string } = {};
 
@@ -35,21 +36,67 @@ export default function StudentLogin() {
     }
 
     setErrors({});
+    setAuthError(null);
     setLoading(true);
 
-    setTimeout(() => {
+    try {
+      const normalizedEmail = formData.email.trim().toLowerCase();
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: normalizedEmail,
+          password: formData.password,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setLoading(false);
+        setAuthError(data.message || "Invalid email or password.");
+        return;
+      }
+
       setLoading(false);
       setSubmitted(true);
+
+      const resolvedEmail = (data.user?.email || normalizedEmail).trim().toLowerCase();
+      const resolvedRole = data.user?.role || "student";
+
       if (typeof window !== "undefined") {
-        localStorage.removeItem("user_verified");
-        localStorage.setItem("user_email", formData.email);
-        localStorage.setItem("user_role", "student");
-        localStorage.setItem("redirect_to", "/auth/plan");
+        localStorage.setItem("user_verified", "true");
+        localStorage.setItem("user_email", resolvedEmail);
+        localStorage.setItem("user_role", resolvedRole);
+        localStorage.setItem("redirect_to", "/dashboard");
       }
-      setTimeout(() => {
-        router.push(`/auth/verify?email=${encodeURIComponent(formData.email)}&role=student&intent=login&redirectTo=/auth/plan`);
-      }, 1200);
-    }, 1200);
+      clearJourneyUserIdCache();
+
+      let paidUser = false;
+      try {
+        const subRes = await fetch("/api/subscription/me", {
+          method: "GET",
+          cache: "no-store",
+        });
+        const subData = await subRes.json();
+        paidUser = Boolean(subData.isPaid);
+      } catch {
+        paidUser = false;
+      }
+
+      if (paidUser) {
+        window.location.href = "/dashboard";
+        return;
+      }
+
+      const hasCompletedOnboarding = await syncUserOnboardingWithBackend(resolvedEmail);
+      const prof = getOnboardingProfile(resolvedEmail);
+      const nextDest =
+        hasCompletedOnboarding || prof.onboardingCompleted ? "/dashboard" : "/philosophy";
+      window.location.href = `/auth/plan?email=${encodeURIComponent(resolvedEmail)}&returnTo=${encodeURIComponent(nextDest)}`;
+    } catch {
+      setLoading(false);
+      setAuthError("Network error signing in. Please try again.");
+    }
   };
 
   return (
@@ -83,6 +130,12 @@ export default function StudentLogin() {
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
+          {authError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{authError}</span>
+            </div>
+          )}
           <AuthInput
             label="Email Address"
             type="email"

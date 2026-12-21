@@ -239,27 +239,58 @@ export function saveOnboardingProfile(
   return updated;
 }
 
+export async function persistOnboardingStatusToBackend(): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  try {
+    const res = await fetch("/api/onboarding/status", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ completed: true }),
+    });
+    return res.ok;
+  } catch (e) {
+    console.warn("Error persisting onboarding status:", e);
+    return false;
+  }
+}
+
 export async function syncUserOnboardingWithBackend(userEmail?: string): Promise<boolean> {
   if (typeof window === "undefined") return false;
   const email = userEmail || localStorage.getItem("user_email");
-  if (!email) return false;
-
-  const cleanEmail = email.trim().toLowerCase();
+  const cleanEmail = email ? email.trim().toLowerCase() : "";
 
   // Check local per-user cache first
-  if (localStorage.getItem(`user_onboarding_completed_${cleanEmail}`) === "true") {
-    saveOnboardingProfile({ onboardingCompleted: true, foundingJourneyCompleted: true });
+  if (cleanEmail && localStorage.getItem(`user_onboarding_completed_${cleanEmail}`) === "true") {
+    saveOnboardingProfile({ onboardingCompleted: true, foundingJourneyCompleted: true }, cleanEmail);
     return true;
   }
 
   try {
-    const res = await fetch(`/api/journey/active?userId=${encodeURIComponent(cleanEmail)}`);
+    const res = await fetch("/api/onboarding/status", {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+    });
     if (res.ok) {
       const data = await res.json();
-      // If user has an active/unfinished problem OR completed any problem in DB
-      if (data.problemId || data.isUnfinished || data.status === "in_progress") {
-        saveOnboardingProfile({ onboardingCompleted: true, foundingJourneyCompleted: true });
-        localStorage.setItem(`user_onboarding_completed_${cleanEmail}`, "true");
+      const resolvedEmail =
+        typeof data.email === "string" && data.email.trim()
+          ? data.email.trim().toLowerCase()
+          : cleanEmail;
+
+      if (resolvedEmail && !localStorage.getItem("user_email")) {
+        localStorage.setItem("user_email", resolvedEmail);
+      }
+
+      if (data.onboardingCompleted === true) {
+        saveOnboardingProfile(
+          { onboardingCompleted: true, foundingJourneyCompleted: true },
+          resolvedEmail || undefined
+        );
+        if (resolvedEmail) {
+          localStorage.setItem(`user_onboarding_completed_${resolvedEmail}`, "true");
+        }
         return true;
       }
     }
@@ -304,7 +335,8 @@ export async function resolveDashboardAccess(
   }
 
   if (isPaid) {
-    return { allowed: true, isPaid: true, onboardingCompleted: false };
+    const completed = await syncUserOnboardingWithBackend(userEmail);
+    return { allowed: true, isPaid: true, onboardingCompleted: completed };
   }
 
   // 2. Free user: completion must be persisted (backend-synced), not just local.
@@ -313,6 +345,7 @@ export async function resolveDashboardAccess(
 }
 
 export function completeOnboardingSteps(profile: Partial<UserOnboardingProfile>): UserOnboardingProfile {
+  void persistOnboardingStatusToBackend();
   return saveOnboardingProfile({
     ...profile,
     onboardingCompleted: true,

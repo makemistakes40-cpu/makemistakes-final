@@ -114,7 +114,7 @@ function SettingsContent() {
   const [activeCategory, setActiveCategory] = useState<SettingsCategory>(initialTab);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const [profile] = useState<UserOnboardingProfile | null>(() => getOnboardingProfile());
+  const [profile, setProfile] = useState<UserOnboardingProfile | null>(() => getOnboardingProfile());
   const [loading, setLoading] = useState(true);
 
   // Profile state
@@ -297,15 +297,21 @@ function SettingsContent() {
 
   // Initial Onboarding Route Guard & Data Fetch
   useEffect(() => {
-    if (!profile?.onboardingCompleted) {
-      router.push("/onboarding");
-      return;
-    }
-    const startLoading = async () => {
+    let cancelled = false;
+    (async () => {
+      const access = await resolveDashboardAccess();
+      if (cancelled) return;
+      if (!access.allowed) {
+        router.push("/onboarding");
+        return;
+      }
+      setProfile(getOnboardingProfile());
       await loadData();
+    })();
+    return () => {
+      cancelled = true;
     };
-    void startLoading();
-  }, [router, loadData, profile]);
+  }, [router, loadData]);
 
   // Integration connection handlers
   const handleConnectGithub = () => {

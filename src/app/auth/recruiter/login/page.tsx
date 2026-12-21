@@ -2,18 +2,17 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Mail, Lock, ArrowRight, CheckCircle2, Briefcase } from "lucide-react";
+import { Mail, Lock, ArrowRight, CheckCircle2, AlertCircle } from "lucide-react";
 import AuthInput from "@/components/auth/AuthInput";
 
 export default function RecruiterLogin() {
-  const router = useRouter();
   const [formData, setFormData] = useState({ workEmail: "", password: "" });
   const [errors, setErrors] = useState<{ workEmail?: string; password?: string }>({});
+  const [authError, setAuthError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const newErrors: { workEmail?: string; password?: string } = {};
 
@@ -33,21 +32,40 @@ export default function RecruiterLogin() {
     }
 
     setErrors({});
+    setAuthError(null);
     setLoading(true);
 
-    setTimeout(() => {
+    try {
+      const normalizedEmail = formData.workEmail.trim().toLowerCase();
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: normalizedEmail,
+          password: formData.password,
+        }),
+      });
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        setLoading(false);
+        setAuthError(data.message || "Invalid email or password.");
+        return;
+      }
+
       setLoading(false);
       setSubmitted(true);
       if (typeof window !== "undefined") {
-        localStorage.removeItem("user_verified");
-        localStorage.setItem("user_email", formData.workEmail);
-        localStorage.setItem("user_role", "recruiter");
+        localStorage.setItem("user_verified", "true");
+        localStorage.setItem("user_email", data.user?.email || normalizedEmail);
+        localStorage.setItem("user_role", data.user?.role || "recruiter");
         localStorage.setItem("redirect_to", "/workspace");
       }
-      setTimeout(() => {
-        router.push(`/auth/verify?email=${encodeURIComponent(formData.workEmail)}&role=recruiter&redirectTo=/workspace`);
-      }, 1200);
-    }, 1200);
+      window.location.href = "/workspace";
+    } catch {
+      setLoading(false);
+      setAuthError("Network error signing in. Please try again.");
+    }
   };
 
   return (
@@ -79,7 +97,13 @@ export default function RecruiterLogin() {
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
-          
+          {authError && (
+            <div className="p-3 rounded-lg bg-rose-950/60 border border-rose-500/40 text-rose-300 text-xs font-medium flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{authError}</span>
+            </div>
+          )}
+
           <AuthInput
             label="Work Email"
             type="email"

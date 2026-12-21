@@ -12,6 +12,7 @@ export interface SmtpTransportOptions {
   };
   connectionTimeout?: number;
   greetingTimeout?: number;
+  socketTimeout?: number;
 }
 
 declare global {
@@ -59,7 +60,8 @@ export function getOrCreateTransporter(options: SmtpTransportOptions): Transport
     return existing;
   }
 
-  const transporter = nodemailer.createTransport({
+  const isServerless = process.env.VERCEL === "1";
+  const baseTransportConfig = {
     host: options.host,
     port: options.port,
     secure: options.secure,
@@ -71,10 +73,17 @@ export function getOrCreateTransporter(options: SmtpTransportOptions): Transport
       : undefined,
     connectionTimeout: options.connectionTimeout ?? 8000,
     greetingTimeout: options.greetingTimeout ?? 8000,
-    pool: true, // Enable SMTP connection pooling for reused connections
-    maxConnections: 5,
-    maxMessages: 100,
-  });
+    socketTimeout: options.socketTimeout ?? 10000,
+  };
+
+  const transporter = isServerless
+    ? nodemailer.createTransport(baseTransportConfig)
+    : nodemailer.createTransport({
+        ...baseTransportConfig,
+        pool: true, // Enable SMTP connection pooling for persistent runtimes
+        maxConnections: 5,
+        maxMessages: 100,
+      });
 
   transporterCache.set(key, transporter);
   return transporter;

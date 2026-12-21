@@ -267,7 +267,7 @@ export default function BuildOSPage() {
   const router = useRouter();
   const userId = getJourneyUserId();
 
-  const [profile] = useState<UserOnboardingProfile | null>(() => getOnboardingProfile());
+  const [profile, setProfile] = useState<UserOnboardingProfile | null>(() => getOnboardingProfile());
   const [activeTab, setActiveTab] = useState("buildos");
 
   const [loading, setLoading] = useState(true);
@@ -544,15 +544,21 @@ export default function BuildOSPage() {
 
   // Onboarding route guard
   useEffect(() => {
-    if (!profile?.onboardingCompleted) {
-      router.push("/onboarding");
-      return;
-    }
-    const startLoading = async () => {
+    let cancelled = false;
+    (async () => {
+      const access = await resolveDashboardAccess();
+      if (cancelled) return;
+      if (!access.allowed) {
+        router.push("/onboarding");
+        return;
+      }
+      setProfile(getOnboardingProfile());
       await loadInitialProducts();
+    })();
+    return () => {
+      cancelled = true;
     };
-    void startLoading();
-  }, [router, loadInitialProducts, profile]);
+  }, [router, loadInitialProducts]);
 
   // Load notification alert preferences for the header bell dropdown.
   useEffect(() => {

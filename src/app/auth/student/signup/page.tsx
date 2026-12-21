@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { User, Mail, Lock, ShieldCheck, ArrowRight, CheckCircle2, Sparkles, Rocket, Shield } from "lucide-react";
+import { User, Mail, Lock, ShieldCheck, ArrowRight, CheckCircle2, Sparkles, Rocket, Shield, AlertCircle } from "lucide-react";
 import confetti from "canvas-confetti";
 import AuthInput from "@/components/auth/AuthInput";
 import PasswordStrength from "@/components/auth/PasswordStrength";
@@ -24,6 +24,7 @@ export default function StudentSignup() {
 
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
@@ -71,7 +72,7 @@ export default function StudentSignup() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const newErrors: Record<string, string> = {
       fullName: validateField("fullName", formData.fullName),
@@ -91,11 +92,30 @@ export default function StudentSignup() {
       return;
     }
 
+    setSubmitError(null);
     setLoading(true);
 
-    resetOnboardingForNewUser();
+    try {
+      const normalizedEmail = formData.email.trim().toLowerCase();
+      const res = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: formData.fullName.trim(),
+          email: normalizedEmail,
+          password: formData.password,
+          role: "student",
+        }),
+      });
+      const data = await res.json();
 
-    setTimeout(() => {
+      if (!res.ok || !data.success) {
+        setLoading(false);
+        setSubmitError(data.message || "Unable to create account. Please try again.");
+        return;
+      }
+
+      resetOnboardingForNewUser();
       setLoading(false);
       setSubmitted(true);
 
@@ -109,7 +129,7 @@ export default function StudentSignup() {
 
       if (typeof window !== "undefined") {
         localStorage.removeItem("user_verified");
-        localStorage.setItem("user_email", formData.email);
+        localStorage.setItem("user_email", normalizedEmail);
         localStorage.setItem("user_role", "student");
         localStorage.setItem("redirect_to", "/dashboard");
         localStorage.setItem("terms_accepted", "true");
@@ -117,7 +137,10 @@ export default function StudentSignup() {
         localStorage.setItem("privacy_policy_version", "1.0");
         localStorage.setItem("marketing_consent", String(formData.marketingOptIn));
       }
-    }, 1400);
+    } catch {
+      setLoading(false);
+      setSubmitError("Network error creating account. Please try again.");
+    }
   };
 
   const devHandle = formData.fullName.trim().toLowerCase().replace(/\s+/g, "_") || "dev_builder";
@@ -206,6 +229,12 @@ export default function StudentSignup() {
       ) : (
         /* Sign Up Form */
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          {submitError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{submitError}</span>
+            </div>
+          )}
           {/* Full Name */}
           <AuthInput
             label="Full Name"

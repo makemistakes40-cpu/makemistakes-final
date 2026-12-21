@@ -8,7 +8,7 @@ import {
   projectActivityScope,
 } from "../../src/lib/nova/projectProgress.ts";
 
-const { computeMaxAllowedPhase } = await import("../../src/app/api/journey/user-data/route.ts");
+const { computeMaxAllowedPhase } = await import("../../src/lib/journey/userDataLoader.ts");
 
 const SEVEN_PHASES = [
   "Discover",

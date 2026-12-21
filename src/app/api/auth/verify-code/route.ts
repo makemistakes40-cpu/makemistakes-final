@@ -61,7 +61,9 @@ export async function POST(req: Request) {
       }
       user = existingUser;
     } else {
-      user = await resolveOrCreateUser(email);
+      const pendingProfile =
+        "pendingProfile" in result ? result.pendingProfile : undefined;
+      user = await resolveOrCreateUser(email, pendingProfile);
     }
     const token = signSessionToken({ userId: user.id, email: user.email, role: user.role });
 

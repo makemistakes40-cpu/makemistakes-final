@@ -134,10 +134,18 @@ export class OTPService {
     } catch {
       const invalidated = await invalidateOtpAfterDeliveryFailure(
         () =>
-          prisma.emailVerification.updateMany({
-            where: { email, otpHash },
-            data: { attempts: 5, expiresAt: now },
-          }),
+          existingRecord
+            ? prisma.emailVerification.updateMany({
+                where: { email, otpHash },
+                data: {
+                  attempts: 5,
+                  expiresAt: now,
+                  lastSentAt: existingRecord.lastSentAt,
+                  hourlyCount: existingRecord.hourlyCount,
+                  windowStart: existingRecord.windowStart,
+                },
+              })
+            : prisma.emailVerification.deleteMany({ where: { email, otpHash } }),
         () => prisma.emailVerification.deleteMany({ where: { email, otpHash } })
       );
       if (!invalidated) {
@@ -172,7 +180,16 @@ export class OTPService {
   public static async verifyOTP(
     emailInput: string,
     otpInput: string
-  ): Promise<{ success: boolean; verified: boolean; message?: string }> {
+  ): Promise<{
+    success: boolean;
+    verified: boolean;
+    message?: string;
+    pendingProfile?: {
+      name?: string | null;
+      passwordHash?: string | null;
+      role?: string | null;
+    };
+  }> {
     const email = typeof emailInput === "string" ? emailInput.trim().toLowerCase() : "";
     const otp = otpInput ? otpInput.trim() : "";
 
@@ -188,7 +205,7 @@ export class OTPService {
       where: { email },
     });
 
-    if (!record) {
+    if (!record || !record.otpHash) {
       throw new Error("Invalid or expired verification code. Please request a new code.");
     }
 
@@ -240,9 +257,19 @@ export class OTPService {
       };
     }
 
+    const pendingProfile =
+      record.pendingName || record.pendingPasswordHash || record.pendingRole
+        ? {
+            name: record.pendingName,
+            passwordHash: record.pendingPasswordHash,
+            role: record.pendingRole,
+          }
+        : undefined;
+
     return {
       success: true,
       verified: true,
+      ...(pendingProfile ? { pendingProfile } : {}),
     };
   }
 }

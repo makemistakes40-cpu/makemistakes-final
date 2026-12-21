@@ -13,6 +13,7 @@ interface SmtpAccount {
   host: string;
   port: number;
   secure: boolean;
+  isPrimary: boolean;
 }
 
 export class EmailService {
@@ -40,6 +41,7 @@ export class EmailService {
         host: defaultHost,
         port: defaultPort,
         secure: defaultSecure,
+        isPrimary: true,
       });
     }
 
@@ -54,6 +56,7 @@ export class EmailService {
           host: defaultHost,
           port: defaultPort,
           secure: defaultSecure,
+          isPrimary: false,
         });
       }
     }
@@ -125,12 +128,16 @@ export class EmailService {
             },
             connectionTimeout: 8000,
             greetingTimeout: 8000,
+            socketTimeout: 10000,
           });
 
           const textContent = `Your MakeMistakes verification code is: ${otp}\n\nClick the link below to verify your account:\n${redirectUrl}\n\nThis code expires in 10 minutes. If you did not request this code, please ignore this email.`;
+          const fromAddress = selectedAccount.isPrimary
+            ? process.env.SMTP_FROM || `"MakeMistakes Team" <${selectedAccount.user}>`
+            : `"MakeMistakes Team" <${selectedAccount.user}>`;
 
           await transporter.sendMail({
-            from: process.env.SMTP_FROM || `"MakeMistakes Team" <${selectedAccount.user}>`,
+            from: fromAddress,
             replyTo: process.env.REPLY_TO || "support@makemistakes.in",
             to: email,
             subject,

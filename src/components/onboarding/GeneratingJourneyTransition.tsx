@@ -18,7 +18,7 @@ import {
   Sliders,
 } from "lucide-react";
 import { BuilderProfileMetrics } from "./BuilderAssessment";
-import { saveOnboardingProfile, getOnboardingProfile } from "@/lib/onboardingStore";
+import { saveOnboardingProfile, getOnboardingProfile, persistOnboardingStatusToBackend } from "@/lib/onboardingStore";
 
 interface GeneratingJourneyTransitionProps {
   assessmentMetrics: BuilderProfileMetrics | null;
@@ -146,7 +146,8 @@ export default function GeneratingJourneyTransition({
     if (progressPercentage >= 100 && currentStepIndex >= steps.length) {
       Promise.resolve().then(() => setIsReady(true));
 
-      // Persist complete onboarding state into localStorage / onboardingStore
+      // Persist complete onboarding state into localStorage / onboardingStore and backend
+      void persistOnboardingStatusToBackend();
       saveOnboardingProfile({
         onboardingCompleted: true,
         foundingJourneyCompleted: true,

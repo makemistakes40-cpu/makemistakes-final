@@ -21,9 +21,9 @@ export default function CTA() {
           <Button
             variant="primary"
             size="lg"
-            onClick={() => (window.location.href = "/missions")}
+            onClick={() => (window.location.href = "/auth/student/signup")}
           >
-            Begin Mission Zero
+            Start Build Your First Product
           </Button>
         </div>
       </div>

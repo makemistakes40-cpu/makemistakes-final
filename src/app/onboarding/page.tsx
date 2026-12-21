@@ -15,6 +15,7 @@ import {
   getOnboardingProfile,
   resetOnboardingForNewUser,
   syncUserOnboardingWithBackend,
+  persistOnboardingStatusToBackend,
   UserOnboardingProfile,
 } from "@/lib/onboardingStore";
 import { DeveloperIdentityResponses } from "@/components/onboarding/DeveloperIdentityFlow";
@@ -69,12 +70,10 @@ export default function OnboardingPage() {
       // Check backend sync for returning user session
       const syncStatus = async () => {
         const email = typeof window !== "undefined" ? localStorage.getItem("user_email") : null;
-        if (email) {
-          const isCompleted = await syncUserOnboardingWithBackend(email);
-          if (isCompleted && active) {
-            router.push("/dashboard");
-            return;
-          }
+        const isCompleted = await syncUserOnboardingWithBackend(email || undefined);
+        if (isCompleted && active) {
+          router.push("/dashboard");
+          return;
         }
         if (active && activeProf?.onboardingStep && activeProf.onboardingStep >= 1 && activeProf.onboardingStep <= 5) {
           setCurrentStage(activeProf.onboardingStep);
@@ -172,11 +171,12 @@ export default function OnboardingPage() {
   };
 
   // Stage 5 -> /dashboard: Transition Screen Completed -> BuildOS Dashboard
-  const handleFinishTransition = () => {
+  const handleFinishTransition = async () => {
     saveOnboardingProfile({
       onboardingCompleted: true,
       foundingJourneyCompleted: true,
     });
+    await persistOnboardingStatusToBackend();
     router.push("/dashboard");
   };
 

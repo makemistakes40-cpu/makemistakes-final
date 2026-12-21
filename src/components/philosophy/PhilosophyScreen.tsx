@@ -29,12 +29,10 @@ export default function PhilosophyScreen() {
   React.useEffect(() => {
     const checkOnboarding = async () => {
       const email = typeof window !== "undefined" ? localStorage.getItem("user_email") : null;
-      if (email) {
-        const isDone = await syncUserOnboardingWithBackend(email);
-        const prof = getOnboardingProfile();
-        if (isDone || prof?.onboardingCompleted) {
-          router.push("/dashboard");
-        }
+      const isDone = await syncUserOnboardingWithBackend(email || undefined);
+      const prof = getOnboardingProfile();
+      if (isDone || prof?.onboardingCompleted) {
+        router.push("/dashboard");
       }
     };
     checkOnboarding();
