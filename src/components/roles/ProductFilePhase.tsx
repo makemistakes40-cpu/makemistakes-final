@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ROLE_COUNT } from "@/lib/roles/guide";
 import { likedRoles } from "@/lib/roles/brief";
 import ProductFile from "./ProductFile";
 import { useRoles } from "./useRoles";
+import LogoLoader from "@/components/ui/LogoLoader";
 
 /** Step 6: the student's work in all roles, collected. */
 export default function ProductFilePhase({
@@ -23,7 +25,7 @@ export default function ProductFilePhase({
   const [error, setError] = useState<string | null>(null);
 
   if (failed) return <p role="alert" className="py-16 text-center text-rose-700">{failed}</p>;
-  if (!view) return <p className="py-16 text-center text-zinc-600">Collecting your work…</p>;
+  if (!view) return <LogoLoader label="Collecting your work…" />;
 
   const liked = likedRoles(view.roles);
   const finish = async () => {
@@ -94,6 +96,12 @@ export default function ProductFilePhase({
             >
               Print or save as PDF
             </a>
+            <Link
+              href={`/dashboard/portfolio/interview/${encodeURIComponent(problemId)}`}
+              className="text-sm font-semibold text-teal-800 underline underline-offset-4"
+            >
+              Practise an interview
+            </Link>
           </div>
           <p className="mt-4 text-sm text-zinc-600">
             Putting it online is your choice. You need a live link only for the startup check, and you can add it later.

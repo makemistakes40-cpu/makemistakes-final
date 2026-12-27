@@ -17,7 +17,10 @@ export interface PlanConfig {
    * subscription balance. Always 0; never used to gate generation.
    */
   dailyAllocation: number;
+  /** How the AI is paid for behind the scenes. Students see questions instead: see planQuestions. */
   aiCreditsPerMonth: number;
+  /** Practice interviews with Nova in 30 days. */
+  interviewsPerMonth: number;
   highlighted?: boolean;
   features: string[];
 }
@@ -35,19 +38,19 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
     accessMonths: 0,
     dailyAllocation: 0,
     aiCreditsPerMonth: 16000,
+    interviewsPerMonth: 0,
     features: [
       "Two product problems, the same for every free student",
-      "All seven steps and all 14 roles, with a review of your work in each",
-      "16,000 AI credits, once, for questions to your mentor",
-      "A product file to show in interviews",
-      "A public portfolio page you can share",
+      "All 14 roles, with a review of your work in each",
+      "About 40 questions to Nova in total",
+      "A product file for interviews and a public portfolio page",
     ],
   },
   BUILDER: {
     id: "BUILDER",
     name: "Builder",
-    badge: "Most popular",
-    description: "For students who want to build more than two products.",
+    badge: "One month",
+    description: "Choose your own problems and practise for interviews.",
     price: 499,
     amountInPaise: 49900,
     currency: "INR",
@@ -55,19 +58,20 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
     accessMonths: 1,
     dailyAllocation: 0,
     aiCreditsPerMonth: 45000,
+    interviewsPerMonth: 5,
     highlighted: true,
     features: [
       "Everything in Free",
-      "Every product problem",
-      "45,000 AI credits each month",
-      "A stronger AI mentor than Free",
+      "Every problem: more than 90, in 8 domains",
+      "5 practice interviews about your own products",
+      "About 110 questions to Nova",
     ],
   },
   PRO: {
     id: "PRO",
     name: "Pro",
-    badge: "Best value",
-    description: "Four months of building, at a lower price per month.",
+    badge: "Lowest price a month",
+    description: "Four months, enough for a whole semester.",
     price: 1499,
     amountInPaise: 149900,
     currency: "INR",
@@ -75,10 +79,11 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
     accessMonths: 4,
     dailyAllocation: 0,
     aiCreditsPerMonth: 60000,
+    interviewsPerMonth: 15,
     features: [
-      "Everything in Builder",
-      "60,000 AI credits each month, for four months",
-      "The strongest AI mentor for difficult questions",
+      "Everything in Builder, for four months",
+      "15 practice interviews each month",
+      "About 150 questions to Nova each month",
     ],
   },
   MAX: {
@@ -94,12 +99,42 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
     accessMonths: 4,
     dailyAllocation: 0,
     aiCreditsPerMonth: 60000,
+    interviewsPerMonth: 15,
     features: [
       "Everything in Pro",
-      "60,000 AI credits each month",
     ],
   },
 };
+
+/**
+ * A question to Nova costs about 315 credits on average (33 real questions in
+ * December 2026, the longest 491). Rounded up, so we promise too little rather than too much.
+ */
+export const CREDITS_PER_QUESTION = 400;
+
+/** The number of questions to advertise for a plan, rounded down to tens. */
+export function planQuestions(plan: PlanConfig): number {
+  return Math.floor(plan.aiCreditsPerMonth / CREDITS_PER_QUESTION / 10) * 10;
+}
+
+/** What a student gets, in their own terms. The landing, pricing and billing pages all show this. */
+export function planFacts(plan: PlanConfig) {
+  const paid = plan.price > 0;
+  const each = plan.accessMonths > 1 ? " each month" : "";
+  return {
+    "Problems you can choose": paid ? "More than 90, in 8 domains" : "2, set by us",
+    "Practice interviews with Nova": plan.interviewsPerMonth ? `${plan.interviewsPerMonth}${each}` : "None",
+    "Questions to Nova": `About ${planQuestions(plan)}${paid ? each : " in total"}`,
+    "Highest level you can reach": paid ? "Top Builder, with 15 products" : "Startup Ready, with 2 products",
+  };
+}
+
+/** About how many questions a credit balance is good for. From 100 up it is rounded down to tens, as in the plans. */
+export function creditsToQuestions(credits: number): number {
+  if (credits <= 0) return 0;
+  const count = Math.max(1, Math.floor(credits / CREDITS_PER_QUESTION));
+  return count >= 100 ? Math.floor(count / 10) * 10 : count;
+}
 
 export interface TopUpPackage {
   id: string;

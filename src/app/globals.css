@@ -171,3 +171,83 @@ html.dark header {
   border-color: #334155 !important;
 }
 
+
+/* Loading: a faint logo, with its blue peak, black peak and star appearing one after the other. */
+.logo-loader {
+  animation: logo-loader-in 0.25s ease-out both;
+}
+
+.logo-loader-mark {
+  position: relative;
+  display: block;
+  width: 96px;
+  aspect-ratio: 1024 / 772;
+}
+
+.logo-loader-mark img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.logo-loader-whole {
+  opacity: 0.12;
+}
+
+.logo-loader-blue {
+  clip-path: polygon(0 33%, 66% 33%, 35% 100%, 0 100%);
+  animation: logo-loader-blue 2s ease-out infinite both;
+}
+
+.logo-loader-black {
+  clip-path: polygon(66% 33%, 66.5% 31%, 69.3% 31%, 78.1% 48.6%, 100% 48.6%, 100% 100%, 35% 100%);
+  animation: logo-loader-black 2s ease-out infinite both;
+}
+
+.logo-loader-star {
+  clip-path: polygon(65% 0, 100% 0, 100% 48.6%, 78.1% 48.6%, 69.3% 31%, 65% 31%);
+  transform-origin: 83.6% 23.6%;
+  animation: logo-loader-star 2s ease-out infinite both;
+}
+
+@keyframes logo-loader-in {
+  from { opacity: 0; }
+}
+
+@keyframes logo-loader-blue {
+  0% { opacity: 0; transform: translateY(14%); }
+  18%, 82% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+
+@keyframes logo-loader-black {
+  0%, 16% { opacity: 0; transform: translateY(14%); }
+  34%, 82% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+
+@keyframes logo-loader-star {
+  0%, 32% { opacity: 0; transform: scale(0.2); }
+  48%, 82% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-loader,
+  .logo-loader-mark img {
+    animation: none;
+  }
+}
+
+/* One white plate for the whole mark, not one for each piece. */
+html.dark .logo-loader-mark {
+  background-color: #fff;
+  box-shadow: 0 0 0 10px #fff;
+  border-radius: 2px;
+}
+
+html.dark .logo-loader-mark img {
+  background-color: transparent;
+  box-shadow: none;
+}

@@ -7,6 +7,7 @@ import DashboardShell from "@/components/dashboard/DashboardShell";
 import { useStudentGuard } from "@/components/dashboard/useStudentGuard";
 import { FREE_PROBLEM_IDS } from "@/lib/problemId";
 import { JOURNEY_STEPS } from "@/lib/journeySteps";
+import LogoLoader from "@/components/ui/LogoLoader";
 
 type Problem = {
   problemId: string;
@@ -92,7 +93,7 @@ export default function HomePage() {
           </div>
         )}
 
-        {!problems && !error && <p className="text-zinc-600">Loading your problems…</p>}
+        {!problems && !error && <LogoLoader label="Loading your problems…" />}
 
         {suggested && (
           <section className="rounded-2xl bg-teal-900 p-6 text-white sm:p-9">

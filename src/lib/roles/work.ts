@@ -1,12 +1,15 @@
+import { createHash } from "node:crypto";
 import type { Db, Document } from "mongodb";
 import { findProblem } from "@/lib/problemLibrary";
 import { redactSecrets } from "@/lib/security/secretRedaction";
 import { askForJson } from "@/lib/nova/askForJson";
 import type { OpenProject } from "@/lib/projectAccess";
 import { ROLES, ROLE_COUNT, findRole, isRoleOpen, type Role } from "./guide";
+import { readFindings } from "./findings";
 import {
   MAX_ANSWER,
   TRIES_BEFORE_MOVING_ON,
+  describeProduct,
   findPlainProblems,
   readReview,
   reviewMessages,
@@ -22,6 +25,8 @@ export interface RoleState {
   draft: Answers;
   /** The text that Nova read last, to notice a review of unchanged work. */
   reviewed?: Answers;
+  /** Marks what steps 1 to 4 held at that review. When they change, the same answers may be read again. */
+  reviewedWith?: string;
   /** The last accepted work. Missing until the role is done. */
   answers?: Answers;
   notes?: Notes;
@@ -205,7 +210,14 @@ export async function reviewRole(project: OpenProject, roleId: unknown, given: u
   const { role, roles, state } = open;
   const draft = readAnswers(role, given);
 
-  const unchanged = state.reviewed && role.questions.every(({ id }) => draft[id] === state.reviewed![id]);
+  const facts = await loadFacts(project);
+  const findings = readFindings(project.journey?.phases);
+  const reviewedWith = createHash("sha256").update(`${describeProduct(facts)}\n${findings}`).digest("hex").slice(0, 16);
+
+  const unchanged =
+    state.reviewed &&
+    state.reviewedWith === reviewedWith &&
+    role.questions.every(({ id }) => draft[id] === state.reviewed![id]);
   if (unchanged && Object.values(state.notes ?? {}).some((note) => !note.ok)) {
     return { state: { ...state, draft }, note: "Nothing has changed since the last review. Look at the notes and improve those answers first." };
   }
@@ -217,7 +229,6 @@ export async function reviewRole(project: OpenProject, roleId: unknown, given: u
     return { state: { ...state, ...fields } };
   }
 
-  const facts = await loadFacts(project);
   const earlier = role.uses.flatMap((id) => {
     const answers = roles[id]?.answers;
     return answers ? [{ role: findRole(id)!.name, answers: Object.values(answers).map((item) => item.slice(0, 500)) }] : [];
@@ -227,7 +238,7 @@ export async function reviewRole(project: OpenProject, roleId: unknown, given: u
     userId: project.userId,
     problemId: project.problemId,
     capability: "role_review",
-    ...reviewMessages(role, facts, draft, earlier),
+    ...reviewMessages(role, facts, draft, earlier, findings),
     maxTokens: 1800,
     parse: (value) => readReview(role, value),
   });
@@ -241,7 +252,7 @@ export async function reviewRole(project: OpenProject, roleId: unknown, given: u
   const movesOn = !allGood && !state.doneAt && tries >= TRIES_BEFORE_MOVING_ON;
   const fields: Partial<RoleState> = {
     draft,
-    ...(review ? { reviewed: draft } : {}),
+    ...(review ? { reviewed: draft, reviewedWith } : {}),
     notes,
     message: review
       ? review.message

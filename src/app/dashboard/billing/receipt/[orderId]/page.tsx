@@ -7,6 +7,7 @@ import { Printer } from "lucide-react";
 import DashboardShell from "@/components/dashboard/DashboardShell";
 import type { PaymentReceipt } from "@/lib/paymentReceipt";
 import { SUPPORT_EMAIL } from "@/lib/legalConfig";
+import LogoLoader from "@/components/ui/LogoLoader";
 
 export default function ReceiptPage() {
   const { orderId } = useParams<{ orderId: string }>();
@@ -65,9 +66,7 @@ export default function ReceiptPage() {
           </p>
         )}
         {!receipt && !error && (
-          <p role="status" className="text-sm text-zinc-500">
-            Loading your receipt…
-          </p>
+          <LogoLoader label="Loading your receipt…" />
         )}
         {receipt && (
           <section className="space-y-6 rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8 print:border-0 print:p-0">

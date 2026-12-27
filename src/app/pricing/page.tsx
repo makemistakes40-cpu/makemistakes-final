@@ -1,230 +1,192 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import Navbar from "@/components/sections/Navbar";
 import Footer from "@/components/sections/Footer";
-import { PLANS, PlanTier } from "@/lib/plans";
-import {
-  CheckCircle2,
-  ShieldCheck,
-  Zap,
-  HelpCircle,
-  ArrowRight,
-  Lock,
-} from "lucide-react";
+import Navbar from "@/components/sections/Navbar";
+import { QUESTIONS_PER_INTERVIEW } from "@/lib/interviewRules";
+import { planRank } from "@/lib/planPeriod";
+import { PLANS, planFacts, type PlanConfig } from "@/lib/plans";
+import { ROLE_COUNT } from "@/lib/roles/guide";
+
+const COLUMNS = [PLANS.FREE, PLANS.BUILDER, PLANS.PRO];
+const ROWS = Object.keys(planFacts(PLANS.FREE)) as (keyof ReturnType<typeof planFacts>)[];
+const rupees = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
+const PRO_A_MONTH = Math.round(PLANS.PRO.price / PLANS.PRO.accessMonths);
+const PRO_SAVES = PLANS.BUILDER.price * PLANS.PRO.accessMonths - PLANS.PRO.price;
+
+const IN_EVERY_PLAN = [
+  `The work of all ${ROLE_COUNT} roles, from the first idea to launch`,
+  "Nova's review of your work in every role",
+  "A product file you can show in an interview",
+  "A public portfolio page with its own link",
+  "The check that lets startups see your profile, if you agree",
+];
+
+const QUESTIONS = [
+  {
+    q: "Will I be charged again?",
+    a: "No. You pay once, and the plan stops on its end date. You can see that date under Billing.",
+  },
+  {
+    q: "What happens when my plan ends?",
+    a: "You go back to Free. Your work and your portfolio stay. To go on working on a problem outside the two free ones, you need a plan again.",
+  },
+  {
+    q: "What counts as a question to Nova?",
+    a: "Every message you send Nova while you work. The numbers are close estimates, because a long question uses more than a short one. Reviews and practice interviews don't count.",
+  },
+  {
+    q: "Does a paid plan get me an internship?",
+    a: "No plan can promise that. It gives you more products to show and more practice in talking about them. Startups decide whom to contact.",
+  },
+  {
+    q: "Can I buy more time early?",
+    a: "Yes. The new days are added to the days you have left.",
+  },
+];
+
+/** What the button under a plan does for this visitor. `held` is null when nobody is signed in. */
+function PlanAction({ plan, held }: { plan: PlanConfig; held: string | null }) {
+  const isHeld = held !== null && planRank(held) === planRank(plan.id);
+  const quiet = "block py-3.5 text-center text-sm font-semibold text-zinc-600";
+  if (plan.id === "FREE") {
+    if (held !== null) return <span className={quiet}>{isHeld ? "Your plan now" : "Part of your plan"}</span>;
+    return (
+      <Link
+        href="/auth/student/signup"
+        className="block rounded-lg border border-teal-800 py-3.5 text-center text-sm font-semibold text-teal-800 no-underline hover:bg-teal-50"
+      >
+        Start free
+      </Link>
+    );
+  }
+  if (held !== null && planRank(held) > planRank(plan.id)) return <span className={quiet}>Part of your plan</span>;
+  return (
+    <Link
+      href={`/dashboard/billing/checkout?plan=${plan.id.toLowerCase()}&from=plan`}
+      className="block rounded-lg bg-teal-800 py-3.5 text-center text-sm font-semibold text-white no-underline hover:bg-teal-900"
+    >
+      {isHeld ? `Add ${plan.billingPeriod}` : `Choose ${plan.name}`}
+    </Link>
+  );
+}
 
 export default function PricingPage() {
-  const router = useRouter();
-  const [userEmail, setUserEmail] = useState<string>("");
-  const [currentPlan, setCurrentPlan] = useState<string>("FREE");
+  const [held, setHeld] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    Promise.resolve().then(() => {
-      if (!active || typeof window === "undefined") return;
-      const email = localStorage.getItem("user_email") || "";
-      setUserEmail(email);
-
-      // Fetch live subscription status
-      fetch("/api/subscription/me")
-        .then((res) => res.json())
-        .then((data) => {
-          if (active && data && data.plan) {
-            setCurrentPlan(data.plan);
-          }
-        })
-        .catch(() => {});
-    });
+    fetch("/api/subscription/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => active && data?.plan && setHeld(data.isPaid ? data.plan : "FREE"))
+      .catch(() => {});
     return () => {
       active = false;
     };
   }, []);
 
-  const handleOpenCheckout = (planId: PlanTier) => {
-    if (planId === "FREE") return;
-    router.push(`/dashboard/billing/checkout?plan=${planId.toLowerCase()}&from=plan`);
-  };
-
   return (
-    <div className="min-h-screen bg-[#FAF9F5] text-zinc-900 font-sans selection:bg-teal-500/30 selection:text-white flex flex-col">
+    <div className="flex min-h-screen flex-col bg-[#FAF9F5] font-sans text-zinc-900">
       <Navbar />
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-24 pt-28 sm:px-8 sm:pt-36">
+        <h1 className="max-w-3xl font-serif text-4xl leading-tight sm:text-5xl">
+          Start free. Pay when you want to choose your own problems.
+        </h1>
+        <p className="mt-5 max-w-2xl text-lg text-zinc-700">
+          You pay once. Nothing renews by itself.
+        </p>
 
-      <main className="flex-1 pt-28 pb-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
-        {/* Header Section */}
-        <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-100 border border-teal-200 text-teal-800 text-xs font-mono">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>One payment, no automatic renewal</span>
-          </div>
-
-          <h1 className="text-3xl sm:text-5xl font-black font-serif text-zinc-900 tracking-tight">
-            Start free. Pay when you want to build more.
-          </h1>
-
-          <p className="text-sm sm:text-base text-zinc-600 leading-relaxed font-sans">
-            Every plan includes all seven steps and all 14 roles. Paid plans open every problem and give you more help from the AI mentor.
-          </p>
-        </div>
-
-        {/* Pricing Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch mb-20">
-          {(["FREE", "BUILDER", "PRO"] as PlanTier[]).map((tierKey) => {
-            const plan = PLANS[tierKey];
-            const isCurrent = currentPlan === tierKey;
-            const isHighlighted = plan.highlighted;
-
+        {/* Each plan is a list of its own; on wide screens the rows of all three line up. */}
+        <div className="mt-12 grid gap-6 md:grid-cols-3 md:gap-x-0 md:gap-y-0">
+          {COLUMNS.map((plan) => {
+            const facts = planFacts(plan);
             return (
-              <div
+              <section
                 key={plan.id}
-                className={`relative rounded-3xl p-8 flex flex-col justify-between transition-all duration-200 ${
-                  isHighlighted
-                    ? "bg-white border-2 border-teal-600/60 shadow-xl shadow-teal-900/10"
-                    : "bg-white border border-zinc-200 shadow-sm hover:border-zinc-300"
+                aria-label={plan.name}
+                style={{ gridRow: `span ${ROWS.length + 2}` }}
+                className={`grid content-start rounded-2xl border bg-white p-6 md:grid-rows-subgrid sm:p-8 ${
+                  plan.highlighted ? "border-2 border-teal-800 md:-my-px" : "border-zinc-200 md:rounded-none first:md:rounded-l-2xl last:md:rounded-r-2xl"
                 }`}
               >
-                {isHighlighted && (
-                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-teal-700 text-white font-mono text-[11px] font-bold uppercase tracking-wider shadow-md">
-                    {plan.badge}
-                  </div>
-                )}
-
                 <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="text-xs font-mono font-bold uppercase tracking-wider text-teal-800">
-                      {plan.badge}
-                    </span>
-                    {isCurrent && (
-                      <span className="text-[10px] font-mono bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full font-bold">
-                        Current Plan
-                      </span>
-                    )}
-                  </div>
-
-                  <h3 className="text-2xl font-bold font-serif text-zinc-900">{plan.name}</h3>
-                  <p className="text-xs text-zinc-600 mt-2 min-h-[36px] leading-relaxed">
-                    {plan.description}
+                  <h2 className="text-xl font-semibold">{plan.name}</h2>
+                  <p className="mt-3 text-4xl font-bold tracking-tight">{rupees(plan.price)}</p>
+                  <p className="mt-1 text-sm text-zinc-600">
+                    {plan.id === "FREE" && "No end date"}
+                    {plan.id === "BUILDER" && `For ${plan.billingPeriod}`}
+                    {plan.id === "PRO" && `For ${plan.billingPeriod}, about ${rupees(PRO_A_MONTH)} a month`}
                   </p>
-
-                  <div className="mt-6 mb-8 pb-6 border-b border-zinc-200">
-                    <div className="flex items-baseline gap-1">
-                      <span className="text-4xl font-black font-mono text-zinc-900">
-                        ₹{plan.price.toLocaleString("en-IN")}
-                      </span>
-                      <span className="text-xs font-mono text-zinc-500">
-                        / {plan.billingPeriod}
-                      </span>
-                    </div>
-                    <div className="mt-2 text-xs font-mono text-teal-800 flex items-center gap-1.5">
-                      <Zap className="w-3.5 h-3.5" />
-                      <span>
-                        {plan.id === "FREE"
-                          ? `${plan.aiCreditsPerMonth.toLocaleString()} one-time AI credits`
-                          : `${plan.aiCreditsPerMonth.toLocaleString()} AI credits / mo — granted upfront`}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Feature List */}
-                  <div className="space-y-3 mb-8">
-                    <span className="text-[11px] font-mono text-zinc-500 uppercase font-bold tracking-wider block">
-                      What&apos;s included:
-                    </span>
-                    <ul className="space-y-2.5">
-                      {plan.features.map((feature, i) => (
-                        <li key={i} className="flex items-start gap-2.5 text-xs text-zinc-700">
-                          <CheckCircle2 className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
-                          <span className="leading-tight">{feature}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                  <p className="mt-4 text-zinc-700">{plan.description}</p>
                 </div>
-
-                {/* Action Button */}
-                <button
-                  onClick={() => handleOpenCheckout(tierKey)}
-                  disabled={isCurrent}
-                  className={`w-full py-3.5 rounded-2xl font-semibold text-xs tracking-wide transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                    isCurrent
-                      ? "bg-zinc-100 text-zinc-500 cursor-default"
-                      : isHighlighted
-                      ? "bg-teal-700 hover:bg-teal-800 text-white shadow-lg shadow-teal-700/20"
-                      : "bg-zinc-100 hover:bg-zinc-200 text-zinc-800"
-                  }`}
-                >
-                  {isCurrent ? (
-                    <span>Your plan now</span>
-                  ) : tierKey === "FREE" ? (
-                    <span>Included with every account</span>
-                  ) : (
-                    <>
-                      <span>Choose {plan.name}</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
-              </div>
+                <div className="py-6">
+                  <PlanAction plan={plan} held={held} />
+                </div>
+                {ROWS.map((row) => (
+                  <div key={row} className="border-t border-zinc-200 py-4">
+                    <p className="text-sm text-zinc-600">{row}</p>
+                    <p className="mt-1 font-semibold">{facts[row]}</p>
+                  </div>
+                ))}
+              </section>
             );
           })}
         </div>
+        <p className="mt-5 text-sm text-zinc-600">
+          Pro costs {rupees(PRO_SAVES)} less than buying Builder {PLANS.PRO.accessMonths} times.
+        </p>
 
-        {/* Security & Isolation FAQ */}
-        <div className="max-w-3xl mx-auto space-y-6 pt-10 border-t border-zinc-200">
-          <div className="text-center space-y-2">
-            <h2 className="text-2xl font-bold font-serif text-zinc-900">
-              Common questions
-            </h2>
-            <p className="text-xs text-zinc-600">
-              How payments and plans work.
+        <section className="mt-20 grid gap-8 md:grid-cols-2 md:gap-16">
+          <h2 className="font-serif text-3xl leading-tight">In every plan, also the free one</h2>
+          <ul className="divide-y divide-zinc-200 border-y border-zinc-200">
+            {IN_EVERY_PLAN.map((item) => (
+              <li key={item} className="py-3.5">{item}</li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="mt-20 grid gap-8 md:grid-cols-2 md:gap-16">
+          <div>
+            <h2 className="font-serif text-3xl leading-tight">Practise the interview before it counts</h2>
+            <p className="mt-4 text-zinc-700">
+              Builder and Pro include practice interviews. Nova reads your finished product and asks{" "}
+              {QUESTIONS_PER_INTERVIEW} questions about the decisions you made. Then it tells you which answers are strong and
+              what an interviewer would still want to know.
             </p>
           </div>
+          <figure className="rounded-2xl border border-zinc-200 bg-white p-6">
+            <figcaption className="text-sm text-zinc-600">An example</figcaption>
+            <p className="mt-3 font-serif text-xl leading-snug">
+              You left chat out of the first version. How did you decide that?
+            </p>
+            <p className="mt-3 border-l-2 border-zinc-300 pl-4 text-zinc-700">Because it takes long to build.</p>
+            <p className="mt-3 text-sm text-amber-800">
+              <b className="font-semibold">Needs work.</b> That is one reason, but not why users can do without it. What did the
+              people you spoke to do instead of chatting?
+            </p>
+          </figure>
+        </section>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="p-5 rounded-2xl bg-white border border-zinc-200 shadow-sm space-y-2">
-              <h4 className="text-sm font-bold text-zinc-900 font-serif flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-teal-700" />
-                <span>Will I be charged again?</span>
-              </h4>
-              <p className="text-xs text-zinc-600 leading-relaxed">
-                No. You pay once and the plan stops on its end date. We email you a few days before.
-              </p>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-white border border-zinc-200 shadow-sm space-y-2">
-              <h4 className="text-sm font-bold text-zinc-900 font-serif flex items-center gap-2">
-                <Zap className="w-4 h-4 text-amber-600" />
-                <span>What happens when my plan ends?</span>
-              </h4>
-              <p className="text-xs text-zinc-600 leading-relaxed">
-                You go back to Free. Your projects and portfolio stay safe.
-              </p>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-white border border-zinc-200 shadow-sm space-y-2">
-              <h4 className="text-sm font-bold text-zinc-900 font-serif flex items-center gap-2">
-                <Lock className="w-4 h-4 text-teal-700" />
-                <span>Can I buy more time early?</span>
-              </h4>
-              <p className="text-xs text-zinc-600 leading-relaxed">
-                Yes. The new days are added to the days you have left, so you lose nothing.
-              </p>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-white border border-zinc-200 shadow-sm space-y-2">
-              <h4 className="text-sm font-bold text-zinc-900 font-serif flex items-center gap-2">
-                <HelpCircle className="w-4 h-4 text-zinc-500" />
-                <span>How do refunds work?</span>
-              </h4>
-              <p className="text-xs text-zinc-600 leading-relaxed">
-                Our <Link href="/refund-policy" className="underline text-teal-800">refund policy</Link> explains it. Refunded time is removed from your plan. Your work is not touched.
-              </p>
-            </div>
+        <section className="mt-20 grid gap-8 md:grid-cols-2 md:gap-16">
+          <h2 className="font-serif text-3xl leading-tight">Before you pay</h2>
+          <div className="border-t border-zinc-200">
+            {QUESTIONS.map(({ q, a }) => (
+              <details key={q} className="border-b border-zinc-200 py-4">
+                <summary className="cursor-pointer font-semibold">{q}</summary>
+                <p className="mt-2 text-zinc-700">{a}</p>
+              </details>
+            ))}
+            <p className="py-4 text-zinc-700">
+              Refunds: see our{" "}
+              <Link href="/refund-policy" className="font-semibold text-teal-800 underline underline-offset-4">
+                refund policy
+              </Link>
+              .
+            </p>
           </div>
-        </div>
+        </section>
       </main>
-
       <Footer />
     </div>
   );

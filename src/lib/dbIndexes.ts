@@ -47,6 +47,12 @@ export const JUSTIFIED_INDEXES: IndexDefinition[] = [
     reason: "One record per student and project with their work in every role.",
   },
   {
+    collection: "interview_practice",
+    spec: { userId: 1, createdAt: 1 },
+    options: { name: "idx_interview_practice_userId_createdAt", background: true },
+    reason: "Counts a student's practice interviews of the last 30 days and lists them.",
+  },
+  {
     collection: "nova_conversation_messages",
     spec: { userId: 1, problemId: 1, conversationId: 1, sequence: -1 },
     options: { name: "idx_nova_messages_project_conversation_created", background: true },

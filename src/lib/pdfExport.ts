@@ -6,6 +6,7 @@
  */
 
 import type { RoleStates } from "./roles/brief";
+import type { Interview } from "./interview";
 import { ROLES } from "./roles/guide";
 
 export interface ExportDataPayload {
@@ -19,6 +20,7 @@ export interface ExportDataPayload {
   completionsCount: number;
   completions: Record<string, unknown>[];
   roleWork?: Record<string, RoleStates>;
+  interviews?: Record<string, unknown>[];
 }
 
 export function sanitizeText(input: unknown): string {
@@ -366,6 +368,23 @@ export function generatePersonalDataPdf(data: ExportDataPayload): Buffer {
     }
   }
   if (projects.length === 0) doc.drawEmptyNotice("No role work yet.");
+
+  // Section 7: practice interviews with Nova
+  const interviews = (data.interviews ?? []) as unknown as Array<Interview & { problemId: string }>;
+  doc.drawSectionHeader(`7. Practice Interviews (${interviews.length})`);
+  for (const { problemId, number, questions, answers, notes } of interviews) {
+    for (const { id, text } of questions) {
+      (answers[id] || "-").match(/[\s\S]{1,1800}/g)!.forEach((part, index) => {
+        doc.drawCard([
+          { label: "Practice", value: `${problemId}, number ${number}` },
+          { label: "Question", value: index === 0 ? text : `${text} (continued)` },
+          { label: "Answer", value: part },
+          ...(index === 0 && notes?.[id] ? [{ label: "Nova's note", value: notes[id].text }] : []),
+        ]);
+      });
+    }
+  }
+  if (interviews.length === 0) doc.drawEmptyNotice("No practice interviews yet.");
 
   return doc.build();
 }

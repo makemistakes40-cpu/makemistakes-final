@@ -89,6 +89,22 @@ test("Nova knows the student's product and role, and is told never to write code
   assert.deepEqual(db.docs("nova_conversations")[0].activeClaims, []);
 });
 
+test("Nova knows what the student found out, and only that student's findings", async (t) => {
+  const calls = mockAi(t);
+  const db = seed();
+  await ask({ requestId: "before" });
+  assert.match(calls[0].messages[0].content, /hasn't written down what they found out/);
+  Object.assign(db.docs("user_journeys")[0].phases, {
+    discover: { answers: { who: "Ravi, who runs a repair shop" } },
+    research: { answers: { q4: "The other apps are too slow" } },
+  });
+  await ask({ requestId: "after" });
+  assert.match(calls[1].messages[0].content, /Ravi, who runs a repair shop/);
+  assert.match(calls[1].messages[0].content, /The other apps are too slow/);
+  await ask({ requestId: "other" }, "b@example.test");
+  assert.doesNotMatch(JSON.stringify(calls[2]), /Ravi|too slow/);
+});
+
 test("another student never sees or uses this student's project", async (t) => {
   const calls = mockAi(t);
   const db = seed();
@@ -170,7 +186,7 @@ test("when no AI service answers, the student gets help for the role and pays no
   const db = seed();
   const body = await (await ask({})).json();
   assert.equal(body.mode, "local");
-  assert.match(body.message, /didn't use any credits/);
+  assert.match(body.message, /doesn't count towards your plan/);
   assert.match(body.message, /Product Manager/);
   const [saved] = db.docs("nova_user_wallets");
   assert.deepEqual([saved.monthlyUsed, saved.reservedCredits, saved.reservedMonthlyCredits], [0, 0, 0]);

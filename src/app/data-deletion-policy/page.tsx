@@ -10,7 +10,7 @@ const sections = [
   {
     heading: "What is deleted",
     paragraphs: [
-      "Your profile, settings, projects, your work in every role, notes, activity, AI conversations, credit records, review results, help messages and sign-in details. Your public portfolio page stops working. If you had agreed to be shown to startups, they can no longer see you.",
+      "Your profile, settings, projects, your work in every role, practice interviews, notes, activity, AI conversations, credit records, review results, help messages and sign-in details. Your public portfolio page stops working. If you had agreed to be shown to startups, they can no longer see you.",
     ],
   },
   {

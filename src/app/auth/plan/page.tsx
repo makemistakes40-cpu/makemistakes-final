@@ -7,8 +7,10 @@ import {
   ArrowRight,
   Lock,
 } from "lucide-react";
-import { PLANS } from "@/lib/plans";
+import { PLANS, creditsToQuestions, planQuestions } from "@/lib/plans";
+import { ROLE_COUNT } from "@/lib/roles/guide";
 import { PERSONAL_DETAILS_PATH, syncUserOnboardingWithBackend } from "@/lib/onboardingStore";
+import LogoLoader from "@/components/ui/LogoLoader";
 
 function PlanContent() {
   const router = useRouter();
@@ -129,7 +131,7 @@ function PlanContent() {
       {/* Header */}
       <div className="space-y-2 text-left">
         <h2 className="font-serif text-2xl sm:text-3xl text-zinc-900 leading-tight">
-          Choose Your Builder Plan
+          Choose your plan
         </h2>
         <p className="text-xs sm:text-sm text-zinc-600 font-sans leading-relaxed">
           The free plan includes two problems. Builder and Pro open every problem.
@@ -139,25 +141,22 @@ function PlanContent() {
         <div className="p-3 bg-zinc-50 border border-zinc-200 rounded-xl flex items-center justify-between text-xs">
           <div className="space-y-0.5 min-w-0 pr-2">
             <span className="text-[10px] font-mono text-zinc-400 uppercase font-bold block">
-              Entitlement Bound To Account
+              Your account
             </span>
             <span className="font-mono text-zinc-900 font-bold truncate block">
               {email || "Authenticated Student"}
             </span>
           </div>
-          <span className="text-[10px] font-mono text-teal-700 bg-teal-100/60 px-2 py-0.5 rounded font-semibold shrink-0">
-            Internal ID Secured
-          </span>
         </div>
 
         {currentPlan?.isPaid && (
           <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between text-xs animate-in fade-in">
             <div>
               <span className="text-[10px] font-mono text-emerald-800 uppercase font-bold block">
-                Active Subscription: {currentPlan.plan}
+                Your plan now: {PLANS[currentPlan.plan as keyof typeof PLANS]?.name ?? currentPlan.plan}
               </span>
               <span className="text-zinc-600 font-sans">
-                {currentPlan.credits ?? 0} AI Credits available
+                About {creditsToQuestions(currentPlan.credits ?? 0)} questions to Nova left
               </span>
             </div>
             <button
@@ -187,7 +186,7 @@ function PlanContent() {
                 {PLANS.BUILDER.description}
               </p>
             </div>
-            <div className="text-right">
+            <div className="shrink-0 whitespace-nowrap pl-3 text-right">
               <span className="text-xl font-bold font-mono text-zinc-900">₹{PLANS.BUILDER.price.toLocaleString("en-IN")}</span>
               <span className="text-[10px] font-mono text-zinc-400"> / 30 days</span>
             </div>
@@ -220,16 +219,16 @@ function PlanContent() {
                   Pro
                 </h3>
                 <span className="text-[9px] font-mono font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded uppercase">
-                  Best value
+                  {PLANS.PRO.badge}
                 </span>
               </div>
               <p className="text-xs text-zinc-500 font-sans mt-0.5">
                 {PLANS.PRO.description}
               </p>
             </div>
-            <div className="text-right">
+            <div className="shrink-0 whitespace-nowrap pl-3 text-right">
               <span className="text-xl font-bold font-mono text-zinc-900">₹{PLANS.PRO.price.toLocaleString("en-IN")}</span>
-              <span className="text-[10px] font-mono text-zinc-400"> / 4 mo</span>
+              <span className="text-[10px] font-mono text-zinc-400"> / 4 months</span>
             </div>
           </div>
 
@@ -262,7 +261,7 @@ function PlanContent() {
             <ArrowRight className="w-3.5 h-3.5 text-zinc-400" />
           </button>
           <span className="text-[11px] text-zinc-400 font-sans block mt-1.5">
-            Two product problems, 16,000 AI credits and all seven steps.
+            Two problems, all {ROLE_COUNT} roles and about {planQuestions(PLANS.FREE)} questions to Nova.
           </span>
         </div>
       </div>
@@ -272,7 +271,7 @@ function PlanContent() {
 
 export default function PostLoginPlanPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs font-mono text-zinc-400">Loading plan options...</div>}>
+    <Suspense fallback={<LogoLoader label="Loading the plans…" />}>
       <PlanContent />
     </Suspense>
   );

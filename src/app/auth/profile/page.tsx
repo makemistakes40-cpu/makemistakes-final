@@ -17,6 +17,7 @@ import {
   personalStatusLabel,
   validatePersonalDetails,
 } from "@/lib/personalDetails";
+import LogoLoader from "@/components/ui/LogoLoader";
 
 const LOGIN_PATH = "/auth/student/login";
 const PLANS_PATH = "/auth/plan?returnTo=%2Fdashboard";
@@ -124,9 +125,7 @@ export default function PersonalDetailsPage() {
       </div>
 
       {loading ? (
-        <p role="status" className="py-10 text-center text-xs text-zinc-500 font-sans">
-          Loading your details...
-        </p>
+        <LogoLoader label="Loading your details…" className="py-10" />
       ) : (
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {formError && (

@@ -5,6 +5,7 @@ import AdminShell from "@/components/admin/AdminShell";
 import { AdminPagination, AdminStatePanel } from "@/components/admin/AdminWidgets";
 import { PASS_MARK, REVIEW_QUESTIONS } from "@/lib/talentRules";
 import type { Review } from "@/lib/talent";
+import LogoLoader from "@/components/ui/LogoLoader";
 
 type Row = Review & { email: string };
 type Recruiter = {
@@ -252,11 +253,11 @@ function Recruiters() {
   return (
     <div className="space-y-4 text-sm">
       <p className="max-w-prose text-zinc-600">
-        Approve a recruiter only after you checked that the company is real and funded. Approved recruiters see the
+        Approve a recruiter only after you checked that the company is real. Approved recruiters see the
         name, email and marks of students who agreed.
       </p>
       {error && <p role="alert" className="text-rose-700">{error}</p>}
-      {items === null && !error && <p className="text-zinc-600">Loading…</p>}
+      {items === null && !error && <LogoLoader label="Loading…" className="py-14" />}
       {items?.length === 0 && <p className="text-zinc-600">No recruiter has signed in yet.</p>}
       {items && items.length > 0 && (
         <ul className="divide-y divide-zinc-200 rounded-2xl border border-zinc-200 bg-white px-5">

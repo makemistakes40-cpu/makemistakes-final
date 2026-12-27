@@ -8,6 +8,7 @@ export const USER_DATA_COLLECTIONS = [
   "user_journeys",
   "problem_completions",
   "role_work",
+  "interview_practice",
   "build_workspaces",
   "build_workspace_files",
   "build_workspace_quotas",

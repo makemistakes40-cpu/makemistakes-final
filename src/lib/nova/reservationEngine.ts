@@ -211,7 +211,7 @@ export async function reserveCredits(
       reason: "INSUFFICIENT_CREDITS",
       availableDailyCredits: Math.max(0, availableDaily),
       message:
-        "You've used all your AI credits. You can keep building without Nova. To chat again, upgrade your plan or, on a paid plan, wait for your credits to renew.",
+        "You've used all the questions in your plan. You can still do the role work, because reviews are free. To ask more, choose a bigger plan or, on a paid plan, wait until your questions renew.",
     };
   }
 

@@ -5,7 +5,7 @@ Students and freshers learn how a product is made from start to finish, to land 
 ## How a project works
 
 1. Discover, 2. Research, 3. Design, 4. Plan: the student works out the product.
-5. Build: 14 roles in seven stages (`src/lib/roles/guide.ts`). Each role has one task, reviewed by Nova. Reviews are free; questions to Nova use credits.
+5. Build: 14 roles in seven stages (`src/lib/roles/guide.ts`). Each role has one task, reviewed by Nova. Reviews are free; questions to Nova use credits (shown to students as a number of questions, see `src/lib/plans.ts`).
 6. Product file: all accepted work on one page.
 7. Go live, optional: instructions for an AI building tool, and a check of the live link.
 

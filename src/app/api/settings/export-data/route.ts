@@ -41,13 +41,14 @@ export async function GET(req: Request) {
 
     const db = await getDb();
 
-    const [profileDoc, prefDoc, journeys, completions, workspaces, roleWork] = await Promise.all([
+    const [profileDoc, prefDoc, journeys, completions, workspaces, roleWork, interviews] = await Promise.all([
       db.collection("user_profiles").findOne(userFilter),
       db.collection("user_preferences").findOne(userFilter),
       db.collection("user_journeys").find(userFilter).toArray(),
       db.collection("problem_completions").find(userFilter).toArray(),
       db.collection("build_workspaces").find(userFilter).toArray(),
       loadRoleWork(db, authIdentifiers),
+      db.collection("interview_practice").find(userFilter).toArray(),
     ]);
 
     const exportData = {
@@ -61,6 +62,7 @@ export async function GET(req: Request) {
       completionsCount: completions.length,
       completions: completions.map(({ _id, ...c }) => c),
       roleWork: Object.fromEntries(roleWork),
+      interviews: interviews.map(({ _id, ...item }) => item),
       workspacesCount: workspaces.length,
       workspaces: workspaces.map(({ _id, ...w }) => w),
     };

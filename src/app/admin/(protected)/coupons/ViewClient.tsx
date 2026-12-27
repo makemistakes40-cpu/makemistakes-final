@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
 import { AdminStatCard, AdminStatusBadge } from "@/components/admin/AdminWidgets";
+import LogoLoader from "@/components/ui/LogoLoader";
 
 interface AdminCoupon {
   code: string;
@@ -328,9 +329,7 @@ export default function AdminCouponsClient() {
           {error ? (
             <div className="p-6 text-center font-mono text-xs text-rose-600">{error}</div>
           ) : loading ? (
-            <div className="flex items-center justify-center gap-2 p-8 font-mono text-xs text-zinc-500">
-              <Loader2 className="h-4 w-4 animate-spin" /> Loading coupons...
-            </div>
+            <LogoLoader label="Loading coupons…" className="py-10" />
           ) : coupons.length === 0 ? (
             <div className="p-8 text-center text-xs text-zinc-500">
               No coupons created yet. Use the form above to generate your first promo code.
