@@ -23,10 +23,10 @@ export default function Footer() {
           <div className="space-y-3 text-xs">
             <h4 className="font-bold text-zinc-900 uppercase font-mono tracking-wider">Platform</h4>
             <ul className="space-y-2">
-              <li><a href="#features" className="hover:text-zinc-900 transition-colors">Features</a></li>
-              <li><a href="#missions" className="hover:text-zinc-900 transition-colors">Missions</a></li>
-              <li><a href="#journey" className="hover:text-zinc-900 transition-colors">Student Journey</a></li>
-              <li><a href="#portfolio" className="hover:text-zinc-900 transition-colors">Proof of Work</a></li>
+              <li><Link href="/#how" className="hover:text-zinc-900 transition-colors">How it works</Link></li>
+              <li><Link href="/#problems" className="hover:text-zinc-900 transition-colors">Problems</Link></li>
+              <li><Link href="/#startups" className="hover:text-zinc-900 transition-colors">Startup path</Link></li>
+              <li><Link href="/#what-you-get" className="hover:text-zinc-900 transition-colors">What you get</Link></li>
             </ul>
           </div>
 

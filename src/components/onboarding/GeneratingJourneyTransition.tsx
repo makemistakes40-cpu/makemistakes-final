@@ -199,9 +199,9 @@ export default function GeneratingJourneyTransition({
       {/* ========================================================================= */}
       
       {/* Soft Ambient Radial Gradients */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,rgba(13,148,136,0.22),transparent_70%)] pointer-events-none" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,rgba(12,25,157,0.22),transparent_70%)] pointer-events-none" />
       <div className="absolute top-1/4 left-1/4 h-[500px] w-[500px] rounded-full bg-teal-500/10 blur-[120px] pointer-events-none animate-pulse" />
-      <div className="absolute bottom-1/4 right-1/4 h-[500px] w-[500px] rounded-full bg-emerald-500/10 blur-[120px] pointer-events-none animate-pulse" />
+      <div className="absolute bottom-1/4 right-1/4 h-[500px] w-[500px] rounded-full bg-teal-500/10 blur-[120px] pointer-events-none animate-pulse" />
       <div className="absolute top-1/2 right-1/3 h-[350px] w-[350px] rounded-full bg-cyan-500/10 blur-[100px] pointer-events-none" />
 
       {/* Modern Cyber Grid Mask Overlay */}
@@ -224,7 +224,7 @@ export default function GeneratingJourneyTransition({
               ease: "linear",
             }}
             style={{ width: p.size, height: p.size }}
-            className="absolute rounded-full bg-teal-400/60 shadow-[0_0_8px_rgba(45,212,191,0.8)]"
+            className="absolute rounded-full bg-teal-400/60 shadow-[0_0_8px_rgba(127,141,249,0.8)]"
           />
         ))}
       </div>
@@ -303,8 +303,8 @@ export default function GeneratingJourneyTransition({
               <span>Track: <strong className="text-white">{userProfile?.currentProduct || "AI Workspace Assistant"}</strong></span>
             </span>
 
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-800/80 border border-zinc-700/60 font-mono text-[11px] text-emerald-300">
-              <Brain className="h-3 w-3 text-emerald-400" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-800/80 border border-zinc-700/60 font-mono text-[11px] text-teal-300">
+              <Brain className="h-3 w-3 text-teal-400" />
               <span>Identity: <strong className="text-white">{userProfile?.whoAreYouRole || "Associate Product Engineer"}</strong></span>
             </span>
 
@@ -331,7 +331,7 @@ export default function GeneratingJourneyTransition({
           {/* Premium Progress Track */}
           <div className="h-3 w-full bg-zinc-950/80 rounded-full overflow-hidden border border-zinc-800 p-0.5 relative shadow-inner">
             <motion.div
-              className="h-full bg-gradient-to-r from-teal-500 via-emerald-400 to-cyan-400 rounded-full relative"
+              className="h-full bg-gradient-to-r from-teal-500 via-teal-400 to-teal-300 rounded-full relative"
               style={{ width: `${progressPercentage}%` }}
               transition={{ ease: "easeOut" }}
             >

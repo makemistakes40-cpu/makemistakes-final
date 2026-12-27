@@ -1,14 +1,12 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import BrandLogo from "@/components/ui/BrandLogo";
 import { Button } from "@/components/ui/Button";
 
 export default function Navbar() {
-  const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -21,13 +19,11 @@ export default function Navbar() {
   }, []);
 
   const navLinks = [
-    { name: "Features", href: "#features" },
-    { name: "Benefits", href: "#problem" },
-    { name: "Missions", href: "#missions" },
+    { name: "How it works", href: "/#how" },
+    { name: "What you get", href: "/#what-you-get" },
+    { name: "Problems", href: "/#problems" },
     { name: "Pricing", href: "/pricing" },
   ];
-  const getNavHref = (href: string) =>
-    href.startsWith("#") && pathname !== "/" ? `/${href}` : href;
 
   return (
     <header
@@ -50,7 +46,7 @@ export default function Navbar() {
               {navLinks.map((link) => (
                 <a
                   key={link.name}
-                  href={getNavHref(link.href)}
+                  href={link.href}
                   className="hover:text-zinc-900 transition-colors"
                 >
                   {link.name}
@@ -93,7 +89,7 @@ export default function Navbar() {
             {navLinks.map((link) => (
               <a
                 key={link.name}
-                href={getNavHref(link.href)}
+                href={link.href}
                 onClick={() => setMobileMenuOpen(false)}
                 className="px-3 py-2 text-base font-medium text-zinc-700 hover:text-zinc-900"
               >

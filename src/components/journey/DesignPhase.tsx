@@ -791,7 +791,7 @@ export default function DesignPhase({
 
         {/* Right 3D Wireframe / Design Graphic */}
         <div className="lg:col-span-5 flex items-center justify-end relative">
-          <div className="absolute inset-0 bg-gradient-to-tr from-teal-100/60 via-amber-100/40 to-emerald-100/50 rounded-full blur-3xl -z-10 transform scale-125" />
+          <div className="absolute inset-0 bg-gradient-to-tr from-teal-100/60 via-amber-100/40 to-teal-100/50 rounded-full blur-3xl -z-10 transform scale-125" />
 
           <div className="relative w-full max-w-xs aspect-square flex items-center justify-center">
             {/* Phone Wireframe Mockup */}
@@ -1322,7 +1322,7 @@ export default function DesignPhase({
 
           {/* Beginner AI Prompt Suggestion Box */}
           {isBeginner && (
-            <div className="bg-gradient-to-br from-amber-50/70 via-teal-50/40 to-emerald-50/40 border border-teal-200/90 rounded-2xl p-5 space-y-3.5 shadow-xs">
+            <div className="bg-gradient-to-br from-amber-50/70 via-teal-50/40 to-teal-50/40 border border-teal-200/90 rounded-2xl p-5 space-y-3.5 shadow-xs">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-teal-200/60 pb-3">
                 <div className="flex items-center gap-2.5">
                   <div className="h-8 w-8 rounded-xl bg-teal-800 text-white flex items-center justify-center shrink-0 shadow-xs">

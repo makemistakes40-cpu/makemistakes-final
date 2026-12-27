@@ -4,29 +4,29 @@ export type BrandLogoSize = "xs" | "sm" | "md" | "lg";
 
 const SIZE_CLASSES: Record<BrandLogoSize, { iconBox: string; px: number; title: string; subtitle: string; gap: string }> = {
   xs: {
-    iconBox: "h-6 w-[29px]",
-    px: 29,
+    iconBox: "h-6 w-[32px]",
+    px: 32,
     title: "text-sm",
     subtitle: "text-[9px]",
     gap: "gap-2",
   },
   sm: {
-    iconBox: "h-7 w-[34px]",
-    px: 34,
+    iconBox: "h-7 w-[37px]",
+    px: 37,
     title: "text-sm",
     subtitle: "text-[10px]",
     gap: "gap-2.5",
   },
   md: {
-    iconBox: "h-8 w-[39px]",
-    px: 39,
+    iconBox: "h-8 w-[42px]",
+    px: 42,
     title: "text-base",
     subtitle: "text-[10px]",
     gap: "gap-2.5",
   },
   lg: {
-    iconBox: "h-10 w-[49px]",
-    px: 49,
+    iconBox: "h-10 w-[53px]",
+    px: 53,
     title: "text-xl",
     subtitle: "text-[11px]",
     gap: "gap-3",
@@ -42,7 +42,7 @@ export interface BrandLogoProps {
   surface?: "light" | "dark";
   /** Optional custom wordmark text (defaults to "MakeMistakes"). */
   wordmark?: string;
-  /** When wordmark is "MakeMistakes", highlights "Mistakes" in teal-700 like the main marketing header/footer. */
+  /** When wordmark is "MakeMistakes", highlights "Mistakes" in the logo's blue (a lighter tint on dark surfaces). */
   wordmarkVariant?: "solid" | "split";
   /** Optional secondary line beneath the wordmark (e.g. "MakeMistakes OS v6.0" or "Admin OS"). */
   subtitle?: string;
@@ -54,7 +54,7 @@ export interface BrandLogoProps {
 
 /**
  * Reusable MakeMistakes brand mark and optional wordmark using the official transparent PNG asset.
- * Preserves the exact aspect ratio (1024x840) with object-contain and never distorts or rotates the symbol.
+ * Preserves the exact aspect ratio (1024x772) with object-contain and never distorts or rotates the symbol.
  */
 export default function BrandLogo({
   size = "md",
@@ -84,7 +84,7 @@ export default function BrandLogo({
             src="/assets/makemistakes-logo.png"
             alt="MakeMistakes logo"
             width={1024}
-            height={840}
+            height={772}
             decoding="async"
             className="h-full w-full object-contain"
           />
@@ -101,7 +101,7 @@ export default function BrandLogo({
             {wordmark === "MakeMistakes" && wordmarkVariant === "split" ? (
               <>
                 Make
-                <span className={surface === "dark" ? "text-teal-300" : "text-teal-700"}>
+                <span className={surface === "dark" ? "text-[#aab4ff]" : "brand-blue text-[#0c199d]"}>
                   Mistakes
                 </span>
               </>

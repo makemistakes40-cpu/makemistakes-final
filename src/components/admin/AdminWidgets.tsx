@@ -215,7 +215,7 @@ export function AdminTrendBars({
                 <span className="truncate font-mono text-[11px] text-zinc-500">{p.label}</span>
                 <div className="h-2.5 overflow-hidden rounded-full bg-zinc-100">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-teal-700 to-emerald-600"
+                    className="h-full rounded-full bg-gradient-to-r from-teal-700 to-teal-500"
                     style={{ width: `${pct}%` }}
                   />
                 </div>

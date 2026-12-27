@@ -122,7 +122,7 @@ function ProjectOverview({
   return (
     <section className="min-h-full overflow-y-auto bg-white px-6 py-8 sm:px-10">
       <div className="mx-auto max-w-4xl">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-700">BuildOS · Project overview</p>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-teal-700">BuildOS · Project overview</p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl">{productName}</h1>
         <p className="mt-2 max-w-3xl text-[13px] leading-6 text-zinc-600">
           This workspace is initialized from the saved plan for {problemId}. Review the project brief and start with the first eligible mission.
@@ -163,7 +163,7 @@ function ProjectOverview({
           <ol className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {phaseSummary.map((phase, index) => (
               <li key={phase.id} className="flex items-start gap-2 border-b border-zinc-100 py-2 text-[12px]">
-                <span className="font-mono text-emerald-700">{String(index + 1).padStart(2, "0")}</span>
+                <span className="font-mono text-teal-700">{String(index + 1).padStart(2, "0")}</span>
                 <span className="flex-1 text-zinc-700">{phase.name}</span>
                 <span className="text-zinc-500">{phase.count} {phase.count === 1 ? "mission" : "missions"}</span>
               </li>
@@ -171,13 +171,13 @@ function ProjectOverview({
           </ol>
         </section>
 
-        <section className="mt-7 rounded-lg border border-emerald-200 bg-emerald-50/60 p-4">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-800">First mission · {firstMission.title}</p>
+        <section className="mt-7 rounded-lg border border-teal-200 bg-teal-50/60 p-4">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-800">First mission · {firstMission.title}</p>
           <p className="mt-2 text-[12px] leading-5 text-zinc-700">{firstMission.technicalObjective || firstMission.explanation}</p>
           <p className="mt-2 text-[11px] leading-5 text-zinc-600">
             Use the BuildOS editor or your preferred IDE to do the work, then submit the mission evidence here. Nova reviews submissions; submitting evidence does not itself approve or complete a mission.
           </p>
-          <button type="button" onClick={onOpenMission} className="mt-3 rounded-md bg-emerald-700 px-3.5 py-2 text-[11px] font-semibold text-white hover:bg-emerald-800">
+          <button type="button" onClick={onOpenMission} className="mt-3 rounded-md bg-teal-700 px-3.5 py-2 text-[11px] font-semibold text-white hover:bg-teal-800">
             Open first mission
           </button>
         </section>
@@ -548,14 +548,14 @@ function PanelResizeHandle({
         const direction = key === positiveKey ? 1 : -1;
         onResizeBy(direction * 24 * (reverseKeyboard ? -1 : 1));
       }}
-      className={`group relative z-10 shrink-0 touch-none outline-none focus-visible:bg-emerald-500/30 ${
+      className={`group relative z-10 shrink-0 touch-none outline-none focus-visible:bg-teal-500/30 ${
         vertical ? "w-1.5 cursor-col-resize" : "h-1.5 cursor-row-resize"
       }`}
       style={{ touchAction: "none" }}
     >
       <span
         aria-hidden="true"
-        className={`absolute rounded-full bg-[#39433C] transition-colors group-hover:bg-emerald-500 group-focus-visible:bg-emerald-400 ${
+        className={`absolute rounded-full bg-[#3A3F52] transition-colors group-hover:bg-teal-500 group-focus-visible:bg-teal-400 ${
           vertical ? "inset-y-0 left-[2px] w-[2px]" : "inset-x-0 top-[2px] h-[2px]"
         }`}
       />
@@ -2058,7 +2058,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
               href="/dashboard"
               aria-label="Go to Dashboard"
               title="Go to Dashboard"
-              className="inline-flex shrink-0 items-center gap-1 rounded border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 transition-colors hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800"
+              className="inline-flex shrink-0 items-center gap-1 rounded border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 transition-colors hover:border-teal-500 hover:bg-teal-50 hover:text-teal-800"
             >
               Go to Dashboard
             </Link>
@@ -2096,7 +2096,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                 }
                 className={`inline-flex items-center gap-1.5 rounded px-2 py-1.5 text-[11px] font-medium transition-colors sm:px-2.5 ${
                   allMissionsCompleted
-                    ? "border border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+                    ? "border border-teal-600 bg-teal-600 text-white hover:bg-teal-700 cursor-pointer"
                     : "border border-zinc-200 bg-zinc-100 text-zinc-400 cursor-not-allowed"
                 }`}
               >
@@ -2192,7 +2192,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                   aria-selected={explorerTab === "roadmap"}
                   onClick={() => setExplorerTab("roadmap")}
                   className={`rounded-md px-3 py-1.5 text-[11px] font-medium transition-colors ${
-                    explorerTab === "roadmap" ? "bg-emerald-50 text-emerald-800" : "text-zinc-500 hover:bg-zinc-50 hover:text-zinc-800"
+                    explorerTab === "roadmap" ? "bg-teal-50 text-teal-800" : "text-zinc-500 hover:bg-zinc-50 hover:text-zinc-800"
                   }`}
                 >
                   Roadmap
@@ -2212,13 +2212,13 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                 />
               ) : (
                 <>
-                  <div className="flex shrink-0 items-center justify-between border-b border-[#252D27] px-3 py-2">
+                  <div className="flex shrink-0 items-center justify-between border-b border-[#252A3D] px-3 py-2">
                     <span className="text-[10px] font-medium text-zinc-500">Workspace files</span>
                     <div className="flex items-center gap-1">
-                      <button type="button" onClick={createFile} aria-label="Create file" title="New file" className="rounded p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-emerald-300">
+                      <button type="button" onClick={createFile} aria-label="Create file" title="New file" className="rounded p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-teal-300">
                         <FilePlus className="h-3.5 w-3.5" />
                       </button>
-                      <button type="button" onClick={createFolder} aria-label="Create folder" title="New folder" className="rounded p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-emerald-300">
+                      <button type="button" onClick={createFolder} aria-label="Create folder" title="New folder" className="rounded p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-teal-300">
                         <FolderPlus className="h-3.5 w-3.5" />
                       </button>
                       <button type="button" onClick={renameFile} aria-label="Rename active file" title="Rename active file" className="rounded p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-amber-300">
@@ -2271,7 +2271,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                 <button type="button" onClick={() => { setExplorerTab("roadmap"); setMobileNovaPanelOpen(false); setMobileExplorerOpen(true); }} className="rounded-md border border-zinc-200 px-2.5 py-1.5 text-[10px] font-medium text-zinc-700 hover:bg-zinc-50">
                   Roadmap
                 </button>
-                <button type="button" onClick={() => { setMobileExplorerOpen(false); setMobileNovaPanelOpen(true); }} className="ml-auto rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[10px] font-medium text-emerald-800">
+                <button type="button" onClick={() => { setMobileExplorerOpen(false); setMobileNovaPanelOpen(true); }} className="ml-auto rounded-md border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-[10px] font-medium text-teal-800">
                   Nova
                 </button>
               </nav>
@@ -2297,7 +2297,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                     type="button"
                     onClick={() => void saveFile()}
                     disabled={!dirty}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-emerald-500 px-3 py-1.5 text-[10px] font-semibold text-zinc-950 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-teal-700 px-3 py-1.5 text-[10px] font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Save className="h-3 w-3" />
                     Save
@@ -2311,7 +2311,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                   }}
                   spellCheck={false}
                   aria-label={`Project file editor: ${activePath}`}
-                  className="min-h-0 flex-1 resize-none bg-white p-5 font-mono text-[12px] leading-6 text-zinc-800 outline-none selection:bg-emerald-100 sm:p-7"
+                  className="min-h-0 flex-1 resize-none bg-white p-5 font-mono text-[12px] leading-6 text-zinc-800 outline-none selection:bg-teal-100 sm:p-7"
                   placeholder="Select a project file to view or edit it."
                 />
               </div>
@@ -2375,7 +2375,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                   <button
                     type="button"
                     onClick={() => void retryProjectInitialization()}
-                    className="rounded-md bg-emerald-700 px-4 py-2 text-[12px] font-semibold text-white hover:bg-emerald-800"
+                    className="rounded-md bg-teal-700 px-4 py-2 text-[12px] font-semibold text-white hover:bg-teal-800"
                   >
                     Retry project initialization
                   </button>
@@ -2383,17 +2383,17 @@ export default function BuildOS({ problemId, productName: propName, problemData,
               </section>
             ) : (
               <section className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-12 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50">
-                  <Sparkles className="h-5 w-5 text-emerald-700" />
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-teal-200 bg-teal-50">
+                  <Sparkles className="h-5 w-5 text-teal-700" />
                 </div>
-                <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-700">Mission workspace</p>
+                <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.16em] text-teal-700">Mission workspace</p>
                 <h1 className="mt-2 max-w-md text-xl font-semibold tracking-tight text-zinc-900">
                   Preparing your project workspace
                 </h1>
                 <p className="mt-2 max-w-md text-[13px] leading-6 text-zinc-600">
                   Nova is loading the saved project context and implementation plan for this workspace.
                 </p>
-                <Loader2 className="mt-4 h-5 w-5 animate-spin text-emerald-700" />
+                <Loader2 className="mt-4 h-5 w-5 animate-spin text-teal-700" />
               </section>
             )}
           </main>
@@ -2421,8 +2421,8 @@ export default function BuildOS({ problemId, productName: propName, problemData,
             >
               <header className="flex h-[54px] shrink-0 items-center justify-between border-b border-zinc-200 px-4">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50">
-                    <Sparkles className="h-3.5 w-3.5 text-emerald-700" />
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-50">
+                    <Sparkles className="h-3.5 w-3.5 text-teal-700" />
                   </span>
                   <div>
                     <h2 className="text-[13px] font-semibold text-zinc-900">Nova</h2>
@@ -2447,8 +2447,8 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                 )}
               </div>
 
-              <div className="shrink-0 border-b border-zinc-200 bg-emerald-50/60 px-4 py-3">
-                <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-emerald-700">Selected mission</p>
+              <div className="shrink-0 border-b border-zinc-200 bg-teal-50/60 px-4 py-3">
+                <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-teal-700">Selected mission</p>
                 {planInitializationState === "ready" && currentImplementationStep ? (
                   <>
                     <p className="mt-1.5 line-clamp-2 text-[11px] font-medium leading-5 text-zinc-900">{currentImplementationStep.title}</p>
@@ -2470,9 +2470,9 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                 <div className="shrink-0 border-b border-zinc-200 px-3 py-2.5">
                   <p className="mb-1.5 px-1 text-[9px] font-medium uppercase tracking-wide text-zinc-500">Ask about this mission</p>
                   <div className="flex flex-wrap gap-1.5">
-                    <button type="button" onClick={() => askNovaAboutStep(currentImplementationStep, "explain")} className="rounded-full border border-zinc-200 bg-white px-2.5 py-1.5 text-[9px] text-zinc-700 hover:border-emerald-300 hover:text-emerald-800">Explain it</button>
-                    <button type="button" onClick={() => askNovaAboutStep(currentImplementationStep, "next_actions")} className="rounded-full border border-zinc-200 bg-white px-2.5 py-1.5 text-[9px] text-zinc-700 hover:border-emerald-300 hover:text-emerald-800">Next actions</button>
-                    <button type="button" onClick={() => askNovaAboutStep(currentImplementationStep, "criteria")} className="rounded-full border border-zinc-200 bg-white px-2.5 py-1.5 text-[9px] text-zinc-700 hover:border-emerald-300 hover:text-emerald-800">Review criteria</button>
+                    <button type="button" onClick={() => askNovaAboutStep(currentImplementationStep, "explain")} className="rounded-full border border-zinc-200 bg-white px-2.5 py-1.5 text-[9px] text-zinc-700 hover:border-teal-300 hover:text-teal-800">Explain it</button>
+                    <button type="button" onClick={() => askNovaAboutStep(currentImplementationStep, "next_actions")} className="rounded-full border border-zinc-200 bg-white px-2.5 py-1.5 text-[9px] text-zinc-700 hover:border-teal-300 hover:text-teal-800">Next actions</button>
+                    <button type="button" onClick={() => askNovaAboutStep(currentImplementationStep, "criteria")} className="rounded-full border border-zinc-200 bg-white px-2.5 py-1.5 text-[9px] text-zinc-700 hover:border-teal-300 hover:text-teal-800">Review criteria</button>
                   </div>
                 </div>
               )}
@@ -2507,7 +2507,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                     <div key={index} className={`flex flex-col gap-2 ${message.role === "user" ? "items-end" : "items-stretch"}`}>
                       <div className={`max-w-full rounded-xl px-3 py-2.5 text-[11px] leading-5 ${
                         message.role === "user"
-                          ? "ml-8 border border-emerald-200 bg-emerald-50 text-emerald-950"
+                          ? "ml-8 border border-teal-200 bg-teal-50 text-teal-950"
                           : "border border-zinc-200 bg-zinc-50 text-zinc-800"
                       }`}>
                         <NovaMessageContent content={message.content} omitCodeBlocks={proposals.length > 0} />
@@ -2552,7 +2552,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                 })}
                 {novaLoading && (
                   <div className="flex items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-[11px] text-zinc-600">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-teal-400" />
                     Nova is thinking…
                   </div>
                 )}
@@ -2583,7 +2583,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                         ? "Resolve project initialization above to chat with Nova"
                         : "Ask Nova about your product…"
                     }
-                    className="max-h-28 min-h-10 flex-1 resize-y overflow-y-auto rounded-lg border border-zinc-300 bg-white px-3 py-2 text-[11px] leading-5 text-zinc-800 outline-none placeholder:text-zinc-400 focus:border-emerald-500 disabled:opacity-50"
+                    className="max-h-28 min-h-10 flex-1 resize-y overflow-y-auto rounded-lg border border-zinc-300 bg-white px-3 py-2 text-[11px] leading-5 text-zinc-800 outline-none placeholder:text-zinc-400 focus:border-teal-500 disabled:opacity-50"
                   />
                   <button
                     type="submit"
@@ -2597,7 +2597,7 @@ export default function BuildOS({ problemId, productName: propName, problemData,
                             ? "Nova is responding"
                             : "Send message"
                     }
-                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-600 text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {novaLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                   </button>

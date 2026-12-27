@@ -27,14 +27,14 @@ export function NovaImplementationPlanCard({
   plan: NovaImplementationPlan;
 }) {
   return (
-    <section className="overflow-hidden rounded-md border border-emerald-900/70 bg-[#0E1510]" aria-label="Feature implementation plan">
-      <header className="border-b border-emerald-950/80 px-3 py-2">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-300">Feature implementation plan</p>
+    <section className="overflow-hidden rounded-md border border-teal-900/70 bg-[#0D1020]" aria-label="Feature implementation plan">
+      <header className="border-b border-teal-950/80 px-3 py-2">
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-teal-300">Feature implementation plan</p>
         <p className="mt-1 text-[12px] font-medium text-zinc-100">{plan.objective}</p>
         {plan.expectedOutcome && <p className="mt-1 text-[11px] text-zinc-400">Expected: {plan.expectedOutcome}</p>}
       </header>
       {(plan.existingFindings.length > 0 || plan.risks.length > 0) && (
-        <div className="grid gap-2 border-b border-[#252D27] px-3 py-2 text-[10px] text-zinc-400 sm:grid-cols-2">
+        <div className="grid gap-2 border-b border-[#252A3D] px-3 py-2 text-[10px] text-zinc-400 sm:grid-cols-2">
           {plan.existingFindings.length > 0 && (
             <div>
               <p className="font-semibold text-zinc-300">Existing implementation</p>
@@ -49,12 +49,12 @@ export function NovaImplementationPlanCard({
           )}
         </div>
       )}
-      <ol className="divide-y divide-[#252D27]">
+      <ol className="divide-y divide-[#252A3D]">
         {plan.steps.map((step, index) => (
-          <li key={step.id} className={`px-3 py-2.5 ${plan.currentStepId === step.id ? "bg-[#142019]" : ""}`}>
+          <li key={step.id} className={`px-3 py-2.5 ${plan.currentStepId === step.id ? "bg-[#141A36]" : ""}`}>
             <div className="flex items-start justify-between gap-2">
               <p className="text-[11px] font-semibold text-zinc-100">{index + 1}. {step.title}</p>
-              <span className="shrink-0 rounded bg-[#222820] px-1.5 py-0.5 text-[9px] font-medium text-emerald-200">
+              <span className="shrink-0 rounded bg-[#20263F] px-1.5 py-0.5 text-[9px] font-medium text-teal-200">
                 {IMPLEMENTATION_STATUS_LABELS[step.status] || "Planned"}
               </span>
             </div>
@@ -62,7 +62,7 @@ export function NovaImplementationPlanCard({
             {step.technicalObjective && <p className="mt-1 text-[10px] text-zinc-300"><span className="font-semibold">Objective:</span> {step.technicalObjective}</p>}
             {step.relevantFiles.length > 0 && (
               <div className="mt-1 flex flex-wrap gap-1">
-                {step.relevantFiles.map((file) => <code key={file} className="rounded bg-black/30 px-1.5 py-0.5 font-mono text-[9px] text-emerald-200">{file}</code>)}
+                {step.relevantFiles.map((file) => <code key={file} className="rounded bg-black/30 px-1.5 py-0.5 font-mono text-[9px] text-teal-200">{file}</code>)}
               </div>
             )}
             {step.acceptanceCriteria.length > 0 && (
@@ -102,7 +102,7 @@ export function NovaModeSelector({
   const activeMode = MODES.find((mode) => mode.id === value) || MODES[2];
 
   return (
-    <div className="border-b border-[#252D27] bg-[#101310]">
+    <div className="border-b border-[#252A3D] bg-[#10121A]">
       <div className="grid grid-cols-4 gap-1 px-2 pt-2" role="group" aria-label="Nova mode">
         {MODES.map((mode) => (
           <button
@@ -113,8 +113,8 @@ export function NovaModeSelector({
             onClick={() => onChange(mode.id)}
             className={`rounded px-1 py-1.5 text-[10px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
               value === mode.id
-                ? "bg-[#1B241D] text-[#86EFAC] ring-1 ring-inset ring-[#31543A]"
-                : "text-[#9CA3AF] hover:bg-[#191E1A] hover:text-[#F3F4F6]"
+                ? "bg-[#1A2040] text-[#A9B3FF] ring-1 ring-inset ring-[#37448F]"
+                : "text-[#9CA3AF] hover:bg-[#191C2A] hover:text-[#F3F4F6]"
             }`}
           >
             {mode.label}
@@ -168,7 +168,7 @@ export function CodeProposal({
   };
 
   return (
-    <section className="overflow-hidden rounded-md border border-emerald-200 bg-white" aria-label={`Code proposal for ${filePath}`}>
+    <section className="overflow-hidden rounded-md border border-teal-200 bg-white" aria-label={`Code proposal for ${filePath}`}>
       <header className="flex items-center justify-between gap-2 border-b border-zinc-200 px-3 py-2">
         <div className="min-w-0">
           <p className="truncate font-mono text-[11px] font-semibold text-zinc-800">{filePath}</p>
@@ -186,7 +186,7 @@ export function CodeProposal({
           <button
             type="button"
             onClick={() => void copyProposal()}
-            className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-[10px] text-[#9CA3AF] hover:bg-[#1B211D] hover:text-[#F3F4F6]"
+            className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-[10px] text-[#9CA3AF] hover:bg-[#1B1F30] hover:text-[#F3F4F6]"
             aria-label={copied ? `Copied ${filePath}` : `Copy ${filePath}`}
           >
             {copied ? <Check className="h-3 w-3 text-[#86EFAC]" /> : <Copy className="h-3 w-3" />}
@@ -251,7 +251,7 @@ export function CodeProposal({
               type="button"
               onClick={onApply}
               disabled={applying || baseContent === undefined || Boolean(baseError)}
-              className="inline-flex items-center gap-1.5 rounded bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded bg-teal-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {applying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
               {applying ? "Applying…" : "Apply changes"}
@@ -367,7 +367,7 @@ export function NovaImplementationRoadmap({
             const completedIndices = new Set(completedTasksByStep?.[step.id] || []);
             const statusStyles: Record<typeof status, string> = {
               completed: "text-emerald-700",
-              current: "text-emerald-800",
+              current: "text-teal-800",
               upcoming: "text-zinc-500",
               blocked: "text-amber-700",
             };
@@ -377,7 +377,7 @@ export function NovaImplementationRoadmap({
                 <div
                   className={`flex items-start gap-1 rounded-md transition-colors ${
                     isSelected
-                      ? "bg-emerald-50 text-zinc-900 ring-1 ring-inset ring-emerald-200"
+                      ? "bg-teal-50 text-zinc-900 ring-1 ring-inset ring-teal-200"
                       : "text-zinc-700 hover:bg-zinc-50"
                   }`}
                 >
@@ -391,7 +391,7 @@ export function NovaImplementationRoadmap({
                       status === "completed"
                         ? "border-emerald-600 bg-emerald-600 text-white"
                         : status === "current"
-                        ? "border-emerald-600 text-emerald-700"
+                        ? "border-teal-600 text-teal-700"
                         : status === "blocked"
                         ? "border-amber-500 text-amber-700"
                         : "border-zinc-300 text-zinc-500"
@@ -399,7 +399,7 @@ export function NovaImplementationRoadmap({
                       {status === "completed" ? <Check className="h-2.5 w-2.5" /> : status === "blocked" ? "!" : index + 1}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className={`block text-[11px] font-medium leading-snug ${isSelected ? "text-emerald-900" : "text-zinc-800"}`}>
+                      <span className={`block text-[11px] font-medium leading-snug ${isSelected ? "text-teal-900" : "text-zinc-800"}`}>
                         {step.title}
                       </span>
                       <span className={`mt-1 block text-[9px] ${statusStyles[status]}`}>
@@ -432,7 +432,7 @@ export function NovaImplementationRoadmap({
                           <button
                             type="button"
                             onClick={() => (onSelectTask ? onSelectTask(step, taskIdx) : onSelectStep(step))}
-                            className="flex w-full items-start gap-2 rounded px-1.5 py-1 text-left text-[10px] leading-snug text-zinc-600 transition-colors hover:bg-emerald-50/70 hover:text-emerald-900"
+                            className="flex w-full items-start gap-2 rounded px-1.5 py-1 text-left text-[10px] leading-snug text-zinc-600 transition-colors hover:bg-teal-50/70 hover:text-teal-900"
                           >
                             <span
                               className={`mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border text-[8px] font-bold ${

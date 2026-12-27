@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { getActiveSession } from "@/lib/session";
+import BrandLogo from "@/components/ui/BrandLogo";
 import { Mission, FilterState, Category } from "@/components/missions/types";
 import { ALL_MISSIONS } from "@/components/missions/sampleMissions";
 
@@ -201,10 +202,7 @@ export default function MissionCatalogPage() {
           
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2.5 text-zinc-100 font-bold no-underline group px-1">
-            <div className="h-8 w-8 rounded-xl bg-amber-500 flex items-center justify-center text-zinc-950 font-black text-sm font-mono shadow-md shadow-amber-500/20 group-hover:scale-105 transition-transform">
-              M
-            </div>
-            <span className="font-display text-lg tracking-tight">MakeMistakes</span>
+            <BrandLogo size="xs" surface="dark" titleClassName="text-lg" />
           </Link>
 
           {/* Navigation Links */}

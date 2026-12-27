@@ -244,7 +244,7 @@ export default function DiscoverPhase({
         {/* Right Column (40% width) - Large Floating 3D Graphic */}
         <div className="lg:col-span-5 flex items-center justify-end relative">
           {/* Soft Radial Ambient Glow */}
-          <div className="absolute inset-0 bg-gradient-to-tr from-teal-100/50 via-amber-100/40 to-emerald-100/50 rounded-full blur-3xl -z-10 transform scale-125" />
+          <div className="absolute inset-0 bg-gradient-to-tr from-teal-100/50 via-amber-100/40 to-teal-100/50 rounded-full blur-3xl -z-10 transform scale-125" />
 
           {/* Floating Composition */}
           <div className="relative w-full max-w-sm aspect-square flex items-center justify-center">
@@ -272,7 +272,7 @@ export default function DiscoverPhase({
                 <div className="absolute -top-4 -right-2 z-20 bg-gradient-to-r from-amber-400 to-rose-400 w-16 h-9 rounded-full shadow-lg border border-white/50 flex items-center justify-center transform rotate-45 animate-bounce">
                   <div className="w-1/2 h-full border-r border-white/40" />
                 </div>
-                <div className="absolute bottom-6 -right-4 z-20 bg-gradient-to-r from-emerald-400 to-teal-400 w-12 h-7 rounded-full shadow-md border border-white/50 transform -rotate-12">
+                <div className="absolute bottom-6 -right-4 z-20 bg-gradient-to-r from-teal-300 to-teal-400 w-12 h-7 rounded-full shadow-md border border-white/50 transform -rotate-12">
                   <div className="w-1/2 h-full border-r border-white/40" />
                 </div>
 
