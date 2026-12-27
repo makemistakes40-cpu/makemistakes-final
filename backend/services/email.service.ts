@@ -85,6 +85,31 @@ export class EmailService {
       redirectUrl,
     });
 
+    return this.deliver(email, {
+      subject,
+      html,
+      text: `Your MakeMistakes verification code is: ${otp}\n\nClick the link below to verify your account:\n${redirectUrl}\n\nThis code expires in 10 minutes. If you did not request this code, please ignore this email.`,
+    });
+  }
+
+  /**
+   * Sends the code for setting a new password. It carries no link, so the code
+   * only works for someone who already has the reset page open.
+   */
+  public static async sendPasswordResetCode(
+    email: string,
+    code: string
+  ): Promise<{ success: boolean; previewUrl?: string }> {
+    return this.deliver(email, EmailTemplates.getPasswordResetTemplate({ code }));
+  }
+
+  /**
+   * Delivers one message, trying every configured provider in turn.
+   */
+  private static async deliver(
+    email: string,
+    { subject, html, text }: { subject: string; html: string; text: string }
+  ): Promise<{ success: boolean; previewUrl?: string }> {
     const smtpAccounts = this.getSmtpAccounts();
 
     // Aggregated provider failures for server-side diagnostics. Never exposed to
@@ -131,7 +156,6 @@ export class EmailService {
             socketTimeout: 10000,
           });
 
-          const textContent = `Your MakeMistakes verification code is: ${otp}\n\nClick the link below to verify your account:\n${redirectUrl}\n\nThis code expires in 10 minutes. If you did not request this code, please ignore this email.`;
           const fromAddress = selectedAccount.isPrimary
             ? process.env.SMTP_FROM || `"MakeMistakes Team" <${selectedAccount.user}>`
             : `"MakeMistakes Team" <${selectedAccount.user}>`;
@@ -141,7 +165,7 @@ export class EmailService {
             replyTo: process.env.REPLY_TO || "support@makemistakes.in",
             to: email,
             subject,
-            text: textContent,
+            text,
             html,
           });
 

@@ -21,7 +21,7 @@ import {
   Circle,
   Package2,
 } from "lucide-react";
-import { getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
+import { PERSONAL_DETAILS_PATH, getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
 import DashboardSidebarLogo from "@/components/dashboard/DashboardSidebarLogo";
 import { getJourneyUserId } from "@/lib/journeyUser";
 import {
@@ -52,7 +52,7 @@ export default function JourneyRoadmapPage() {
       const access = await resolveDashboardAccess();
       if (cancelled) return;
       if (!access.allowed) {
-        router.push("/onboarding");
+        router.push(PERSONAL_DETAILS_PATH);
         return;
       }
       const p = getOrInitJourneyProgress(product);

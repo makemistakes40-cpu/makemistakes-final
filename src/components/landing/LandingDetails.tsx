@@ -42,7 +42,7 @@ const QUESTIONS = [
   },
   {
     q: "Can I choose my problem on the free plan?",
-    a: "Not yet. Every free account gets the same two problems: freelancer payments and small-business invoices. Paid plans open the full list, and advanced problems unlock as you finish easier ones.",
+    a: "Not yet. Every free account gets the same two problems: freelancer payments and small-business invoices. Paid plans open every problem from the start.",
   },
   {
     q: "Where does my code go?",

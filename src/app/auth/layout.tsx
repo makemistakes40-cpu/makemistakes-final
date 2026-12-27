@@ -2,8 +2,8 @@ import React from "react";
 import AuthLayoutShell from "@/components/auth/AuthLayoutShell";
 
 export const metadata = {
-  title: "MakeMistakes — Create Your Developer Identity",
-  description: "Sign in or create your MakeMistakes developer account to begin Mission Zero.",
+  title: "MakeMistakes — Sign in or create an account",
+  description: "Sign in or create your MakeMistakes account.",
 };
 
 export default function AuthLayout({

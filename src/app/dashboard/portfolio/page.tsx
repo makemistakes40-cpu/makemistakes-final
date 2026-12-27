@@ -24,7 +24,7 @@ import {
   Activity,
   Code2,
 } from "lucide-react";
-import { getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
+import { PERSONAL_DETAILS_PATH, getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
 import BrandLogo from "@/components/ui/BrandLogo";
 import DashboardSidebarLogo from "@/components/dashboard/DashboardSidebarLogo";
 import { getJourneyUserId } from "@/lib/journeyUser";
@@ -147,7 +147,7 @@ export default function PortfolioPage() {
       const access = await resolveDashboardAccess();
       if (cancelled) return;
       if (!access.allowed) {
-        router.push("/onboarding");
+        router.push(PERSONAL_DETAILS_PATH);
         return;
       }
       fetchPortfolioData();

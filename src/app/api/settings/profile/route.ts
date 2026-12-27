@@ -2,17 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/mongodb";
 import { getAuthSession } from "@/lib/authSession";
 import { applyNoStoreHeaders } from "@/lib/cacheHeaders";
-
-// Canonical contact-number field on the user profile. Accepts common Indian
-// mobile formats and normalizes them to a consistent 10-digit form for storage.
-function normalizeIndianMobile(value: unknown): string {
-  const cleaned = String(value ?? "").replace(/[\s\-()]/g, "");
-  let n = cleaned;
-  if (n.startsWith("+91")) n = n.slice(3);
-  else if (n.startsWith("91") && n.length === 12) n = n.slice(2);
-  else if (n.startsWith("0") && n.length === 11) n = n.slice(1);
-  return /^[6-9]\d{9}$/.test(n) ? n : "";
-}
+import { normalizeIndianMobile } from "@/lib/personalDetails";
 
 export async function GET(req: Request) {
   try {

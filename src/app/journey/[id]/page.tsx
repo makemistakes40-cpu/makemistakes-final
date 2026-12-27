@@ -13,7 +13,7 @@ import {
   Lock,
 } from "lucide-react";
 import BrandLogo from "@/components/ui/BrandLogo";
-import { getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
+import { PERSONAL_DETAILS_PATH, getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
 import { getJourneyUserId } from "@/lib/journeyUser";
 import { clearProblemJourneyData } from "@/lib/productJourney/journeyStore";
 import type { ProblemData } from "@/lib/problemContent";
@@ -88,7 +88,7 @@ export default function GenericProblemJourneyPage() {
       const access = await resolveDashboardAccess();
       if (cancelled) return;
       if (!access.allowed) {
-        router.push("/onboarding");
+        router.push(PERSONAL_DETAILS_PATH);
       }
     })();
     return () => {

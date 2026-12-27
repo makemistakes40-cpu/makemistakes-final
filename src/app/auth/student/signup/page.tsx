@@ -3,8 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { User, Mail, Lock, ShieldCheck, ArrowRight, CheckCircle2, Sparkles, Rocket, Shield, AlertCircle } from "lucide-react";
-import confetti from "canvas-confetti";
+import { User, Mail, Lock, ShieldCheck, ArrowRight, AlertCircle } from "lucide-react";
 import AuthInput from "@/components/auth/AuthInput";
 import PasswordStrength from "@/components/auth/PasswordStrength";
 import SocialButtons from "@/components/auth/SocialButtons";
@@ -26,7 +25,6 @@ export default function StudentSignup() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
 
   const validateField = (name: string, value: string, currentData = formData) => {
     let error = "";
@@ -116,17 +114,6 @@ export default function StudentSignup() {
       }
 
       resetOnboardingForNewUser();
-      setLoading(false);
-      setSubmitted(true);
-
-      // Trigger Confetti Sequence
-      confetti({
-        particleCount: 90,
-        spread: 70,
-        origin: { y: 0.6 },
-        colors: ["#0C199D", "#2436C4", "#10B981", "#F59E0B"],
-      });
-
       if (typeof window !== "undefined") {
         localStorage.removeItem("user_verified");
         localStorage.setItem("user_email", normalizedEmail);
@@ -137,13 +124,12 @@ export default function StudentSignup() {
         localStorage.setItem("privacy_policy_version", "1.0");
         localStorage.setItem("marketing_consent", String(formData.marketingOptIn));
       }
+      router.push(`/auth/verify?email=${encodeURIComponent(normalizedEmail)}&role=student&intent=signup`);
     } catch {
       setLoading(false);
       setSubmitError("Network error creating account. Please try again.");
     }
   };
-
-  const devHandle = formData.fullName.trim().toLowerCase().replace(/\s+/g, "_") || "dev_builder";
 
   return (
     <div className="bg-white rounded-2xl border border-zinc-200/80 p-6 sm:p-8 shadow-xl shadow-zinc-200/50 space-y-6 w-full animate-in fade-in duration-300">
@@ -153,81 +139,19 @@ export default function StudentSignup() {
           <BrandLogo size="sm" wordmarkVariant="split" titleClassName="text-lg" />
         </Link>
         <div className="flex items-center justify-between">
-          <span className="text-[10px] font-mono text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-full font-semibold uppercase">
-            MISSION ZERO ACCESS
-          </span>
-          <Link href="/auth" className="text-xs font-mono text-zinc-500 hover:text-zinc-800 no-underline transition-colors">
-            Switch Role
+          <Link href="/auth/recruiter/signup" className="text-xs font-mono text-zinc-500 hover:text-zinc-800 no-underline transition-colors">
+            Recruiter sign-up
           </Link>
         </div>
         <h2 className="font-serif text-2xl sm:text-3xl text-zinc-900 leading-tight">
-          Create Your Developer Identity
+          Create your account
         </h2>
         <p className="text-xs sm:text-sm text-zinc-600 font-sans leading-relaxed">
-          Every great developer starts with one decision. Create your account to begin Mission Zero.
+          We&apos;ll email you a 6-digit code to confirm your address.
         </p>
       </div>
 
-      {submitted ? (
-        /* Developer Identity Card Celebration Modal */
-        <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-6 text-center space-y-4 shadow-sm relative overflow-hidden">
-          <div className="flex items-center justify-center">
-            <div className="h-14 w-14 rounded-full bg-teal-100 border border-teal-200 flex items-center justify-center text-teal-700 shadow-inner">
-              <CheckCircle2 className="h-7 w-7 text-teal-700" />
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[10px] font-mono font-bold uppercase border border-teal-200">
-              <Shield className="h-3 w-3" /> Identity Verified
-            </div>
-            <h3 className="font-serif font-bold text-zinc-900 text-lg sm:text-xl">
-              Developer Identity Initialized!
-            </h3>
-            <p className="text-xs text-zinc-600 font-sans">
-              Welcome to MakeMistakes Academy, <span className="text-zinc-900 font-semibold">{formData.fullName}</span>.
-            </p>
-          </div>
-
-          {/* Developer Badge */}
-          <div className="rounded-xl border border-zinc-200 bg-white p-4 text-left space-y-2.5 font-sans shadow-sm">
-            <div className="flex justify-between items-center pb-2 border-b border-zinc-100">
-              <div>
-                <div className="text-xs font-bold text-zinc-900">{formData.fullName}</div>
-                <div className="text-[11px] font-mono text-teal-700 font-semibold">@{devHandle}</div>
-              </div>
-              <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200">
-                RANK: LVL 1 DEBUGGER
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 text-[11px] font-mono text-zinc-600">
-              <div>
-                <span className="text-zinc-400 block text-[9px] uppercase">Starting XP</span>
-                <span className="text-amber-600 font-bold flex items-center gap-1">
-                  500 XP <Sparkles className="h-3 w-3 fill-amber-500 text-amber-500" />
-                </span>
-              </div>
-              <div>
-                <span className="text-zinc-400 block text-[9px] uppercase">Active Mission</span>
-                <span className="text-teal-700 font-bold">#001 Queue Debug</span>
-              </div>
-            </div>
-          </div>
-
-          <button
-            onClick={() => {
-              router.push(`/auth/verify?email=${encodeURIComponent(formData.email)}&role=student&intent=signup&redirectTo=/auth/plan`);
-            }}
-            className="w-full h-11 rounded-full bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer border-none shadow-md shadow-teal-700/20"
-          >
-            <Rocket className="h-4 w-4" />
-            <span>Proceed to Email Verification</span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
-        </div>
-      ) : (
-        /* Sign Up Form */
+      {/* Sign Up Form */}
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {submitError && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
@@ -338,14 +262,13 @@ export default function StudentSignup() {
             disabled={loading}
             className="group flex h-11 w-full items-center justify-center gap-2 rounded-full bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-xs font-semibold text-white transition-all cursor-pointer border-none mt-3 disabled:opacity-50 shadow-md shadow-teal-700/20"
           >
-            <Sparkles className="h-3.5 w-3.5 text-teal-200" />
-            <span>{loading ? "Creating Identity..." : "Create Developer Identity →"}</span>
+            <span>{loading ? "Creating account..." : "Create account"}</span>
+            {!loading && <ArrowRight className="h-3.5 w-3.5" />}
           </button>
 
           {/* Social OAuth Buttons */}
           <SocialButtons label="Continue with Google" />
         </form>
-      )}
 
       {/* Switcher Footer */}
       <div className="pt-4 border-t border-zinc-100 text-center text-xs text-zinc-500 font-sans">

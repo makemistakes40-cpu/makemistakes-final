@@ -7,7 +7,7 @@ import AuthInput from "@/components/auth/AuthInput";
 import SocialButtons from "@/components/auth/SocialButtons";
 import BrandLogo from "@/components/ui/BrandLogo";
 import { clearJourneyUserIdCache } from "@/lib/journeyUser";
-import { getOnboardingProfile, syncUserOnboardingWithBackend } from "@/lib/onboardingStore";
+import { resolvePostAuthPath } from "@/lib/onboardingStore";
 
 export default function StudentLogin() {
   const [formData, setFormData] = useState({ email: "", password: "", remember: false });
@@ -88,11 +88,7 @@ export default function StudentLogin() {
         return;
       }
 
-      const hasCompletedOnboarding = await syncUserOnboardingWithBackend(resolvedEmail);
-      const prof = getOnboardingProfile(resolvedEmail);
-      const nextDest =
-        hasCompletedOnboarding || prof.onboardingCompleted ? "/dashboard" : "/philosophy";
-      window.location.href = `/auth/plan?email=${encodeURIComponent(resolvedEmail)}&returnTo=${encodeURIComponent(nextDest)}`;
+      window.location.href = await resolvePostAuthPath(resolvedEmail);
     } catch {
       setLoading(false);
       setAuthError("Network error signing in. Please try again.");
@@ -110,8 +106,8 @@ export default function StudentLogin() {
           <span className="text-[10px] font-mono text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-full font-semibold uppercase">
             Student Portal
           </span>
-          <Link href="/auth" className="text-xs font-mono text-zinc-500 hover:text-zinc-800 no-underline transition-colors">
-            Switch Role
+          <Link href="/auth/recruiter/login" className="text-xs font-mono text-zinc-500 hover:text-zinc-800 no-underline transition-colors">
+            Recruiter login
           </Link>
         </div>
         <h2 className="font-serif text-2xl sm:text-3xl text-zinc-900 leading-tight">

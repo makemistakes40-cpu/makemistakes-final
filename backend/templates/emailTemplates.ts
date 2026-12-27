@@ -15,8 +15,7 @@ export interface WelcomeTemplateData {
 }
 
 export interface ResetPasswordTemplateData {
-  email: string;
-  resetUrl: string;
+  code: string;
 }
 
 export class EmailTemplates {
@@ -69,6 +68,55 @@ export class EmailTemplates {
                       <p style="margin: 0 0 16px 0;">This code expires in <strong>10 minutes</strong>.</p>
                       <p style="margin: 0 0 24px 0;">If you did not request this email, please ignore it.</p>
                       <p style="margin: 0; color: #71717a;">Regards,<br><strong style="color: #d4d4d8;">MakeMistakes Team</strong></p>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </body>
+        </html>
+      `,
+    };
+  }
+
+  /**
+   * Password reset code
+   */
+  public static getPasswordResetTemplate({ code }: ResetPasswordTemplateData): {
+    subject: string;
+    html: string;
+    text: string;
+  } {
+    return {
+      subject: "Reset your MakeMistakes password",
+      text: `Your code to reset your MakeMistakes password is: ${code}\n\nIt works for 10 minutes. If you didn't ask for this, ignore this email and your password stays the same.\n\nNever share this code with anyone.`,
+      html: `
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title>Reset your MakeMistakes password</title>
+        </head>
+        <body style="margin: 0; padding: 0; background-color: #faf9f5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #18181b;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #faf9f5; padding: 40px 20px;">
+            <tr>
+              <td align="center">
+                <table role="presentation" width="100%" style="max-width: 480px; background-color: #ffffff; border-radius: 12px; border: 1px solid #e4e4e7; padding: 32px; text-align: left;">
+                  <tr>
+                    <td style="padding-bottom: 20px; font-size: 18px; font-weight: 700;">Make<span style="color: #0c199d;">Mistakes</span></td>
+                  </tr>
+                  <tr>
+                    <td style="font-size: 15px; line-height: 23px; color: #3f3f46; padding-bottom: 20px;">Enter this code to set a new password:</td>
+                  </tr>
+                  <tr>
+                    <td style="padding-bottom: 20px; font-family: monospace; font-size: 32px; font-weight: 700; letter-spacing: 8px; color: #0c199d;">${code}</td>
+                  </tr>
+                  <tr>
+                    <td style="font-size: 13px; line-height: 20px; color: #52525b;">
+                      <p style="margin: 0 0 12px 0;">It works for 10 minutes. Never share it with anyone.</p>
+                      <p style="margin: 0;">If you didn't ask for this, ignore this email and your password stays the same.</p>
                     </td>
                   </tr>
                 </table>

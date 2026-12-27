@@ -5,6 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { User, Building, Mail, Phone, Briefcase, Lock, ArrowRight, CheckCircle2, AlertCircle } from "lucide-react";
 import AuthInput from "@/components/auth/AuthInput";
+import BrandLogo from "@/components/ui/BrandLogo";
+import {
+  COMPANY_EMAIL_MESSAGE,
+  RECRUITER_HOME_PATH,
+  isCompanyEmail,
+  validateRecruiterDetails,
+} from "@/lib/recruiterAccount";
 import PasswordStrength from "@/components/auth/PasswordStrength";
 
 export default function RecruiterSignup() {
@@ -30,16 +37,23 @@ export default function RecruiterSignup() {
     const newErrors: Record<string, string> = {};
 
     if (!formData.fullName.trim()) newErrors.fullName = "Full name is required";
-    if (!formData.companyName.trim()) newErrors.companyName = "Company name is required";
+    const { details, errors: detailErrors } = validateRecruiterDetails({
+      company: formData.companyName,
+      designation: formData.designation,
+      phone: formData.mobileNumber,
+    });
+    if (detailErrors.company) newErrors.companyName = detailErrors.company;
+    if (detailErrors.phone) newErrors.mobileNumber = detailErrors.phone;
+    if (detailErrors.designation) newErrors.designation = detailErrors.designation;
     
     if (!formData.companyEmail) {
       newErrors.companyEmail = "Company work email is required";
     } else if (!/\S+@\S+\.\S+/.test(formData.companyEmail)) {
       newErrors.companyEmail = "Please enter a valid company email address";
+    } else if (!isCompanyEmail(formData.companyEmail)) {
+      newErrors.companyEmail = COMPANY_EMAIL_MESSAGE;
     }
 
-    if (!formData.mobileNumber) newErrors.mobileNumber = "Mobile number is required";
-    if (!formData.designation.trim()) newErrors.designation = "Designation is required";
 
     if (!formData.password) {
       newErrors.password = "Password is required";
@@ -52,7 +66,7 @@ export default function RecruiterSignup() {
     }
 
     if (!formData.agreed) {
-      newErrors.agreed = "You must agree to the Terms of Service";
+      newErrors.agreed = "You must accept the Terms & Conditions and Privacy Policy";
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -74,6 +88,7 @@ export default function RecruiterSignup() {
           email: normalizedEmail,
           password: formData.password,
           role: "recruiter",
+          ...details,
         }),
       });
       const data = await res.json();
@@ -90,11 +105,9 @@ export default function RecruiterSignup() {
         localStorage.removeItem("user_verified");
         localStorage.setItem("user_email", normalizedEmail);
         localStorage.setItem("user_role", "recruiter");
-        localStorage.setItem("redirect_to", "/workspace");
+        localStorage.setItem("redirect_to", RECRUITER_HOME_PATH);
       }
-      setTimeout(() => {
-        router.push(`/auth/verify?email=${encodeURIComponent(normalizedEmail)}&role=recruiter&intent=signup&redirectTo=/workspace`);
-      }, 1200);
+      router.push(`/auth/verify?email=${encodeURIComponent(normalizedEmail)}&role=recruiter&intent=signup`);
     } catch {
       setLoading(false);
       setSubmitError("Network error registering account. Please try again.");
@@ -102,36 +115,33 @@ export default function RecruiterSignup() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-      
+    <div className="bg-white rounded-2xl border border-zinc-200/80 p-6 sm:p-8 shadow-xl shadow-zinc-200/50 space-y-6 w-full">
       {/* Header */}
-      <div className="space-y-1.5 text-left">
+      <div className="space-y-3 text-left">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] font-mono text-zinc-300 bg-zinc-800 px-2 py-0.5 rounded">
-            Recruiter Onboarding
-          </span>
-          <Link href="/auth" className="text-xs font-mono text-zinc-500 hover:text-zinc-300 no-underline">
-            Switch Role
+          <Link href="/" className="inline-flex items-center no-underline">
+            <BrandLogo size="sm" wordmarkVariant="split" titleClassName="text-lg" />
+          </Link>
+          <Link href="/auth/student/signup" className="text-xs text-zinc-500 hover:text-zinc-800 no-underline">
+            Student sign-up
           </Link>
         </div>
-        <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-50">
-          Join as a Recruiter
-        </h2>
-        <p className="text-xs sm:text-sm text-zinc-400 font-sans leading-relaxed">
-          Evaluate builders through verified Proof-of-Work instead of resumes.
+        <h1 className="font-serif text-2xl sm:text-3xl text-zinc-900 leading-tight">Create a recruiter account</h1>
+        <p className="text-xs sm:text-sm text-zinc-600 font-sans leading-relaxed">
+          You need an email address on your company&apos;s domain.
         </p>
       </div>
 
       {submitted ? (
-        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-6 text-center space-y-3">
-          <CheckCircle2 className="h-8 w-8 text-emerald-500 mx-auto" />
-          <h4 className="font-display font-semibold text-zinc-100 text-sm">Recruiter Account Registered</h4>
-          <p className="text-xs text-zinc-400 font-sans">Redirecting to email verification...</p>
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-6 text-center space-y-3">
+          <CheckCircle2 className="h-8 w-8 text-emerald-700 mx-auto" />
+          <h4 className="font-semibold text-zinc-900 text-sm">Check your email</h4>
+          <p className="text-xs text-zinc-600 font-sans">We&apos;re sending you a 6-digit code.</p>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-3.5">
           {submitError && (
-            <div className="p-3 rounded-lg bg-rose-950/60 border border-rose-500/40 text-rose-300 text-xs font-medium flex items-center gap-2">
+            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{submitError}</span>
             </div>
@@ -139,9 +149,9 @@ export default function RecruiterSignup() {
           
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <AuthInput
-              label="Full Name"
+              label="Full name"
               type="text"
-              placeholder="Alex Vance"
+              placeholder="Your name"
               icon={User}
               value={formData.fullName}
               onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
@@ -150,9 +160,9 @@ export default function RecruiterSignup() {
             />
 
             <AuthInput
-              label="Company Name"
+              label="Company name"
               type="text"
-              placeholder="Linear / Vercel"
+              placeholder="Your company"
               icon={Building}
               value={formData.companyName}
               onChange={(e) => setFormData({ ...formData, companyName: e.target.value })}
@@ -162,7 +172,7 @@ export default function RecruiterSignup() {
           </div>
 
           <AuthInput
-            label="Company Email"
+            label="Company email"
             type="email"
             placeholder="alex@company.com"
             icon={Mail}
@@ -174,9 +184,9 @@ export default function RecruiterSignup() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <AuthInput
-              label="Mobile Number"
+              label="Mobile number"
               type="tel"
-              placeholder="+1 (555) 000-0000"
+              placeholder="+91 98765 43210"
               icon={Phone}
               value={formData.mobileNumber}
               onChange={(e) => setFormData({ ...formData, mobileNumber: e.target.value })}
@@ -211,7 +221,7 @@ export default function RecruiterSignup() {
           </div>
 
           <AuthInput
-            label="Confirm Password"
+            label="Confirm password"
             type="password"
             placeholder="••••••••"
             icon={Lock}
@@ -223,25 +233,27 @@ export default function RecruiterSignup() {
 
           {/* Checkbox */}
           <div className="space-y-1 pt-1">
-            <label className="flex items-start gap-2 text-xs text-zinc-400 font-sans cursor-pointer select-none">
+            <label className="flex items-start gap-2 text-xs text-zinc-600 font-sans cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={formData.agreed}
                 onChange={(e) => setFormData({ ...formData, agreed: e.target.checked })}
-                className="mt-0.5 rounded border-zinc-800 bg-zinc-900 text-amber-500 focus:ring-0 h-3.5 w-3.5 shrink-0"
+                className="mt-0.5 rounded border-zinc-300 text-teal-700 focus:ring-teal-600 h-3.5 w-3.5 shrink-0"
               />
               <span>
-                I agree to the <span className="text-zinc-200 underline">Terms of Service</span>.
+                I agree to the{" "}
+                <Link href="/terms-and-conditions" className="text-zinc-900 underline font-medium">Terms &amp; Conditions</Link> and{" "}
+                <Link href="/privacy-policy" className="text-zinc-900 underline font-medium">Privacy Policy</Link>.
               </span>
             </label>
-            {errors.agreed && <p className="text-[11px] text-red-400">{errors.agreed}</p>}
+            {errors.agreed && <p className="text-[11px] text-rose-600">{errors.agreed}</p>}
           </div>
 
           {/* Submit Button */}
           <button
             type="submit"
             disabled={loading}
-            className="group flex h-10 w-full items-center justify-center gap-1.5 rounded bg-zinc-100 text-xs font-semibold text-zinc-950 transition-all hover:bg-zinc-200 active:scale-[0.99] cursor-pointer border-none mt-2 disabled:opacity-50"
+            className="group flex h-11 w-full items-center justify-center gap-2 rounded-full bg-teal-700 hover:bg-teal-800 text-xs font-semibold text-white transition-colors cursor-pointer border-none mt-2 disabled:opacity-50"
           >
             <span>{loading ? "Registering..." : "Create Recruiter Account"}</span>
             {!loading && <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />}
@@ -251,9 +263,9 @@ export default function RecruiterSignup() {
       )}
 
       {/* Switcher Footer */}
-      <div className="pt-4 border-t border-zinc-850 text-center text-xs text-zinc-400 font-sans">
+      <div className="pt-4 border-t border-zinc-100 text-center text-xs text-zinc-600 font-sans">
         Already have a recruiter account?{" "}
-        <Link href="/auth/recruiter/login" className="text-amber-500 hover:text-amber-400 font-semibold no-underline">
+        <Link href="/auth/recruiter/login" className="text-teal-700 hover:text-teal-800 font-semibold no-underline">
           Sign In
         </Link>
       </div>
