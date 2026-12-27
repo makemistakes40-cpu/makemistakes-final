@@ -113,8 +113,10 @@ export async function GET(req: Request) {
 
     const diff = problem.difficulty || problem.learning?.level;
 
-    // Check Advanced problem unlock security using shared unlock eligibility engine
-    if (diff === "Advanced") {
+    // Signed-in students were already checked against their plan above, and a paid
+    // plan opens every problem. The difficulty rule is only for visitors who
+    // aren't signed in.
+    if (!access && diff === "Advanced") {
       const completionsCollection = db.collection("problem_completions");
 
       // Check if user has already started or completed this specific problem

@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import DashboardSidebarLogo from "@/components/dashboard/DashboardSidebarLogo";
 import { PLANS } from "@/lib/plans";
-import { getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
+import { PERSONAL_DETAILS_PATH, getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
 import { getJourneyUserId } from "@/lib/journeyUser";
 
 type SettingsCategory =
@@ -302,7 +302,7 @@ function SettingsContent() {
       const access = await resolveDashboardAccess();
       if (cancelled) return;
       if (!access.allowed) {
-        router.push("/onboarding");
+        router.push(PERSONAL_DETAILS_PATH);
         return;
       }
       setProfile(getOnboardingProfile());
@@ -452,7 +452,7 @@ function SettingsContent() {
 
       if (res.ok) {
         localStorage.clear();
-        router.push("/onboarding?reset=true");
+        router.push("/");
       } else {
         setDeleteStatus("error");
       }

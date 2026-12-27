@@ -80,6 +80,9 @@ import {
 
 const STORAGE_KEY = "makemistakes_user_onboarding";
 
+/** Where an account goes until it has given its personal details. */
+export const PERSONAL_DETAILS_PATH = "/auth/profile";
+
 const DEFAULT_PROFILE: UserOnboardingProfile = {
   onboardingStep: 1,
   onboardingAnswers: {},
@@ -172,9 +175,12 @@ export function getOnboardingProfile(userEmail?: string): UserOnboardingProfile 
       ...(emailData || {}),
     };
 
-    if (isEmailCompleted || emailData?.onboardingCompleted) {
-      merged.onboardingCompleted = true;
-      merged.foundingJourneyCompleted = true;
+    // The un-scoped copy may belong to another account that used this browser,
+    // so once the email is known only that account's own record counts.
+    if (email) {
+      const completed = isEmailCompleted || emailData?.onboardingCompleted === true;
+      merged.onboardingCompleted = completed;
+      merged.foundingJourneyCompleted = completed;
     }
 
     return {
@@ -301,6 +307,15 @@ export async function syncUserOnboardingWithBackend(userEmail?: string): Promise
   return false;
 }
 
+/**
+ * Where to go right after signing in or verifying an email: new accounts give
+ * their personal details first, everyone else sees the plans.
+ */
+export async function resolvePostAuthPath(userEmail: string): Promise<string> {
+  const completed = await syncUserOnboardingWithBackend(userEmail);
+  return completed ? "/auth/plan?returnTo=%2Fdashboard" : PERSONAL_DETAILS_PATH;
+}
+
 export interface DashboardAccessResult {
   allowed: boolean;
   isPaid: boolean;
@@ -312,7 +327,7 @@ export interface DashboardAccessResult {
  *
  * - Active paid subscriptions always get access regardless of any localStorage
  *   onboarding flag -- paid users must never be forced through onboarding.
- * - Free users are allowed only when onboarding is complete; completion is
+ * - Free users are allowed only once their personal details are saved; that is
  *   checked against backend state via syncUserOnboardingWithBackend, not
  *   localStorage alone.
  */

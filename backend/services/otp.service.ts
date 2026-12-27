@@ -188,6 +188,9 @@ export class OTPService {
       name?: string | null;
       passwordHash?: string | null;
       role?: string | null;
+      company?: string | null;
+      designation?: string | null;
+      phone?: string | null;
     };
   }> {
     const email = typeof emailInput === "string" ? emailInput.trim().toLowerCase() : "";
@@ -263,6 +266,9 @@ export class OTPService {
             name: record.pendingName,
             passwordHash: record.pendingPasswordHash,
             role: record.pendingRole,
+            company: record.pendingCompany,
+            designation: record.pendingDesignation,
+            phone: record.pendingPhone,
           }
         : undefined;
 

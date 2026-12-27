@@ -58,6 +58,10 @@ export async function POST(req: Request) {
         const pendingProfile =
           "pendingProfile" in result ? result.pendingProfile : undefined;
         user = await resolveOrCreateUser(email, pendingProfile);
+        if (pendingProfile?.role === "recruiter") {
+          const { saveRecruiterProfile } = await import("@/lib/recruiterProfile");
+          await saveRecruiterProfile(email, pendingProfile);
+        }
       }
 
       const token = signSessionToken({ userId: user.id, email: user.email, role: user.role });

@@ -8,7 +8,8 @@ import OTPInput from "./OTPInput";
 import ResendTimer from "./ResendTimer";
 import BrandLogo from "@/components/ui/BrandLogo";
 
-import { getOnboardingProfile, syncUserOnboardingWithBackend } from "@/lib/onboardingStore";
+import { PERSONAL_DETAILS_PATH, resolvePostAuthPath } from "@/lib/onboardingStore";
+import { RECRUITER_HOME_PATH, RECRUITER_SIGNUP_PATH } from "@/lib/recruiterAccount";
 
 export function VerifyEmailContent() {
   const router = useRouter();
@@ -28,10 +29,12 @@ export function VerifyEmailContent() {
   const [devOtp, setDevOtp] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [targetPath, setTargetPath] = useState<string>("/philosophy");
+  const [targetPath, setTargetPath] = useState<string>(PERSONAL_DETAILS_PATH);
 
   const resolveIntent = () =>
     searchParams.get("intent") === "login" ? "login" : "signup";
+
+  const isRecruiter = searchParams.get("role") === "recruiter";
 
   const fetchOTP = async (targetEmail: string, isResend = false) => {
     if (!targetEmail || !/\S+@\S+\.\S+/.test(targetEmail)) {
@@ -100,15 +103,16 @@ export function VerifyEmailContent() {
           localStorage.setItem("user_verified", "true");
           localStorage.setItem("user_email", targetEmail);
         }
-        const hasCompletedOnboarding = await syncUserOnboardingWithBackend(targetEmail);
-        const prof = getOnboardingProfile();
-        const nextDest = (hasCompletedOnboarding || prof.onboardingCompleted) ? "/dashboard" : "/philosophy";
-        const planDest = `/auth/plan?email=${encodeURIComponent(targetEmail)}&returnTo=${encodeURIComponent(nextDest)}`;
+        if (data.user?.role === "recruiter") {
+          window.location.href = RECRUITER_HOME_PATH;
+          return;
+        }
+        const nextPath = await resolvePostAuthPath(targetEmail);
         setTimeout(() => {
           if (typeof window !== "undefined") {
-            window.location.href = planDest;
+            window.location.href = nextPath;
           } else {
-            router.push(planDest);
+            router.push(nextPath);
           }
         }, 500);
       } else {
@@ -129,7 +133,7 @@ export function VerifyEmailContent() {
         activeEmail = localStorage.getItem("user_email");
       }
 
-      const finalTarget = "/philosophy";
+      const finalTarget = PERSONAL_DETAILS_PATH;
       setTargetPath(finalTarget);
 
       if (activeEmail) {
@@ -218,7 +222,7 @@ export function VerifyEmailContent() {
       const res = await fetch("/api/auth/verify-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, otp: fullOtp, redirectTo: "/philosophy", intent: resolveIntent() }),
+        body: JSON.stringify({ email, otp: fullOtp, redirectTo: PERSONAL_DETAILS_PATH, intent: resolveIntent() }),
       });
 
       const data = await res.json();
@@ -229,6 +233,12 @@ export function VerifyEmailContent() {
         if (typeof window !== "undefined") {
           localStorage.setItem("user_verified", "true");
           localStorage.setItem("user_email", email);
+        }
+
+        // Recruiters have no plan or student details to give.
+        if (data.user?.role === "recruiter") {
+          window.location.href = RECRUITER_HOME_PATH;
+          return;
         }
 
         // MongoDB-backed entitlement check: if the user already has an active
@@ -259,15 +269,12 @@ export function VerifyEmailContent() {
           return;
         }
 
-        const hasCompletedOnboarding = await syncUserOnboardingWithBackend(email);
-        const prof = getOnboardingProfile();
-        const nextDest = (hasCompletedOnboarding || prof.onboardingCompleted) ? "/dashboard" : "/philosophy";
-        const planDest = `/auth/plan?email=${encodeURIComponent(email)}&returnTo=${encodeURIComponent(nextDest)}`;
+        const nextPath = await resolvePostAuthPath(email);
         setTimeout(() => {
           if (typeof window !== "undefined") {
-            window.location.href = planDest;
+            window.location.href = nextPath;
           } else {
-            router.push(planDest);
+            router.push(nextPath);
           }
         }, 500);
       } else {
@@ -326,7 +333,15 @@ export function VerifyEmailContent() {
             <span className="font-semibold text-teal-800">{email}</span>
             <button
               type="button"
-              onClick={() => setEditingEmail(true)}
+              onClick={() => {
+                // The name and password belong to the address used at sign-up,
+                // so a different address has to start from that form again.
+                if (resolveIntent() === "signup") {
+                  router.push(isRecruiter ? RECRUITER_SIGNUP_PATH : "/auth/student/signup");
+                } else {
+                  setEditingEmail(true);
+                }
+              }}
               className="text-[11px] text-teal-700 hover:text-teal-900 underline font-mono flex items-center gap-1 bg-transparent border-none cursor-pointer p-0 ml-1 font-semibold"
             >
               <Edit2 className="h-3 w-3" />
@@ -381,7 +396,7 @@ export function VerifyEmailContent() {
           </div>
           {/no account found/i.test(errorMsg) && (
             <Link
-              href="/auth/student/signup"
+              href={isRecruiter ? RECRUITER_SIGNUP_PATH : "/auth/student/signup"}
               className="text-teal-700 hover:text-teal-900 font-semibold underline"
             >
               Create a new account →
@@ -395,11 +410,11 @@ export function VerifyEmailContent() {
           <CheckCircle2 className="h-10 w-10 text-teal-700 mx-auto animate-bounce" />
           <h4 className="font-serif font-bold text-zinc-900 text-base">Account Verified!</h4>
           <p className="text-xs text-zinc-600 font-sans">
-            Your Developer Identity is ready. Accessing MakeMistakes Philosophy...
+            {isRecruiter ? "Opening your recruiter account..." : "Next, a few details about you..."}
           </p>
           <div className="pt-1">
             <button
-              onClick={() => router.push("/philosophy")}
+              onClick={() => router.push(isRecruiter ? RECRUITER_HOME_PATH : PERSONAL_DETAILS_PATH)}
               className="text-xs text-teal-700 hover:text-teal-900 font-semibold underline bg-transparent border-none cursor-pointer"
             >
               Click here if not redirected automatically

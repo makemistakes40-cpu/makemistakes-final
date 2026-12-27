@@ -61,6 +61,7 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
     highlighted: true,
     features: [
       "Everything in Free Community Tier",
+      "Every product problem unlocked",
       "45,000 AI credits / month",
       "No daily credit limits",
       "Credits renew each subscription cycle",

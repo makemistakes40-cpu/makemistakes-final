@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import BrandLogo from "@/components/ui/BrandLogo";
 import { clearJourneyUserIdCache } from "@/lib/journeyUser";
-import { getOnboardingProfile, syncUserOnboardingWithBackend } from "@/lib/onboardingStore";
+import { resolvePostAuthPath } from "@/lib/onboardingStore";
+import { RECRUITER_HOME_PATH } from "@/lib/recruiterAccount";
 
 export default function GoogleAuthCompletePage() {
   const router = useRouter();
@@ -41,14 +42,11 @@ export default function GoogleAuthCompletePage() {
         }
         clearJourneyUserIdCache();
 
-        const hasCompletedOnboarding = await syncUserOnboardingWithBackend(email);
-        const prof = getOnboardingProfile(email);
-        const nextDest =
-          hasCompletedOnboarding || prof.onboardingCompleted ? "/dashboard" : "/philosophy";
-        const planDest = `/auth/plan?email=${encodeURIComponent(email)}&returnTo=${encodeURIComponent(nextDest)}`;
+        const nextPath =
+          role === "recruiter" ? RECRUITER_HOME_PATH : await resolvePostAuthPath(email);
 
         if (!active) return;
-        window.location.href = planDest;
+        window.location.href = nextPath;
       } catch {
         if (!active) return;
         setError("Could not finish signing in with Google. Redirecting to login...");

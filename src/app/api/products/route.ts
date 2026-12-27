@@ -220,13 +220,18 @@ export async function GET(req: Request) {
       }
 
       const pDiff = p.difficulty || p.learning?.level || null;
-      const advancedLocked = isProblemLocked({
-        difficulty: pDiff,
-        advancedUnlocked: unlockProgress.advancedUnlocked,
-        userStatus,
-      });
+      // The plan alone decides what a signed-in student can open: every problem
+      // when paid, the free ones otherwise. The difficulty rule is only for
+      // visitors who aren't signed in.
       const freeTierLocked =
         hasAuthSession && !accessState.isPaid && !accessState.freeAccessible.has(pid);
+      const advancedLocked =
+        !hasAuthSession &&
+        isProblemLocked({
+          difficulty: pDiff,
+          advancedUnlocked: unlockProgress.advancedUnlocked,
+          userStatus,
+        });
       const isLocked = advancedLocked || freeTierLocked;
       const lockedReason = freeTierLocked
         ? "upgrade"
@@ -292,6 +297,7 @@ export async function GET(req: Request) {
       categories: catalogMeta.categories,
       difficulties: catalogMeta.difficulties,
       unlockProgress,
+      isPaid: hasAuthSession && accessState.isPaid,
       userMetrics: {
         inProgressCount,
         completedCount: completionsSet.size,

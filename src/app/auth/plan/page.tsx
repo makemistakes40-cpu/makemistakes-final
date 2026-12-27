@@ -11,7 +11,7 @@ import {
   Lock,
 } from "lucide-react";
 import { PLANS, PlanTier } from "@/lib/plans";
-import { getOnboardingProfile, syncUserOnboardingWithBackend } from "@/lib/onboardingStore";
+import { PERSONAL_DETAILS_PATH, syncUserOnboardingWithBackend } from "@/lib/onboardingStore";
 
 function PlanContent() {
   const router = useRouter();
@@ -92,8 +92,7 @@ function PlanContent() {
       }
 
       const hasCompleted = await syncUserOnboardingWithBackend(email);
-      const prof = getOnboardingProfile();
-      return hasCompleted || prof.onboardingCompleted ? "/dashboard" : "/philosophy";
+      return hasCompleted ? "/dashboard" : PERSONAL_DETAILS_PATH;
     } catch {
       return "/dashboard";
     }
@@ -136,8 +135,7 @@ function PlanContent() {
           Choose Your Builder Plan
         </h2>
         <p className="text-xs sm:text-sm text-zinc-600 font-sans leading-relaxed">
-          Select your subscription tier to unlock AI mentoring, concurrency load testing, and
-          recruiter verification.
+          The free plan includes two problems. Builder and Pro open every problem.
         </p>
 
         {/* Authenticated Account Callout */}
@@ -201,6 +199,10 @@ function PlanContent() {
           <ul className="mt-3.5 space-y-1.5 text-xs text-zinc-700 font-sans">
             <li className="flex items-center gap-2">
               <CheckCircle2 className="w-3.5 h-3.5 text-teal-700 shrink-0" />
+              <span><strong>Every problem unlocked</strong></span>
+            </li>
+            <li className="flex items-center gap-2">
+              <CheckCircle2 className="w-3.5 h-3.5 text-teal-700 shrink-0" />
               <span><strong>{PLANS.BUILDER.aiCreditsPerMonth.toLocaleString("en-IN")} AI Credits / month</strong> for Nova mentor code review</span>
             </li>
             <li className="flex items-center gap-2">
@@ -247,6 +249,10 @@ function PlanContent() {
           <ul className="mt-3 space-y-1.5 text-xs text-zinc-600 font-sans">
             <li className="flex items-center gap-2">
               <CheckCircle2 className="w-3.5 h-3.5 text-teal-700 shrink-0" />
+              <span><strong>Every problem unlocked</strong></span>
+            </li>
+            <li className="flex items-center gap-2">
+              <CheckCircle2 className="w-3.5 h-3.5 text-teal-700 shrink-0" />
               <span><strong>{PLANS.PRO.aiCreditsPerMonth.toLocaleString("en-IN")} AI Credits / month</strong> for intensive building</span>
             </li>
             <li className="flex items-center gap-2">
@@ -279,7 +285,7 @@ function PlanContent() {
             <ArrowRight className="w-3.5 h-3.5 text-zinc-400" />
           </button>
           <span className="text-[11px] text-zinc-400 font-sans block mt-1.5">
-            Includes 16,000 one-time AI credits & access to all 8 Product Journey phases.
+            Includes two problems, 16,000 one-time AI credits and all 8 journey phases.
           </span>
         </div>
       </div>

@@ -15,7 +15,6 @@ import {
   Search,
   CheckCircle2,
   Lock,
-  Unlock,
   RefreshCw,
   AlertCircle,
   Package,
@@ -24,7 +23,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
-import { getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
+import { PERSONAL_DETAILS_PATH, getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
 import BrandLogo from "@/components/ui/BrandLogo";
 import DashboardSidebarLogo from "@/components/dashboard/DashboardSidebarLogo";
 import { getJourneyUserId } from "@/lib/journeyUser";
@@ -51,17 +50,6 @@ interface ProductCatalogItem {
   currentPhase: number;
   totalPhases: number;
   isLocked?: boolean;
-}
-
-interface UnlockProgress {
-  completedBeginner: number;
-  beginnerTotal: number;
-  beginnerRequired: number;
-  completedIntermediate: number;
-  intermediateTotal: number;
-  intermediateRequired: number;
-  advancedTotal: number;
-  advancedUnlocked: boolean;
 }
 
 interface ProblemCardProps {
@@ -248,7 +236,7 @@ export default function ProductsPage() {
   const [products, setProducts] = useState<ProductCatalogItem[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [difficulties, setDifficulties] = useState<string[]>([]);
-  const [unlockProgress, setUnlockProgress] = useState<UnlockProgress | null>(null);
+  const [isPaid, setIsPaid] = useState<boolean | null>(null);
 
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState("");
@@ -339,7 +327,7 @@ export default function ProductsPage() {
         setHasMore(more);
         if (data.categories) setCategories(data.categories);
         if (data.difficulties) setDifficulties(data.difficulties);
-        if (data.unlockProgress) setUnlockProgress(data.unlockProgress);
+        if (typeof data.isPaid === "boolean") setIsPaid(data.isPaid);
 
         // Save newly fetched 20 problem statements into IndexedDB cache (async, non-blocking)
         saveProblemsToCache(items).catch(() => {});
@@ -511,7 +499,7 @@ export default function ProductsPage() {
       const access = await resolveDashboardAccess();
       if (cancelled) return;
       if (!access.allowed) {
-        router.push("/onboarding");
+        router.push(PERSONAL_DETAILS_PATH);
         return;
       }
       loadInitialProducts();
@@ -630,78 +618,17 @@ export default function ProductsPage() {
             </div>
           </div>
 
-          {/* ============================================================ */}
-          {/* ADVANCED UNLOCK PROGRESS PANEL                               */}
-          {/* ============================================================ */}
-          {unlockProgress && (
-            <div className="bg-white border border-zinc-200 rounded-2xl p-5 shadow-xs space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className={`p-1.5 rounded-lg ${unlockProgress.advancedUnlocked ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
-                    {unlockProgress.advancedUnlocked ? (
-                      <Unlock className="h-4 w-4" />
-                    ) : (
-                      <Lock className="h-4 w-4" />
-                    )}
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-bold font-mono text-zinc-900 uppercase tracking-wider">
-                      Advanced Unlock Progress
-                    </h3>
-                    <p className="text-[11px] text-zinc-500 font-sans">
-                      Complete 50% of Beginner AND 30% of Intermediate problems to unlock Advanced challenges.
-                    </p>
-                  </div>
-                </div>
-
-                <span
-                  className={`text-xs font-mono font-bold px-3 py-1 rounded-full border ${
-                    unlockProgress.advancedUnlocked
-                      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                      : "bg-amber-50 border-amber-200 text-amber-800"
-                  }`}
-                >
-                  {unlockProgress.advancedUnlocked ? "✓ Advanced Unlocked" : "🔒 Advanced Locked"}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-zinc-100">
-                {/* Beginner Progress */}
-                <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-3.5 space-y-1.5">
-                  <div className="flex items-center justify-between text-xs font-mono">
-                    <span className="font-bold text-zinc-800">Beginner Problems</span>
-                    <span className="text-zinc-600">
-                      {unlockProgress.completedBeginner} / {unlockProgress.beginnerTotal} completed ({unlockProgress.beginnerRequired} required, 50%)
-                    </span>
-                  </div>
-                  <div className="w-full bg-zinc-200 h-2 rounded-full overflow-hidden">
-                    <div
-                      className="bg-teal-600 h-full rounded-full transition-all"
-                      style={{
-                        width: `${Math.min(100, (unlockProgress.completedBeginner / Math.max(1, unlockProgress.beginnerRequired)) * 100)}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {/* Intermediate Progress */}
-                <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-3.5 space-y-1.5">
-                  <div className="flex items-center justify-between text-xs font-mono">
-                    <span className="font-bold text-zinc-800">Intermediate Problems</span>
-                    <span className="text-zinc-600">
-                      {unlockProgress.completedIntermediate} / {unlockProgress.intermediateTotal} completed ({unlockProgress.intermediateRequired} required, 30%)
-                    </span>
-                  </div>
-                  <div className="w-full bg-zinc-200 h-2 rounded-full overflow-hidden">
-                    <div
-                      className="bg-teal-600 h-full rounded-full transition-all"
-                      style={{
-                        width: `${Math.min(100, (unlockProgress.completedIntermediate / Math.max(1, unlockProgress.intermediateRequired)) * 100)}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
+          {isPaid === false && (
+            <div className="bg-white border border-zinc-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-sm text-zinc-700 font-sans">
+                Your free plan includes two problems. Builder and Pro open every problem.
+              </p>
+              <Link
+                href="/pricing"
+                className="shrink-0 text-sm font-semibold text-teal-700 hover:text-teal-800 underline"
+              >
+                See plans
+              </Link>
             </div>
           )}
 
@@ -983,15 +910,18 @@ export default function ProductsPage() {
               </button>
             </div>
 
-            {/* Locked Notice Banner inside Modal if Advanced is locked */}
-            {selectedProduct.isLocked && unlockProgress && (
-              <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 space-y-2 text-rose-900">
-                <div className="flex items-center gap-2 font-mono font-bold text-xs">
-                  <Lock className="h-4 w-4 text-rose-600 shrink-0" />
-                  <span>🔒 Advanced Problem Locked</span>
+            {/* Locked by the free plan */}
+            {selectedProduct.isLocked && (
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 text-amber-900">
+                <div className="flex items-center gap-2 font-bold text-xs">
+                  <Lock className="h-4 w-4 text-amber-700 shrink-0" />
+                  <span>This problem needs a paid plan</span>
                 </div>
-                <p className="text-xs font-sans leading-relaxed text-rose-800">
-                  Complete <strong>{unlockProgress.beginnerRequired}</strong> Beginner problems (currently {unlockProgress.completedBeginner}/{unlockProgress.beginnerTotal}) AND <strong>{unlockProgress.intermediateRequired}</strong> Intermediate problems (currently {unlockProgress.completedIntermediate}/{unlockProgress.intermediateTotal}) to unlock Advanced challenges.
+                <p className="text-xs font-sans leading-relaxed text-amber-900">
+                  The free plan includes two problems. Builder and Pro open every problem.{" "}
+                  <Link href="/pricing" className="font-semibold underline text-teal-700 hover:text-teal-800">
+                    See plans
+                  </Link>
                 </p>
               </div>
             )}

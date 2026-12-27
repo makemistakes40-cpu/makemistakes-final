@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@backend/lib/prisma";
 import { applyNoStoreHeaders } from "@/lib/cacheHeaders";
+import { COMPANY_EMAIL_MESSAGE, isCompanyEmail } from "@/lib/recruiterAccount";
 import {
   SESSION_COOKIE_NAME,
   SESSION_EXPIRY_MS,
@@ -25,6 +26,14 @@ export async function POST(req: Request) {
           { success: false, message: "Email and password are required." },
           { status: 400 }
         )
+      );
+    }
+
+    // Which login page this came from. Students and recruiters each have their own.
+    const portal = body?.portal === "recruiter" ? "recruiter" : "student";
+    if (portal === "recruiter" && !isCompanyEmail(email)) {
+      return applyNoStoreHeaders(
+        NextResponse.json({ success: false, message: COMPANY_EMAIL_MESSAGE }, { status: 400 })
       );
     }
 
@@ -67,6 +76,23 @@ export async function POST(req: Request) {
         NextResponse.json(
           { success: false, message: "Invalid email or password." },
           { status: 401 }
+        )
+      );
+    }
+
+    // Checked only after the password, so it never reveals who has an account.
+    const accountPortal = user.role === "recruiter" ? "recruiter" : "student";
+    if (accountPortal !== portal) {
+      return applyNoStoreHeaders(
+        NextResponse.json(
+          {
+            success: false,
+            message:
+              accountPortal === "recruiter"
+                ? "This is a recruiter account. Please use the recruiter login page."
+                : "This is a student account. Please use the student login page.",
+          },
+          { status: 403 }
         )
       );
     }

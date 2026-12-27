@@ -28,7 +28,7 @@ import {
   ChevronRight,
   Trophy,
 } from "lucide-react";
-import { getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
+import { PERSONAL_DETAILS_PATH, getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
 import DashboardSidebarLogo from "@/components/dashboard/DashboardSidebarLogo";
 import { getJourneyUserId } from "@/lib/journeyUser";
 import {
@@ -55,17 +55,6 @@ interface ProductCatalogItem {
   totalPhases: number;
   isLocked?: boolean;
   lockedReason?: "upgrade" | "difficulty" | undefined;
-}
-
-interface UnlockProgress {
-  completedBeginner: number;
-  beginnerTotal: number;
-  beginnerRequired: number;
-  completedIntermediate: number;
-  intermediateTotal: number;
-  intermediateRequired: number;
-  advancedTotal: number;
-  advancedUnlocked: boolean;
 }
 
 interface UserPreferences {
@@ -277,7 +266,6 @@ export default function BuildOSPage() {
   const [products, setProducts] = useState<ProductCatalogItem[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [difficulties, setDifficulties] = useState<string[]>([]);
-  const [unlockProgress, setUnlockProgress] = useState<UnlockProgress | null>(null);
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState("");
@@ -380,7 +368,6 @@ export default function BuildOSPage() {
         setHasMore(more);
         if (data.categories) setCategories(data.categories);
         if (data.difficulties) setDifficulties(data.difficulties);
-        if (data.unlockProgress) setUnlockProgress(data.unlockProgress);
         if (data.userMetrics) setUserMetrics(data.userMetrics);
 
         // Save newly fetched 20 problem statements into IndexedDB cache (async, non-blocking)
@@ -549,7 +536,7 @@ export default function BuildOSPage() {
       const access = await resolveDashboardAccess();
       if (cancelled) return;
       if (!access.allowed) {
-        router.push("/onboarding");
+        router.push(PERSONAL_DETAILS_PATH);
         return;
       }
       setProfile(getOnboardingProfile());
@@ -1017,15 +1004,18 @@ export default function BuildOSPage() {
               </button>
             </div>
 
-            {/* Locked Notice Banner inside Modal if Advanced is locked */}
-            {selectedProduct.isLocked && unlockProgress && (
-              <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 space-y-2 text-rose-900">
-                <div className="flex items-center gap-2 font-mono font-bold text-xs">
-                  <Lock className="h-4 w-4 text-rose-600 shrink-0" />
-                  <span>🔒 Advanced Problem Locked</span>
+            {/* Locked by the free plan */}
+            {selectedProduct.isLocked && (
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 text-amber-900">
+                <div className="flex items-center gap-2 font-bold text-xs">
+                  <Lock className="h-4 w-4 text-amber-700 shrink-0" />
+                  <span>This problem needs a paid plan</span>
                 </div>
-                <p className="text-xs font-sans leading-relaxed text-rose-800">
-                  Complete <strong>{unlockProgress.beginnerRequired}</strong> Beginner problems (currently {unlockProgress.completedBeginner}/{unlockProgress.beginnerTotal}) AND <strong>{unlockProgress.intermediateRequired}</strong> Intermediate problems (currently {unlockProgress.completedIntermediate}/{unlockProgress.intermediateTotal}) to unlock Advanced challenges.
+                <p className="text-xs font-sans leading-relaxed text-amber-900">
+                  The free plan includes two problems. Builder and Pro open every problem.{" "}
+                  <Link href="/pricing" className="font-semibold underline text-teal-700 hover:text-teal-800">
+                    See plans
+                  </Link>
                 </p>
               </div>
             )}

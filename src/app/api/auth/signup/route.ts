@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@backend/lib/prisma";
 import { applyNoStoreHeaders } from "@/lib/cacheHeaders";
+import {
+  COMPANY_EMAIL_MESSAGE,
+  isCompanyEmail,
+  validateRecruiterDetails,
+} from "@/lib/recruiterAccount";
 
 export const runtime = "nodejs";
 
@@ -45,6 +50,21 @@ export async function POST(req: Request) {
       );
     }
 
+    const recruiter = role === "recruiter" ? validateRecruiterDetails(body) : null;
+    if (recruiter) {
+      if (!isCompanyEmail(email)) {
+        return applyNoStoreHeaders(
+          NextResponse.json({ success: false, message: COMPANY_EMAIL_MESSAGE }, { status: 400 })
+        );
+      }
+      const detailError = Object.values(recruiter.errors)[0];
+      if (detailError) {
+        return applyNoStoreHeaders(
+          NextResponse.json({ success: false, message: `${detailError}.` }, { status: 400 })
+        );
+      }
+    }
+
     const existingUser = await prisma.user.findUnique({
       where: { email },
       select: { id: true, passwordHash: true },
@@ -63,6 +83,14 @@ export async function POST(req: Request) {
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
+    const pending = {
+      pendingName: fullName,
+      pendingPasswordHash: passwordHash,
+      pendingRole: role,
+      pendingCompany: recruiter?.details.company ?? null,
+      pendingDesignation: recruiter?.details.designation ?? null,
+      pendingPhone: recruiter?.details.phone ?? null,
+    };
     const existingVerification = await prisma.emailVerification.findUnique({
       where: { email },
       select: { id: true },
@@ -71,11 +99,7 @@ export async function POST(req: Request) {
     if (existingVerification) {
       await prisma.emailVerification.update({
         where: { email },
-        data: {
-          pendingName: fullName,
-          pendingPasswordHash: passwordHash,
-          pendingRole: role,
-        },
+        data: pending,
       });
     } else {
       await prisma.emailVerification.create({
@@ -88,9 +112,7 @@ export async function POST(req: Request) {
           lastSentAt: new Date(0),
           hourlyCount: 0,
           windowStart: new Date(0),
-          pendingName: fullName,
-          pendingPasswordHash: passwordHash,
-          pendingRole: role,
+          ...pending,
         },
       });
     }
