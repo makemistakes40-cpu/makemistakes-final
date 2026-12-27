@@ -1,29 +1,8 @@
 import crypto from "crypto";
-import type { Db } from "mongodb";
-import type { AuthenticatedIdentity } from "./sessionIdentity";
 
-const STATE_TTL_MS = 10 * 60 * 1000;
+// GitHub is no longer used. This stays so that accounts connected earlier can be
+// disconnected and their stored keys never reach the browser.
 const TOKEN_PREFIX = "enc:v1:";
-const stateIndexPromises = new WeakMap<Db, Promise<void>>();
-
-async function ensureStateExpiryIndex(db: Db): Promise<void> {
-  const cached = stateIndexPromises.get(db);
-  if (cached) {
-    return cached;
-  }
-
-  const initialization = db
-    .collection("github_oauth_states")
-    .createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
-    .then(() => undefined);
-  stateIndexPromises.set(db, initialization);
-  try {
-    await initialization;
-  } catch (error) {
-    stateIndexPromises.delete(db);
-    throw error;
-  }
-}
 
 function getEncryptionKey(): Buffer {
   const configured = process.env.GITHUB_TOKEN_ENCRYPTION_KEY;
@@ -40,50 +19,6 @@ function getEncryptionKey(): Buffer {
 
 export function validateGithubTokenEncryptionConfiguration(): void {
   getEncryptionKey();
-}
-
-export async function createGithubOAuthState(
-  db: Db,
-  identity: AuthenticatedIdentity,
-  ownerUserId: string,
-  problemId: string
-): Promise<string> {
-  await ensureStateExpiryIndex(db);
-  const state = crypto.randomBytes(32).toString("base64url");
-  const now = new Date();
-  await db.collection("github_oauth_states").insertOne({
-    stateHash: crypto.createHash("sha256").update(state).digest("hex"),
-    userId: ownerUserId,
-    sessionUserId: identity.session.userId,
-    problemId,
-    createdAt: now,
-    expiresAt: new Date(now.getTime() + STATE_TTL_MS),
-  });
-  return state;
-}
-
-export async function consumeGithubOAuthState(
-  db: Db,
-  state: string,
-  identity: AuthenticatedIdentity,
-  now = new Date()
-): Promise<{ userId: string; problemId: string } | null> {
-  const stateHash = crypto.createHash("sha256").update(state).digest("hex");
-  const result = await db.collection("github_oauth_states").findOneAndDelete({
-    stateHash,
-    sessionUserId: identity.session.userId,
-    expiresAt: { $gt: now },
-  });
-
-  const stateDocument = result && "value" in result ? result.value : result;
-  if (
-    !stateDocument ||
-    typeof stateDocument.problemId !== "string" ||
-    typeof stateDocument.userId !== "string"
-  ) {
-    return null;
-  }
-  return { userId: stateDocument.userId, problemId: stateDocument.problemId };
 }
 
 export function encryptGithubAccessToken(token: string): string {

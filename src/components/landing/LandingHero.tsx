@@ -48,8 +48,8 @@ export function LandingHero() {
       <div className={styles.pitch}>
         <h1>Build a real product. Use it to start up or land an internship.</h1>
         <p>
-          MakeMistakes takes students and freshers from a real problem to a live product. An AI
-          mentor guides you, but the work is yours.
+          Take one product from a real problem to launch, and do a piece of the work of every role
+          behind it. AI can write the code. You learn to make the decisions.
         </p>
         <Link href="/auth/student/signup" className={styles.button}>
           Build your first product, free
@@ -86,7 +86,7 @@ export function LandingHero() {
           </svg>
           <strong>Milestone</strong>
           <span>Holds a freelancer&apos;s payment until the client approves the work.</span>
-          <span className={styles.newLinks}>Live site, GitHub, case study</span>
+          <span className={styles.newLinks}>Live site, product file</span>
         </div>
         <div className={`${styles.pen} ${styles.askMe}`}>Ask me anything about this one</div>
       </div>

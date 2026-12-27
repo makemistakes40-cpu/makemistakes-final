@@ -1,3 +1,4 @@
+import { ERROR_COLLECTION, type ErrorEvent } from "@/lib/errorAlerts";
 import type { Db } from "mongodb";
 import { prisma } from "@backend/lib/prisma";
 import { getSmtpCredentials } from "@/lib/security/emailConfiguration";
@@ -27,8 +28,7 @@ export async function getAdminSystemHealth(db: Db) {
   const [
     failedPayments24h,
     novaFailures24h,
-    failedPrepRecords,
-    workspaceQuotaAgg,
+    roleReviews24h,
     emailOtpsLast24h,
   ] = await Promise.all([
     prisma.paymentOrder.count({
@@ -46,28 +46,24 @@ export async function getAdminSystemHealth(db: Db) {
         { $group: { _id: "$provider", count: { $sum: 1 } } },
       ])
       .toArray(),
-    db.collection("nova_plan_preparation").countDocuments({ state: "failed" }),
-    db
-      .collection("build_workspace_quotas")
-      .aggregate<{ workspaces: number; totalBytes: number; totalFiles: number }>([
-        {
-          $group: {
-            _id: null,
-            workspaces: { $sum: 1 },
-            totalBytes: { $sum: "$totalBytes" },
-            totalFiles: { $sum: "$fileCount" },
-          },
-        },
-      ])
-      .toArray(),
+    db.collection("nova_ai_usage_events").countDocuments({
+      timestamp: { $gte: since24h },
+      capability: "role_review",
+    }),
     prisma.emailVerification.count({
       where: { updatedAt: { gte: since24h } },
     }),
   ]);
 
+  const recentErrors = await db
+    .collection<ErrorEvent>(ERROR_COLLECTION)
+    .find({})
+    .sort({ lastAt: -1 })
+    .limit(15)
+    .toArray();
+
   const smtpConfigured = Boolean(getSmtpCredentials(process.env.SMTP_USER, process.env.SMTP_PASS));
   const resendConfigured = Boolean(process.env.RESEND_API_KEY?.trim());
-  const storage = workspaceQuotaAgg[0] || { workspaces: 0, totalBytes: 0, totalFiles: 0 };
 
   return {
     checkedAt: new Date().toISOString(),
@@ -92,17 +88,18 @@ export async function getAdminSystemHealth(db: Db) {
         provider: String(r._id || "unknown"),
         count: r.count,
       })),
-      failedPreparationRecords: failedPrepRecords,
+      roleReviews24h,
     },
-    storage: {
-      trackedWorkspaces: storage.workspaces,
-      totalWorkspaceFiles: storage.totalFiles,
-      totalWorkspaceBytes: storage.totalBytes,
-    },
+    recentErrors: recentErrors.map((event) => ({
+      source: event.source,
+      path: event.path,
+      message: event.message,
+      count: event.count,
+      lastAt: event.lastAt.toISOString(),
+    })),
+    alertEmailConfigured: Boolean(process.env.ALERT_EMAIL?.trim()),
     unavailableTelemetry: [
-      "HTTP 5xx APM error stream (not persisted in MongoDB; check host logs).",
       "Dedicated background-job queue telemetry (platform runs inline serverless API routes).",
-      "Dedicated support-ticket database (no ticket collection exists).",
     ],
   };
 }

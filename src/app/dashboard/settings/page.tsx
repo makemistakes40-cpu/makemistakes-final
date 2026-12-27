@@ -1,15 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  LayoutDashboard,
-  Map,
-  Globe,
-  ShieldCheck,
-  Settings as SettingsIcon,
-  Terminal,
   Shield,
   Link as LinkIcon,
   CreditCard,
@@ -19,17 +12,14 @@ import {
   CheckCircle2,
   AlertCircle,
   RefreshCw,
-  Github,
   Download,
   Trash2,
-  ExternalLink,
-  Camera,
   Moon,
   Monitor,
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import DashboardSidebarLogo from "@/components/dashboard/DashboardSidebarLogo";
+import { DashboardSidebar } from "@/components/dashboard/DashboardShell";
 import { PLANS } from "@/lib/plans";
 import { PERSONAL_DETAILS_PATH, getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
 import { getJourneyUserId } from "@/lib/journeyUser";
@@ -163,7 +153,6 @@ function SettingsContent() {
   const [vercelConnected, setVercelConnected] = useState(false);
   const [vercelUsername, setVercelUsername] = useState("");
   const [activeProblemId, setActiveProblemId] = useState("");
-  const [connectingGithub, setConnectingGithub] = useState(false);
   const [connectingVercel, setConnectingVercel] = useState(false);
   const [disconnecting, setDisconnecting] = useState<"github" | "vercel" | null>(null);
   const [integrationError, setIntegrationError] = useState("");
@@ -238,11 +227,6 @@ function SettingsContent() {
               document.documentElement.classList.remove("dark");
             }
 
-            if (prData.preferences.compactMode) {
-              document.documentElement.classList.add("compact-mode");
-            } else {
-              document.documentElement.classList.remove("compact-mode");
-            }
           }
         }
       }
@@ -314,16 +298,6 @@ function SettingsContent() {
   }, [router, loadData]);
 
   // Integration connection handlers
-  const handleConnectGithub = () => {
-    setIntegrationError("");
-    if (!activeProblemId) {
-      setIntegrationError("No active project found. Open a project first.");
-      return;
-    }
-    setConnectingGithub(true);
-    window.location.href = `/api/github/connect?problemId=${encodeURIComponent(activeProblemId)}`;
-  };
-
   const handleConnectVercel = () => {
     setIntegrationError("");
     if (!activeProblemId) {
@@ -394,11 +368,6 @@ function SettingsContent() {
         document.documentElement.classList.remove("dark");
       }
 
-      if (nextPrefs.compactMode) {
-        document.documentElement.classList.add("compact-mode");
-      } else {
-        document.documentElement.classList.remove("compact-mode");
-      }
     }
 
     try {
@@ -462,25 +431,14 @@ function SettingsContent() {
   };
 
   // Navigation Items
-  const navItems = [
-    { id: "buildos",   label: "BuildOS",          icon: LayoutDashboard, href: "/dashboard" },
-    { id: "journey",   label: "Product Journey",  icon: Map,             href: "/dashboard/journey" },
-    { id: "products",  label: "Products",          icon: Globe,           href: "/dashboard/products" },
-    { id: "portfolio", label: "Portfolio",         icon: ShieldCheck,     href: "/dashboard/portfolio" },
-    { id: "billing",  label: "Billing",          icon: CreditCard,      href: "/dashboard/billing" },
-    { id: "settings",  label: "Settings",          icon: SettingsIcon,    href: "/dashboard/settings" },
-  ];
 
-  const userInitial = (profileState.fullName || profile?.whoAreYouRole || "U")
-    .charAt(0)
-    .toUpperCase();
 
   // Settings Categories
   const categories: { id: SettingsCategory; label: string; icon: LucideIcon; keywords: string }[] = [
     { id: "account",       label: "Account",         icon: Shield,     keywords: "plan status member since login timezone" },
     { id: "integrations",  label: "Integrations",    icon: LinkIcon,   keywords: "github vercel google ai OAuth token" },
     { id: "billing",       label: "Billing",         icon: CreditCard, keywords: "plan payment invoice subscription upgrade" },
-    { id: "appearance",    label: "Appearance",      icon: Sun,        keywords: "theme light dark compact mode density" },
+    { id: "appearance",    label: "Appearance",      icon: Sun,        keywords: "theme light dark" },
     { id: "privacy",       label: "Data & Privacy",  icon: Lock,       keywords: "export data privacy session delete account" },
   ];
 
@@ -494,66 +452,16 @@ function SettingsContent() {
   }, [searchQuery, categories]);
 
   return (
-    <div className={`h-screen bg-[#F5F5F0] text-zinc-900 font-sans antialiased selection:bg-teal-700 selection:text-white flex flex-col lg:flex-row overflow-hidden ${preferencesState.compactMode ? "text-sm" : ""}`}>
+    <div className={`h-screen bg-[#F5F5F0] text-zinc-900 font-sans antialiased selection:bg-teal-700 selection:text-white flex flex-col lg:flex-row overflow-hidden`}>
       {/* ================================================================ */}
       {/* SIDEBAR                                                            */}
       {/* ================================================================ */}
-      <aside className="w-full lg:w-[210px] h-auto lg:h-screen bg-white border-b lg:border-b-0 lg:border-r border-zinc-200 flex flex-col justify-between shrink-0 py-6 px-4 overflow-y-auto lg:sticky lg:top-0 z-30">
-        <div className="flex flex-col gap-6">
-          <Link
-            href="/"
-            className="flex items-center text-zinc-900 font-bold no-underline group px-1"
-          >
-            <DashboardSidebarLogo />
-          </Link>
-
-          <nav className="flex flex-col gap-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = item.id === "settings";
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    if (item.href !== "#") router.push(item.href);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-[13px] font-sans transition-all cursor-pointer border ${
-                    isActive
-                      ? "bg-teal-50 border-teal-100 text-teal-900 font-semibold"
-                      : "text-zinc-500 hover:text-zinc-800 hover:bg-zinc-50 border-transparent font-normal"
-                  }`}
-                >
-                  <Icon
-                    className={`h-4 w-4 shrink-0 ${
-                      isActive ? "text-teal-700" : "text-zinc-400"
-                    }`}
-                  />
-                  <span className="truncate">{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div className="px-1 pt-4 flex flex-col gap-1">
-          <Link
-            href="/dashboard/profile"
-            title="Profile"
-            aria-label="Profile"
-            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-[13px] font-sans transition-all cursor-pointer border text-zinc-500 hover:text-zinc-800 hover:bg-zinc-50 border-transparent font-normal"
-          >
-            <div className="h-5 w-5 shrink-0 rounded-full bg-zinc-800 flex items-center justify-center text-white text-[10px] font-bold font-mono">
-              {userInitial}
-            </div>
-            <span className="truncate">Profile</span>
-          </Link>
-        </div>
-      </aside>
+      <DashboardSidebar />
 
       {/* ================================================================ */}
       {/* MAIN CONTENT                                                       */}
       {/* ================================================================ */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 lg:h-full overflow-y-auto">
         {/* Header */}
         <header className="h-14 border-b border-zinc-200 bg-white px-7 flex items-center justify-between shrink-0 sticky top-0 z-20">
           <div>
@@ -687,7 +595,7 @@ function SettingsContent() {
                           ? `Valid until ${new Date(subscriptionData.expiryDate).toLocaleDateString()}`
                           : subscriptionPlan === "BUILDER" || subscriptionPlan === "PRO"
                           ? "Active subscription"
-                          : "Verified Builder Identity"}
+                          : "No end date"}
                       </span>
                     </div>
 
@@ -710,7 +618,7 @@ function SettingsContent() {
                         Need additional features or recruiter highlight?
                       </h4>
                       <p className="text-[11px] text-zinc-500 font-sans mt-0.5">
-                        Upgrade your account to access custom domain linking and recruiter referrals.
+                        A paid plan opens every problem and gives you more AI credits.
                       </p>
                     </div>
 
@@ -744,7 +652,7 @@ function SettingsContent() {
                       External Integrations
                     </h2>
                     <p className="text-xs text-zinc-500 font-sans mt-0.5">
-                      Connect external services to push repositories and deploy applications.
+                      Connect a service only if you use it for your live link.
                     </p>
                   </div>
 
@@ -760,60 +668,25 @@ function SettingsContent() {
                   )}
 
                   <div className="space-y-4">
-                    {/* GitHub Integration */}
-                    <div className="p-5 rounded-2xl border border-zinc-200 bg-zinc-50 flex items-center justify-between gap-4">
-                      <div className="flex items-center gap-3.5">
-                        <div className="h-10 w-10 rounded-xl bg-zinc-900 text-white flex items-center justify-center shrink-0">
-                          <Github className="h-5 w-5" />
-                        </div>
+                    {/* GitHub is no longer used. Accounts connected earlier can still be removed. */}
+                    {githubConnected && (
+                      <div className="p-5 rounded-2xl border border-zinc-200 bg-zinc-50 flex items-center justify-between gap-4">
                         <div>
-                          <div className="flex items-center gap-2">
-                            <h3 className="text-sm font-bold text-zinc-900 font-sans">
-                              GitHub
-                            </h3>
-                            <span
-                              className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
-                                githubConnected
-                                  ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
-                                  : "bg-zinc-200 text-zinc-600"
-                              }`}
-                            >
-                              {githubConnected ? "Connected" : "Not Connected"}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-zinc-500 font-sans mt-0.5">
-                            {githubConnected
-                              ? `Connected as @${githubUsername}`
-                              : "Push product challenge code directly to your GitHub account."}
+                          <h3 className="text-sm font-bold text-zinc-900 font-sans">GitHub</h3>
+                          <p className="text-xs text-zinc-600 font-sans mt-0.5">
+                            Connected as @{githubUsername}. MakeMistakes doesn&apos;t use GitHub any more, so you can disconnect it.
                           </p>
                         </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        {githubConnected && (
-                          <button
-                            type="button"
-                            onClick={() => handleDisconnect("github")}
-                            disabled={disconnecting === "github"}
-                            className="px-4 py-2 rounded-xl border border-zinc-300 text-zinc-700 hover:bg-zinc-100 text-xs font-semibold font-sans cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            {disconnecting === "github" ? "Disconnecting…" : "Disconnect"}
-                          </button>
-                        )}
                         <button
                           type="button"
-                          onClick={handleConnectGithub}
-                          disabled={connectingGithub || disconnecting === "github"}
-                          className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold font-sans cursor-pointer transition-all shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                          onClick={() => handleDisconnect("github")}
+                          disabled={disconnecting === "github"}
+                          className="px-4 py-2 rounded-xl border border-zinc-300 text-zinc-700 hover:bg-zinc-100 text-xs font-semibold font-sans cursor-pointer disabled:opacity-50"
                         >
-                          {connectingGithub
-                            ? "Connecting…"
-                            : githubConnected
-                            ? "Re-authorize GitHub"
-                            : "Connect GitHub"}
+                          {disconnecting === "github" ? "Disconnecting…" : "Disconnect"}
                         </button>
                       </div>
-                    </div>
+                    )}
 
                     {/* Vercel Integration */}
                     <div className="p-5 rounded-2xl border border-zinc-200 bg-zinc-50 flex items-center justify-between gap-4">
@@ -841,7 +714,7 @@ function SettingsContent() {
                               ? vercelUsername
                                 ? `Connected as @${vercelUsername}`
                                 : "Connected to Vercel"
-                              : "Deploy live application previews during the Deploy phase."}
+                              : "Optional. Lets us confirm your live link through Vercel."}
                           </p>
                         </div>
                       </div>
@@ -872,26 +745,6 @@ function SettingsContent() {
                       </div>
                     </div>
 
-                    {/* AI Provider Integration */}
-                    <div className="p-5 rounded-2xl border border-zinc-200 bg-zinc-50 flex items-center justify-between gap-4">
-                      <div className="flex items-center gap-3.5">
-                        <div className="h-10 w-10 rounded-xl bg-teal-800 text-white flex items-center justify-center shrink-0">
-                          <Terminal className="h-5 w-5" />
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-bold text-zinc-900 font-sans">
-                            BuildOS Nova AI Mentor
-                          </h3>
-                          <p className="text-[11px] text-zinc-500 font-sans mt-0.5">
-                            Socratic guidance engine powered by Groq Cloud & Qwen 3.6.
-                          </p>
-                        </div>
-                      </div>
-
-                      <span className="text-xs font-mono text-emerald-700 bg-emerald-100 px-3 py-1.5 rounded-xl font-bold border border-emerald-200">
-                        ✓ Active
-                      </span>
-                    </div>
                   </div>
                 </div>
               )}
@@ -993,9 +846,7 @@ function SettingsContent() {
                     </div>
 
                     <p className="text-xs text-zinc-600 font-sans leading-relaxed">
-                      Your subscription is bound to this internal account. Socratic Nova AI reviews,
-                      proof of work portfolio telemetry, and recruiter verification are authorized
-                      authoritatively on the server.
+                      Your plan belongs to this account.
                     </p>
                   </div>
 
@@ -1022,18 +873,12 @@ function SettingsContent() {
                             For serious student engineers aiming for top startup roles.
                           </p>
                           <ul className="mt-3 space-y-1.5 text-xs text-zinc-600 font-sans">
-                            <li className="flex items-center gap-1.5">
-                              <CheckCircle2 className="h-3.5 w-3.5 text-teal-700 shrink-0" />
-                              <span>{PLANS.BUILDER.aiCreditsPerMonth.toLocaleString("en-IN")} AI Credits / month with priority queue</span>
-                            </li>
-                            <li className="flex items-center gap-1.5">
-                              <CheckCircle2 className="h-3.5 w-3.5 text-teal-700 shrink-0" />
-                              <span>Verified recruiter telemetry benchmark</span>
-                            </li>
-                            <li className="flex items-center gap-1.5">
-                              <CheckCircle2 className="h-3.5 w-3.5 text-teal-700 shrink-0" />
-                              <span>Custom domain portfolio linking</span>
-                            </li>
+                            {PLANS.BUILDER.features.map((feature) => (
+                              <li key={feature} className="flex items-center gap-1.5">
+                                <CheckCircle2 className="h-3.5 w-3.5 text-teal-700 shrink-0" />
+                                <span>{feature}</span>
+                              </li>
+                            ))}
                           </ul>
                         </div>
 
@@ -1065,21 +910,15 @@ function SettingsContent() {
                             Pro Tier
                           </h4>
                           <p className="text-xs text-zinc-500 mt-1">
-                            Full unconstrained power for founders and senior engineering candidates.
+                            Four months, at a lower price per month.
                           </p>
                           <ul className="mt-3 space-y-1.5 text-xs text-zinc-600 font-sans">
-                            <li className="flex items-center gap-1.5">
-                              <CheckCircle2 className="h-3.5 w-3.5 text-teal-700 shrink-0" />
-                              <span>{PLANS.PRO.aiCreditsPerMonth.toLocaleString("en-IN")} AI Credits / month for intensive building</span>
-                            </li>
-                            <li className="flex items-center gap-1.5">
-                              <CheckCircle2 className="h-3.5 w-3.5 text-teal-700 shrink-0" />
-                              <span>Direct recruiter introductions & routing</span>
-                            </li>
-                            <li className="flex items-center gap-1.5">
-                              <CheckCircle2 className="h-3.5 w-3.5 text-teal-700 shrink-0" />
-                              <span>1-on-1 Socratic mentor escalation</span>
-                            </li>
+                            {PLANS.PRO.features.map((feature) => (
+                              <li key={feature} className="flex items-center gap-1.5">
+                                <CheckCircle2 className="h-3.5 w-3.5 text-teal-700 shrink-0" />
+                                <span>{feature}</span>
+                              </li>
+                            ))}
                           </ul>
                         </div>
 
@@ -1154,10 +993,10 @@ function SettingsContent() {
                 <div className="bg-white border border-zinc-200 rounded-3xl p-7 sm:p-9 space-y-6 shadow-xs">
                   <div className="border-b border-zinc-100 pb-4">
                     <h2 className="text-lg font-serif font-bold text-zinc-900">
-                      Appearance & Theme
+                      Appearance
                     </h2>
                     <p className="text-xs text-zinc-500 font-sans mt-0.5">
-                      Select theme preferences and layout density for MakeMistakes OS.
+                      Choose how your pages look.
                     </p>
                   </div>
 
@@ -1194,30 +1033,6 @@ function SettingsContent() {
                       </div>
                     </div>
 
-                    <div className="pt-4 border-t border-zinc-100 flex items-center justify-between">
-                      <div>
-                        <h3 className="text-xs font-bold text-zinc-900 font-sans">
-                          Interface Compact Mode
-                        </h3>
-                        <p className="text-[11px] text-zinc-500 font-sans">
-                          Saves screen space on smaller laptop monitors.
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => handleSavePreferences({ compactMode: !preferencesState.compactMode })}
-                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
-                          preferencesState.compactMode ? "bg-teal-700" : "bg-zinc-200"
-                        }`}
-                      >
-                        <span
-                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                            preferencesState.compactMode ? "translate-x-5" : "translate-x-0"
-                          }`}
-                        />
-                      </button>
-                    </div>
                   </div>
                 </div>
               )}

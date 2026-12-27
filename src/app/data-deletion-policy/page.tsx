@@ -2,45 +2,33 @@ import LegalPage from "@/components/legal/LegalPage";
 
 const sections = [
   {
-    heading: "Purpose",
+    heading: "Deleting your account",
     paragraphs: [
-      "This Data Retention and Deletion Policy explains how MakeMistakes manages user data throughout the lifecycle of an account. The service keeps only the information necessary for operations, legal requirements, and product integrity while supporting user rights to deletion and correction where the law permits."
+      "You can delete your account in Settings. We ask you to type DELETE so it can't happen by accident. It happens at once and can't be undone.",
     ],
   },
   {
-    heading: "Retention Principles",
+    heading: "What is deleted",
     paragraphs: [
-      "Data should be retained only for the period necessary to provide the product, support consumer rights, resolve disputes, comply with legal obligations, and protect the service from fraud or abuse. Different categories may need different retention periods depending on the context, including subscriptions, support requests, billing records, and security events."
+      "Your profile, settings, projects, your work in every role, notes, activity, AI conversations, credit records, review results, help messages and sign-in details. Your public portfolio page stops working. If you had agreed to be shown to startups, they can no longer see you.",
     ],
   },
   {
-    heading: "Deletion Requests",
+    heading: "What we keep",
     paragraphs: [
-      "Users may request account deletion through the account settings or the support channel. The request is authenticated, reviewed, and tracked to ensure it is not processed by an unauthorized party. The platform must confirm the request and explain what will happen to related assignment content, logs, and connected records."
+      "We keep records of completed payments and refunds: the email address, plan, amount, date and payment reference. Tax and accounting rules require them, and they let us answer questions about a payment.",
     ],
   },
   {
-    heading: "What Is Deleted",
+    heading: "What we can't delete for you",
     paragraphs: [
-      "A deletion request may remove or anonymize account details, profile information, assignment metadata, and any personal data directly associated with the account. It may also involve removing uploaded files or project data where feasible and where a legal retention exception does not apply."
+      "Sites that you put online, and anything you gave to an AI building tool, are with those companies, so delete them there. The same goes for code that you pushed to your own GitHub account earlier. Our payment partner keeps its own records under its own policy. AI services may keep requests for a time under their own terms.",
     ],
   },
   {
-    heading: "What Must Be Retained",
+    heading: "Deleting a part of your information",
     paragraphs: [
-      "Some records may need to be retained for tax, audit, fraud prevention, dispute resolution, or compliance purposes. This includes payment records, limited support logs, and any information required by law. The platform should not simply delete records that are legally required to remain accessible."
-    ],
-  },
-  {
-    heading: "Third-Party Dependencies",
-    paragraphs: [
-      "Data may also exist in connected systems such as payment gateways, email providers, storage services, or AI tools. Deletion is not complete until those related data dependencies are reviewed and appropriately handled. The platform should account for both direct and indirect data stores."
-    ],
-  },
-  {
-    heading: "Status Tracking",
-    paragraphs: [
-      "Deletion requests should be logged with timestamps, review state, and final completion status so that the platform can demonstrate a fair and accountable process. A user may also receive a confirmation when the request has been completed or when a legal exception prevents full deletion."
+      "You can change or clear most of your profile yourself. For anything else, write to us from the email address of your account.",
     ],
   },
 ];
@@ -48,11 +36,9 @@ const sections = [
 export default function DataDeletionPolicyPage() {
   return (
     <LegalPage
+      slug="data-deletion-policy"
       title="Data Retention and Deletion Policy"
-      version="1.0"
-      effectiveDate="2026-11-01"
-      lastUpdated="2026-11-01"
-      description="This policy sets out the retention periods, deletion process, exceptions, and third-party considerations that apply when a user seeks to delete their account or personal information."
+      description="What happens to your information when you delete your account, and what we have to keep."
       sections={sections}
     />
   );

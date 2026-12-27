@@ -18,12 +18,11 @@ export function Mistakes() {
         <h2>You&apos;ll get things wrong here. That&apos;s how you learn to get them right.</h2>
         <div>
           <p>
-            When you&apos;re stuck, Nova, your AI mentor, explains the idea, gives you a hint and
-            reviews what you wrote.
+            Nova, your AI mentor, reads your work in every role. It tells you what is strong, what is
+            missing, and what to think about next.
           </p>
           <p>
-            On your first projects it won&apos;t hand you a finished feature. You couldn&apos;t explain
-            that in an interview.
+            It won&apos;t write the answer for you. You couldn&apos;t explain that in an interview.
           </p>
         </div>
       </div>

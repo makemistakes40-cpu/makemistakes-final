@@ -691,6 +691,7 @@ test("createOrder: Cashfree is the only new-order gateway; no Razorpay fallback"
 
   // Set up a user in the mocked Prisma store.
   globalThis.__novaPrismaMock = {
+    subscription: { findUnique: async () => null },
     user: {
       findUnique: async () => ({ id: "u1", email: "a@b.com", name: "A" }),
     },
@@ -784,6 +785,7 @@ test("final plans: FREE ₹0 lifetime, BUILDER ₹499/30 days, PRO ₹1,499/4 mo
 test("createOrder rejects legacy MAX for new purchases", async () => {
   const { PaymentService } = await import("../../src/lib/paymentService.ts");
   globalThis.__novaPrismaMock = {
+    subscription: { findUnique: async () => null },
     user: { findUnique: async () => ({ id: "u1", email: "a@b.com", name: "A" }) },
   };
   try {
@@ -808,6 +810,7 @@ test("createOrder uses server-authoritative PRO amount (₹1,499 = 149,900 paise
     }),
   });
   globalThis.__novaPrismaMock = {
+    subscription: { findUnique: async () => null },
     user: { findUnique: async () => ({ id: "u1", email: "a@b.com", name: "A" }) },
     paymentOrder: {
       create: async (args) => ({
@@ -854,6 +857,7 @@ test("createOrder uses server-authoritative BUILDER amount (₹499 = 49,900 pais
     }),
   });
   globalThis.__novaPrismaMock = {
+    subscription: { findUnique: async () => null },
     user: { findUnique: async () => ({ id: "u1", email: "a@b.com", name: "A" }) },
     paymentOrder: {
       create: async (args) => ({

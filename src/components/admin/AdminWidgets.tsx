@@ -52,7 +52,7 @@ export function AdminStatusBadge({ status }: { status: string }) {
     cls = "border-teal-200 bg-teal-50 text-teal-800";
   } else if (["FAILED", "SUSPENDED", "DENIED", "CANCELLED", "TIMEOUT"].includes(s)) {
     cls = "border-rose-200 bg-rose-50 text-rose-700";
-  } else if (["CREATED", "PENDING", "REFUNDED", "IN_WORKSPACE", "PUSHED", "EXPIRED"].includes(s)) {
+  } else if (["CREATED", "PENDING", "REFUNDED", "EXPIRED"].includes(s)) {
     cls = "border-amber-200 bg-amber-50 text-amber-800";
   }
   return (

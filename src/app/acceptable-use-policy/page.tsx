@@ -42,10 +42,8 @@ const sections = [
 export default function AcceptableUsePolicyPage() {
   return (
     <LegalPage
+      slug="acceptable-use-policy"
       title="Acceptable Use Policy"
-      version="1.0"
-      effectiveDate="2026-11-01"
-      lastUpdated="2026-11-01"
       description="This policy sets out the boundaries for safe and legal use of MakeMistakes, protecting students, staff, data, and the integrity of the learning environment."
       sections={sections}
     />

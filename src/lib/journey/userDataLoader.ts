@@ -4,7 +4,7 @@ import { migrateStoredJourneyPhase } from "@/lib/nova/projectProgress";
 
 /** Default empty structure for journey phases */
 export const DEFAULT_PHASES = {
-  discover: { quizAnswers: {}, score: 0, completed: false },
+  discover: { answers: {}, completed: false },
   research: { sources: [], answers: {}, checklist: [] },
   design: {
     productGoal: "",
@@ -40,19 +40,7 @@ export const DEFAULT_PHASES = {
   },
   deploy: {
     githubRepoUrl: "",
-    defaultBranch: "main",
-    commitMessage: "",
-    hostingPlatform: "",
-    deploymentMethod: "",
     liveUrl: "",
-    environmentType: "Production",
-    regionDataCenter: "",
-    envVariablesText: "",
-    buildCommand: "npm run build",
-    startCommand: "npm start",
-    installCommand: "npm install",
-    deploymentNotesText: "",
-    checklist: [],
   },
   improve: {
     backlogItems: [],
@@ -103,7 +91,7 @@ export function getPersistedPhasesMap(
  * Uses non-cascading logic so that higher phase data automatically unlocks all preceding
  * phases. The seven-phase sequence is:
  *   1 Discover, 2 Research, 3 Design, 4 Plan, 5 Build,
- *   6 Push to GitHub, 7 Deploy
+ *   6 Product file, 7 Go live
  */
 export function computeMaxAllowedPhase(phases: unknown, currentPhase?: number | null): number {
   const p = (phases && typeof phases === "object" ? phases : {}) as {

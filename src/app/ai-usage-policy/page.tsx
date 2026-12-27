@@ -4,31 +4,31 @@ const sections = [
   {
     heading: "What AI Features Are Available",
     paragraphs: [
-      "MakeMistakes may offer AI-powered learning support, assignment feedback, code suggestions, and project guidance. These features are intended to assist learning and improve productivity, but they are not equivalent to a teacher, legal adviser, or final authority. Users should interpret AI outputs as support rather than definitive truth."
+      "MakeMistakes may offer AI-powered learning support, feedback on your work, and project guidance. These features are intended to assist learning and improve productivity, but they are not equivalent to a teacher, legal adviser, or final authority. Users should interpret AI outputs as support rather than definitive truth."
     ],
   },
   {
     heading: "What Information May Be Processed",
     paragraphs: [
-      "AI features may process user prompts, assignment content, detected errors, project tasks, and instructional context. This may include text, code examples, uploaded files, and other user-provided data necessary to answer a request or improve a result. The exact list should be configured by the administrator and disclosed to users."
+      "When you use the AI mentor, we send it your question, recent messages, the problem you are working on, and your work in the project so far. When you ask for a review, we send your answers for that role and earlier answers it builds on. Don't put passwords, keys or other people's personal details in your answers or messages."
     ],
   },
   {
     heading: "Third-Party Providers",
     paragraphs: [
-      "The platform may use third-party AI providers for model access and inference. If such providers are used, the product should disclose the provider or vendors in the public AI disclosure and admin configuration. We do not claim that assignment data is never used for training unless that is technically true and contractually supported."
+      "The AI mentor runs on services from other companies. Depending on your plan and which service is available, a request may go to Google (Gemini), Groq, OpenRouter or OpenAI. OpenRouter may pass it on to the company that runs the chosen model."
     ],
   },
   {
     heading: "Uploaded Assignments and Data Sharing",
     paragraphs: [
-      "Users should understand that uploaded assignment information may be sent to an AI provider when a feature requires contextual analysis or generation. The platform must discloses this before use, and the user should confirm the level of data being sent. The platform must not imply that all data is automatically sent or never sent without the corresponding technical reality."
+      "Your work is sent only when you use a feature that needs the AI, such as asking the mentor a question or requesting a review. If you copy your instructions into an AI building tool, you share them with that company under its own terms."
     ],
   },
   {
     heading: "Data Usage for Training",
     paragraphs: [
-      "Any use of user data for model training should be disclosed clearly and supported by a valid legal basis and contractual arrangement. If an AI provider is configured to retain or use prompts for training, that should be communicated in the AI disclosure and product policy."
+      "MakeMistakes doesn't train AI models on your work. The companies listed above handle requests under their own terms, which can differ, so check their terms if this matters to you."
     ],
   },
   {
@@ -48,10 +48,8 @@ const sections = [
 export default function AIUsagePolicyPage() {
   return (
     <LegalPage
+      slug="ai-usage-policy"
       title="AI Usage Policy"
-      version="1.0"
-      effectiveDate="2026-11-01"
-      lastUpdated="2026-11-01"
       description="This AI Usage Policy explains the nature of AI features on MakeMistakes, what data may be processed, the limits of automated assistance, and the student's responsibility to validate outputs."
       sections={sections}
     />

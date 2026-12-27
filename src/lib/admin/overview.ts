@@ -1,3 +1,4 @@
+import { getLibrary } from "@/lib/problemLibrary";
 import type { Db } from "mongodb";
 import { prisma } from "@backend/lib/prisma";
 import type { ResolvedDateRange } from "./types";
@@ -85,7 +86,7 @@ export async function getAdminOverviewMetrics(
     prisma.paymentOrder.count({ where: { status: "CREATED", createdAt: dateFilter } }),
     prisma.paymentOrder.count({ where: { status: "REFUNDED", createdAt: dateFilter } }),
     db.collection("admin_user_states").countDocuments({ status: "SUSPENDED" }),
-    db.collection("problems").countDocuments({}),
+    getLibrary(db).then((library) => library.size),
     db.collection("problem_completions").countDocuments({}),
     db.collection("problem_completions").countDocuments({
       completedAt: { $gte: range.from, $lte: range.to },
@@ -93,7 +94,7 @@ export async function getAdminOverviewMetrics(
     db.collection("user_journeys").countDocuments({
       updatedAt: { $gte: range.from, $lte: range.to },
     }),
-    db.collection("build_workspaces").countDocuments({
+    db.collection("role_work").countDocuments({
       createdAt: { $gte: range.from, $lte: range.to },
     }),
     db

@@ -12,7 +12,6 @@ import {
   getStoredAuthToken,
 } from "../src/lib/storageCache";
 import { getJourneyUserId, clearJourneyUserIdCache } from "../src/lib/journeyUser";
-import { getAllAttempts, saveAllAttempts } from "../src/lib/attemptsStore";
 import { getOnboardingProfile, saveOnboardingProfile } from "../src/lib/onboardingStore";
 
 let passed = 0;
@@ -114,16 +113,6 @@ async function runTests() {
   store["user_email"] = "newuser@makemistakes.com";
   const idAfterSwitch = getJourneyUserId();
   assert(idAfterSwitch === "newuser@makemistakes.com", "8. Invalidation on account switch immediately fetches fresh user identity");
-
-  // 9. attemptsStore caching integration
-  mockLocalStorage.clear();
-  invalidateStorageCache();
-  const initialAttempts = getAllAttempts();
-  assert(Array.isArray(initialAttempts) && initialAttempts.length > 0, "9a. getAllAttempts loads seed attempts correctly");
-
-  const readCountBefore = getItemCallCount;
-  const attemptsAgain = getAllAttempts();
-  assert(attemptsAgain === initialAttempts, "9b. Repeated getAllAttempts returns cached parsed array reference");
 
   // 10. onboardingStore caching integration
   mockLocalStorage.clear();

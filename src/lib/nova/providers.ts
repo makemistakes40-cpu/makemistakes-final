@@ -6,7 +6,7 @@ export interface LlmProviderConfig {
 }
 
 export const DEFAULT_OPENROUTER_SITE_URL = "https://makemistakes.in";
-export const DEFAULT_OPENROUTER_APP_NAME = "MakeMistakes BuildOS Nova";
+export const DEFAULT_OPENROUTER_APP_NAME = "MakeMistakes Nova";
 
 function trimEnv(value: string | undefined): string {
   return (value || "").trim().replace(/^["']|["']$/g, "");

@@ -207,10 +207,13 @@ export async function POST(req: Request) {
         "vercelUsername",
         "vercelAvatarUrl",
         "vercelConnectedAt",
+        "liveCheck",
       ];
       for (const field of protectedDeployFields) {
         delete safeDeployData[field];
       }
+      // Secret keys belong with the host, never here.
+      delete safeDeployData.envVariablesText;
       const existingDeploy = existingDoc?.phases?.deploy || {};
       for (const field of protectedDeployFields) {
         if (existingDeploy[field] !== undefined) {
@@ -301,25 +304,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // Pre-Build Preparation: once the Plan phase is saved, kick off the
-    // project-specific preparation engine (idempotent, never blocks the save,
-    // never fails the journey write). BuildOS consumes the persisted prepared
-    // plan; it does not generate a new roadmap on entry.
-    let preparing = false;
-    if (phase === "plan" && didWritePersist) {
-      try {
-        const { runProjectPreparation } = await import("@/lib/nova/preparation");
-        const prep = await runProjectPreparation(db, targetUserId, problemId, {
-          userIds: authIdentifiers,
-        });
-        preparing = prep.state === "preparing" || prep.state === "ready";
-      } catch (prepErr) {
-        // Preparation failure must not roll back the journey save. The engine
-        // records a `failed` state and allows a safe retry.
-        console.warn(`[Preparation] trigger after ${phase} phase failed:`, prepErr);
-      }
-    }
-
     return applyNoStoreHeaders(
       NextResponse.json({
         success: true,
@@ -330,7 +314,6 @@ export async function POST(req: Request) {
         lastSavedAt: now,
         updatedAt: now,
         upserted: upsertedCount > 0,
-        preparing,
       })
     );
   } catch (err: unknown) {

@@ -6,7 +6,7 @@ const sections = [
     paragraphs: [
       "MakeMistakes is a student-focused EdTech platform that helps learners create projects, manage assignments, and access AI-assisted learning workflows. This Privacy Policy explains which personal data is collected, why it is processed, the limited conditions under which it may be shared, and the choices students have regarding their privacy settings.",
       "This policy covers information about our users, prospective users, students, mentors, and administrators, including data submitted through account registration, assignment workflows, payments, support requests, and platform analytics. The policy should be read together with the Terms & Conditions and the applicable consent notices displayed during sign-up and at the point of subscription.",
-      "This document distinguishes between personal information actually collected by MakeMistakes and future data categories that may be added only with clear notice, consent, and technical review. Any future processing beyond the current scope will be updated in a policy revision and, where required, subject to renewed or enhanced consent."
+      "If we start to collect a new kind of personal information, we will update this policy and, where the law requires it, ask for your consent first."
     ],
   },
   {
@@ -14,19 +14,19 @@ const sections = [
     paragraphs: [
       "We may collect account details such as name, email address, contact information, profile settings, and authentication data required to access the platform. We also collect assignment-related content when a user creates, uploads, edits, or submits educational material, as well as metadata about project activity, file names, submission timestamps, and account roles.",
       "Technical information may include device type, operating system, browser version, IP address, session identifiers, error logs, telemetry data, referral sources, and interaction events seen through the product. Payment information is handled by authorized payment gateways and is not stored directly by MakeMistakes as card data unless explicitly supported by a secure payment integration.",
-      "The categories below are mapped to actual platform functionality. Information we do not currently collect, or which is only collected when a feature is activated, is clearly marked as prospective or future data collection and must not be treated as an existing commitment."
+      "The sections below describe what the platform collects today."
     ],
   },
   {
     heading: "Account Information",
     paragraphs: [
-      "When a user registers, we collect the information needed to create and secure an account, including email address, password or delegated identity verification, selected role, and profile details such as display name. This data supports authentication, account recovery, access control, and user communications. Passwords are not stored in plain text and should be hashed using a secure password hashing mechanism approved by the engineering team."
+      "When you register, we collect your email address, name, password (or a confirmation from Google that the email is yours), and whether you are a student or a recruiter. Recruiters also give their company, role and phone number. Passwords are stored only as a one-way hash, so nobody can read them."
     ],
   },
   {
     heading: "Assignment Information",
     paragraphs: [
-      "Students may upload, generate, edit, or share assignment content as part of project work. This may include problem descriptions, project text, build artifacts, code repositories, notes, images, and files processed by educational tools. Student content remains the property of the student who created it, subject to the limited rights required to host, process, and provide services.",
+      "Students may upload, generate, edit, or share assignment content as part of project work. This may include problem descriptions, project text, your work in each role, links, notes, images, and files processed by educational tools. Student content remains the property of the student who created it, subject to the limited rights required to host, process, and provide services.",
       "MakeMistakes may process assignment data to render the workspace, verify completion workflows, support project building, provide AI-assisted coaching, detect service issues, and deliver support. We do not claim ownership over original student work, and the platform only uses content to operate the service and to provide the features requested by the student."
     ],
   },
@@ -39,7 +39,7 @@ const sections = [
   {
     heading: "Payment Information",
     paragraphs: [
-      "If a user purchases a subscription, we may process order metadata, billing status, plan selection, payment confirmation, transaction references, and renewal information through a third-party payment provider. Card numbers, UPI credentials, or direct payment details are not stored in the application database unless the payment processor explicitly requires secure handling outside our direct systems."
+      "When you buy a plan, we store the order number, plan, amount, date, payment status and the payment reference. Our payment partner handles card numbers and UPI details, and we don't store them."
     ],
   },
   {
@@ -58,19 +58,19 @@ const sections = [
   {
     heading: "Third-Party Service Providers",
     paragraphs: [
-      "MakeMistakes may use third-party providers for authentication, email delivery, AI processing, file storage, payment processing, analytics, monitoring, and error tracking. Service providers may receive the minimum necessary information required to provide their services, such as email addresses, usage data, payment references, and technical metadata. The exact provider list and data processing boundaries should be maintained in the administrator configuration and disclosed in the AI Usage Policy and product documentation."
+      "We use other companies for sign-in with Google, email delivery, hosting, the database, payments and the AI mentor. Each one gets only what it needs to do its job. The AI Usage Policy names the AI services."
     ],
   },
   {
     heading: "AI Processing and Data Sharing",
     paragraphs: [
-      "If AI features are enabled, we may transmit user prompts, assignment content, or related inputs to a third-party AI provider to generate feedback, recommendations, or code assistance. The platform must disclose which AI providers are used, what data is sent, whether uploaded assignments are processed, and whether data is used for training. We do not state that assignment data is never used for training unless the technical configuration and provider agreements confirm that position."
+      "When you use the AI mentor, your question and your work in the project are sent to an AI service to produce the answer. The AI Usage Policy names the services and explains what is sent."
     ],
   },
   {
     heading: "Data Storage and Security",
     paragraphs: [
-      "We store personal data in systems designed to meet a reasonable standard of security for an EdTech SaaS product. This includes access controls, secure authentication, careful platform monitoring, and secure storage of operational data. However, no digital system can guarantee absolute security, and the platform should not claim that data is immune from all risk. We maintain administrative safeguards, encryption where technically implemented, and controlled access to minimize avoidable exposures."
+      "We protect personal information with access controls, encrypted connections, hashed passwords and limits on repeated sign-in attempts. No system is completely safe, so we can't promise that a breach will never happen."
     ],
   },
   {
@@ -100,7 +100,7 @@ const sections = [
   {
     heading: "Children's Personal Data",
     paragraphs: [
-      "The platform is intended for students and learners, and parents or guardians may be involved in consent or support processes. Where children are involved, the platform must apply lawful consent and parental guardian requirements where applicable. The service should not treat an account as if it has all parental or legal consent automatically."
+      "MakeMistakes is made for college students and freshers. If you are under 18, a parent or guardian must agree before you create an account. If you believe a child has an account without that agreement, write to us and we will remove it."
     ],
   },
   {
@@ -118,7 +118,7 @@ const sections = [
   {
     heading: "Contact Information",
     paragraphs: [
-      "For questions or requests relating to personal data, deletion, consent, or subscriptions, contact the MakeMistakes administrator or legal compliance contact. The exact address and contact information should be entered in the admin configuration file and not assumed or invented."
+      "For questions about your personal information, use the contact details at the end of this page."
     ],
   },
 ];
@@ -126,11 +126,9 @@ const sections = [
 export default function PrivacyPolicyPage() {
   return (
     <LegalPage
+      slug="privacy-policy"
       title="Privacy Policy"
-      version="1.0"
-      effectiveDate="2026-11-01"
-      lastUpdated="2026-11-01"
-      description="This Privacy Policy explains how MakeMistakes handles student and user information in a privacy-conscious and compliance-aware manner. It distinguishes between current practices, future functionality, and settings that are expressly configurable by the business administrator."
+      description="This Privacy Policy explains how MakeMistakes handles student and user information in a privacy-conscious and compliance-aware manner."
       sections={sections}
     />
   );

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { resolveAppBaseUrl } from "@/lib/security/appBaseUrl";
 import { applyNoStoreHeaders } from "@/lib/cacheHeaders";
+import { recordTermsAcceptance } from "@/lib/termsAcceptance";
 import {
   resolveOrCreateUser,
   SESSION_COOKIE_NAME,
@@ -127,6 +128,10 @@ export async function GET(req: Request) {
 
     // 3. Resolve existing user or auto-create a student account cleanly
     const user = await resolveOrCreateUser(email);
+    // The Google button says that continuing accepts the terms.
+    await recordTermsAcceptance(user.email, "google").catch((error: unknown) =>
+      console.error("[Google OAuth] Could not record the accepted terms:", error)
+    );
     const sessionToken = signSessionToken({
       userId: user.id,
       email: user.email,

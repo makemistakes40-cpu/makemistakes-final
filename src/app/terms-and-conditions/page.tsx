@@ -47,7 +47,7 @@ const sections = [
   {
     heading: "AI-Generated Content",
     paragraphs: [
-      "The platform may provide AI-enabled assistance that generates recommendations, code suggestions, explanations, or structured feedback. AI outputs are assistive and may be incomplete, inaccurate, or not suitable for all contexts. Students remain responsible for reviewing AI-generated content before relying on it for academic or professional purposes."
+      "The platform may provide AI-enabled assistance that generates recommendations, explanations, or structured feedback. AI outputs are assistive and may be incomplete, inaccurate, or not suitable for all contexts. Students remain responsible for reviewing AI-generated content before relying on it for academic or professional purposes."
     ],
   },
   {
@@ -65,25 +65,25 @@ const sections = [
   {
     heading: "Subscription Plans",
     paragraphs: [
-      "MakeMistakes may offer subscription plans that unlock additional features, higher usage limits, or premium access. Plan availability, pricing, and terms are subject to the platform's current subscription configuration and may change with notice where required by business decisions and applicable law."
+      "MakeMistakes has a free plan and paid plans. A paid plan opens every problem and gives more AI credits for a set time. The price, the length and what is included are shown before you pay. A later price change doesn't affect a plan you have already paid for."
     ],
   },
   {
     heading: "Payments",
     paragraphs: [
-      "Payments are processed through authorized gateways. Users are responsible for timely payment and must ensure that billing information is accurate. MakeMistakes will not directly store raw card data unless required by a configured payment provider and disclosed appropriately."
+      "Payments are handled by our payment partner. Card numbers and UPI details are entered on their page, and we don't store them."
     ],
   },
   {
     heading: "Renewals and Cancellations",
     paragraphs: [
-      "Subscriptions may renew automatically unless a user cancels before the renewal term or a payment failure occurs. Cancellation and refund terms are governed by the separate Refund & Cancellation Policy and by applicable consumer protection requirements. Automatic renewals must be clearly disclosed and subject to user configuration."
+      "A paid plan is one payment for a set time. It doesn't renew by itself. When it ends, the account returns to the free plan and the student's work stays available. If you buy again before the end date, the new time is added to the time you have left."
     ],
   },
   {
     heading: "Refunds",
     paragraphs: [
-      "Refund eligibility is configured by the business and must not be inconsistent with applicable consumer protection rights. Refund requests will be reviewed under the Refund & Cancellation Policy, with the final decision based on the platform's policy, billing status, and the law."
+      "Refunds are covered by the Refund & Cancellation Policy. Nothing in these terms limits the rights you have under consumer protection law."
     ],
   },
   {
@@ -113,7 +113,7 @@ const sections = [
   {
     heading: "Indemnification",
     paragraphs: [
-      "Where legally appropriate, users agree to indemnify and hold harmless MakeMistakes from claims arising from unlawful, fraudulent, or abusive activity, or from breach of these terms. The exact scope should remain aligned with legal requirements and business risk."
+      "To the extent the law allows, users are responsible for claims against MakeMistakes that arise from their own unlawful, fraudulent or abusive activity, or from breaking these terms."
     ],
   },
   {
@@ -131,13 +131,13 @@ const sections = [
   {
     heading: "Governing Law",
     paragraphs: [
-      "These Terms are governed by the laws applicable in the jurisdiction where MakeMistakes operates, with particular regard to Indian law, the Information Technology Act, and consumer protection obligations. The actual governing law should be confirmed by the business owner or administrator before publication as final policy."
+      "These Terms are governed by the laws of India."
     ],
   },
   {
     heading: "Contact Information",
     paragraphs: [
-      "For questions related to these Terms & Conditions, contact the configured legal or support contact for MakeMistakes. The final contact details must be entered in the administration configuration and should not be invented or assumed."
+      "For questions about these Terms & Conditions, use the contact details at the end of this page."
     ],
   },
 ];
@@ -145,10 +145,8 @@ const sections = [
 export default function TermsPage() {
   return (
     <LegalPage
+      slug="terms-and-conditions"
       title="Terms & Conditions"
-      version="1.0"
-      effectiveDate="2026-11-01"
-      lastUpdated="2026-11-01"
       description="These terms explain the operational relationship between MakeMistakes and its users. They protect student rights, define platform responsibilities, and clarify the limited rights needed to deliver the service."
       sections={sections}
     />

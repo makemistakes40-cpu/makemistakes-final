@@ -1,9 +1,12 @@
 /**
- * MakeMistakes BuildOS - Personal Data PDF Exporter
+ * MakeMistakes - Personal Data PDF Exporter
  *
  * Lightweight, zero-dependency, standards-compliant PDF 1.4 document builder.
  * Generates beautifully formatted, multi-page PDF documents for user data exports.
  */
+
+import type { RoleStates } from "./roles/brief";
+import { ROLES } from "./roles/guide";
 
 export interface ExportDataPayload {
   user: string;
@@ -15,8 +18,7 @@ export interface ExportDataPayload {
   journeys: Record<string, unknown>[];
   completionsCount: number;
   completions: Record<string, unknown>[];
-  workspacesCount: number;
-  workspaces: Record<string, unknown>[];
+  roleWork?: Record<string, RoleStates>;
 }
 
 export function sanitizeText(input: unknown): string {
@@ -172,7 +174,7 @@ class SimplePdfDocument {
     // Header & Footer decoration across all pages
     for (let i = 0; i < totalPages; i++) {
       const pageNum = i + 1;
-      const footerText = `MakeMistakes BuildOS - Data & Privacy Export   |   Page ${pageNum} of ${totalPages}`;
+      const footerText = `MakeMistakes - Data & Privacy Export   |   Page ${pageNum} of ${totalPages}`;
 
       // Footer divider line and text
       this.pages[i].push(`q 0.82 0.84 0.84 RG 0.5 w 45 38 m 567 38 l S Q`);
@@ -181,7 +183,7 @@ class SimplePdfDocument {
       // Header on continuation pages (page 2+)
       if (i > 0) {
         this.pages[i].push(`q 0.82 0.84 0.84 RG 0.5 w 45 755 m 567 755 l S Q`);
-        this.pages[i].push(`BT /F2 8 Tf 0.051 0.361 0.322 rg 45 760 Td (MakeMistakes BuildOS) Tj ET`);
+        this.pages[i].push(`BT /F2 8 Tf 0.051 0.361 0.322 rg 45 760 Td (MakeMistakes) Tj ET`);
         this.pages[i].push(`BT /F1 8 Tf 0.45 0.45 0.45 rg 150 760 Td (|  Personal Data & Learning Export) Tj ET`);
       }
     }
@@ -249,7 +251,7 @@ export function generatePersonalDataPdf(data: ExportDataPayload): Buffer {
   const doc = new SimplePdfDocument();
 
   // Header Banner
-  doc.drawBanner("MakeMistakes BuildOS", "Personal Data & Account Learning Export Report");
+  doc.drawBanner("MakeMistakes", "Personal Data & Account Learning Export Report");
 
   // Section 1: Account Summary
   doc.drawSectionHeader("1. Account & Security Overview");
@@ -258,7 +260,7 @@ export function generatePersonalDataPdf(data: ExportDataPayload): Buffer {
   doc.drawKeyValue("Export Timestamp", String(data.exportedAt || new Date().toISOString()));
   doc.drawKeyValue("Completed Journeys", String(data.journeysCount ?? 0));
   doc.drawKeyValue("Problem Completions", String(data.completionsCount ?? 0));
-  doc.drawKeyValue("Active Workspaces", String(data.workspacesCount ?? 0));
+  doc.drawKeyValue("Projects With Role Work", String(Object.keys(data.roleWork ?? {}).length));
 
   // Section 2: Profile Details
   doc.drawSectionHeader("2. Profile Information");
@@ -343,24 +345,27 @@ export function generatePersonalDataPdf(data: ExportDataPayload): Buffer {
     doc.drawEmptyNotice("No verified problem completions yet.");
   }
 
-  // Section 6: BuildOS Workspaces
-  doc.drawSectionHeader(`6. BuildOS Workspaces (${data.workspacesCount ?? 0})`);
-  if (data.workspaces && Array.isArray(data.workspaces) && data.workspaces.length > 0) {
-    for (let i = 0; i < data.workspaces.length; i++) {
-      const w = data.workspaces[i];
-      const lastSaved = w.updatedAt instanceof Date
-        ? w.updatedAt.toISOString()
-        : String(w.updatedAt || w.lastSaved || "Recent");
-
-      doc.drawCard([
-        { label: "Workspace #", value: String(i + 1) },
-        { label: "Project Identifier", value: w.problemId || w.projectId || w.name || "Default Project" },
-        { label: "Last Saved", value: lastSaved },
-      ]);
+  // Section 6: the student's accepted work in every role
+  const projects = Object.entries(data.roleWork ?? {});
+  doc.drawSectionHeader(`6. Role Work (${projects.length})`);
+  for (const [problemId, states] of projects) {
+    for (const role of ROLES) {
+      const answers = states[role.id]?.answers;
+      if (!answers) continue;
+      for (const { id, label } of role.questions) {
+        // A card has to fit on one page, so a long answer gets more than one.
+        (answers[id] || "-").match(/[\s\S]{1,1800}/g)!.forEach((part, index) => {
+          doc.drawCard([
+            { label: "Project", value: problemId },
+            { label: "Role", value: role.name },
+            { label: "Question", value: index === 0 ? label : `${label} (continued)` },
+            { label: "Answer", value: part },
+          ]);
+        });
+      }
     }
-  } else {
-    doc.drawEmptyNotice("No separate BuildOS workspaces registered.");
   }
+  if (projects.length === 0) doc.drawEmptyNotice("No role work yet.");
 
   return doc.build();
 }

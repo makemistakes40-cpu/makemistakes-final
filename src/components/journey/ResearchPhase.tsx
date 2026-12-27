@@ -475,7 +475,7 @@ export default function ResearchPhase({
               </h2>
             </div>
             <p className="text-xs sm:text-sm text-zinc-500 font-sans leading-relaxed max-w-3xl">
-              Every engineering decision should be backed by research. Before answering the questions below, provide at least one source that you used during your research.
+              Every decision should be backed by research. Before answering the questions below, provide at least one source that you used during your research.
             </p>
           </div>
 

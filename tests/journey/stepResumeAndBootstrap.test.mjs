@@ -184,7 +184,7 @@ test("GET /api/journey/problem with includeUserData=true bundles problem and jou
 
     const body = await res.json();
     assert.equal(body.problemId, "P000020");
-    assert.equal(body.title, "PetStay");
+    assert.match(body.title, /pet owners/i);
     assert.equal(body.userData?.exists, true);
     assert.equal(body.userData?.currentPhase, 5);
     assert.equal(body.userData?.maxAllowedPhase, 5);

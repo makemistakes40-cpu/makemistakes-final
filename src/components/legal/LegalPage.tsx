@@ -1,6 +1,11 @@
 import Link from "next/link";
 import BrandLogo from "@/components/ui/BrandLogo";
-import { companyLegalInfo } from "@/lib/legalConfig";
+import {
+  getLegalDocumentBySlug,
+  LEGAL_CONTACT,
+  SUPPORT_EMAIL,
+  type LegalDocumentKey,
+} from "@/lib/legalConfig";
 
 type LegalSection = {
   heading: string;
@@ -8,10 +13,8 @@ type LegalSection = {
 };
 
 type LegalPageProps = {
+  slug: LegalDocumentKey;
   title: string;
-  version: string;
-  effectiveDate: string;
-  lastUpdated: string;
   description: string;
   sections: LegalSection[];
   contactTitle?: string;
@@ -30,14 +33,13 @@ const documentLinkMap = {
 };
 
 export default function LegalPage({
+  slug,
   title,
-  version,
-  effectiveDate,
-  lastUpdated,
   description,
   sections,
   contactTitle = "Contact",
 }: LegalPageProps) {
+  const { version, effectiveDate, lastUpdated } = getLegalDocumentBySlug(slug)!;
   return (
     <main className="bg-[#FAF9F5] text-zinc-900">
       <div className="border-b border-zinc-200/80 bg-white/80 backdrop-blur-md">
@@ -116,14 +118,21 @@ export default function LegalPage({
               <h2 className="text-2xl font-semibold text-zinc-900">{contactTitle}</h2>
               <div className="mt-4 space-y-3 text-base leading-7 text-zinc-700">
                 <p>
-                  {companyLegalInfo.companyName} is committed to handling inquiries transparently. If you have questions about this policy, please contact the administrative team through the configured legal contact details, or use the grievance contact details listed in the administrator dashboard.
+                  Write to{" "}
+                  <a href={`mailto:${SUPPORT_EMAIL}`} className="font-medium text-teal-800 underline">
+                    {SUPPORT_EMAIL}
+                  </a>
+                  . A person reads every message.
                 </p>
-                <ul className="list-disc space-y-2 pl-5">
-                  <li>Grievance officer: {companyLegalInfo.grievanceOfficerName}</li>
-                  <li>Email: {companyLegalInfo.grievanceEmail}</li>
-                  <li>Contact: {companyLegalInfo.grievanceContact}</li>
-                  <li>Address: {companyLegalInfo.grievanceAddress}</li>
-                </ul>
+                {LEGAL_CONTACT.length > 0 && (
+                  <ul className="list-disc space-y-2 pl-5">
+                    {LEGAL_CONTACT.map((item) => (
+                      <li key={item.label}>
+                        {item.label}: {item.value}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </section>
           </article>

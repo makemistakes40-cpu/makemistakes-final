@@ -48,10 +48,8 @@ const sections = [
 export default function IntellectualPropertyPolicyPage() {
   return (
     <LegalPage
+      slug="intellectual-property-policy"
       title="Intellectual Property Policy"
-      version="1.0"
-      effectiveDate="2026-11-01"
-      lastUpdated="2026-11-01"
       description="This policy explains what MakeMistakes owns, what students own, and how limited rights are granted for hosting, processing, and operating assignment and learning features."
       sections={sections}
     />

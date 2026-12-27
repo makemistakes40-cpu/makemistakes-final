@@ -18,56 +18,48 @@ export type LegalDocumentInfo = {
   lastUpdated: string;
 };
 
-export const companyLegalInfo = {
-  companyName: "MakeMistakes",
-  businessModel: "B2C EdTech SaaS",
-  jurisdiction: "India",
-  privacyContact: "To be configured by administrator",
-  grievanceOfficerName: "To be configured by administrator",
-  grievanceEmail: "To be configured by administrator",
-  grievanceContact: "To be configured by administrator",
-  grievanceAddress: "To be configured by administrator",
-  refundEligibility: "To be configured by administrator",
-  refundWindowDays: "To be configured by administrator",
-  subscriptionAutoRenewal: "To be configured by administrator",
-  cancellationRules: "To be configured by administrator",
-  refundProcessingTimeline: "To be configured by administrator",
-  aiProviderDisclosure: "To be configured by administrator",
-  cookiePreferenceVersion: "2026.01",
-};
+/** Also the reply-to address on every email the site sends. */
+export const SUPPORT_EMAIL = "support@makemistakes.in";
+
+/**
+ * Extra lines for the contact box on the legal pages, such as the name of the
+ * grievance officer and the postal address. Add them once the business has decided
+ * them; the pages show only what is listed here.
+ */
+export const LEGAL_CONTACT: { label: string; value: string }[] = [];
 
 export const legalDocuments: LegalDocumentInfo[] = [
   {
     slug: "privacy-policy",
     title: "Privacy Policy",
     route: "/privacy-policy",
-    version: "1.0",
-    effectiveDate: "2026-11-01",
-    lastUpdated: "2026-11-01",
+    version: "1.1",
+    effectiveDate: "2026-12-27",
+    lastUpdated: "2026-12-27",
   },
   {
     slug: "terms-and-conditions",
     title: "Terms & Conditions",
     route: "/terms-and-conditions",
-    version: "1.0",
-    effectiveDate: "2026-11-01",
-    lastUpdated: "2026-11-01",
+    version: "1.1",
+    effectiveDate: "2026-12-27",
+    lastUpdated: "2026-12-27",
   },
   {
     slug: "refund-policy",
     title: "Refund & Cancellation Policy",
     route: "/refund-policy",
-    version: "1.0",
-    effectiveDate: "2026-11-01",
-    lastUpdated: "2026-11-01",
+    version: "1.1",
+    effectiveDate: "2026-12-27",
+    lastUpdated: "2026-12-27",
   },
   {
     slug: "cookie-policy",
     title: "Cookie Policy",
     route: "/cookie-policy",
-    version: "1.0",
-    effectiveDate: "2026-11-01",
-    lastUpdated: "2026-11-01",
+    version: "1.1",
+    effectiveDate: "2026-12-27",
+    lastUpdated: "2026-12-27",
   },
   {
     slug: "acceptable-use-policy",
@@ -89,25 +81,25 @@ export const legalDocuments: LegalDocumentInfo[] = [
     slug: "ai-usage-policy",
     title: "AI Usage Policy",
     route: "/ai-usage-policy",
-    version: "1.0",
-    effectiveDate: "2026-11-01",
-    lastUpdated: "2026-11-01",
+    version: "1.1",
+    effectiveDate: "2026-12-27",
+    lastUpdated: "2026-12-27",
   },
   {
     slug: "grievance-redressal",
     title: "Grievance Redressal Policy",
     route: "/grievance-redressal",
-    version: "1.0",
-    effectiveDate: "2026-11-01",
-    lastUpdated: "2026-11-01",
+    version: "1.1",
+    effectiveDate: "2026-12-27",
+    lastUpdated: "2026-12-27",
   },
   {
     slug: "data-deletion-policy",
     title: "Data Retention and Deletion Policy",
     route: "/data-deletion-policy",
-    version: "1.0",
-    effectiveDate: "2026-11-01",
-    lastUpdated: "2026-11-01",
+    version: "1.1",
+    effectiveDate: "2026-12-27",
+    lastUpdated: "2026-12-27",
   },
 ];
 

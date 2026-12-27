@@ -1,4 +1,5 @@
 import type { Db } from "mongodb";
+import { countDone, ROLE_WORK } from "@/lib/roles/work";
 import { escapeRegex } from "./queryHelpers";
 import type { PaginationParams } from "./types";
 
@@ -28,10 +29,7 @@ export async function listAdminProjects(
           currentPhase: 1,
           createdAt: 1,
           updatedAt: 1,
-          "phases.deploy.githubRepoUrl": 1,
-          "phases.deploy.isPushed": 1,
           "phases.deploy.liveUrl": 1,
-          "phases.deploy.githubUsername": 1,
         },
       })
       .sort({ updatedAt: -1 })
@@ -58,6 +56,14 @@ export async function listAdminProjects(
         .toArray()
     : [];
 
+  const work = pairs.length
+    ? await db
+        .collection(ROLE_WORK)
+        .find({ $or: pairs })
+        .toArray()
+    : [];
+  const rolesDone = new Map(work.map((doc) => [`${doc.userId}::${doc.problemId}`, countDone(doc.roles)]));
+
   const compSet = new Map(
     completions.map((c) => [`${c.userId}::${c.problemId}`, c])
   );
@@ -67,10 +73,6 @@ export async function listAdminProjects(
       const deploy = (j.phases as { deploy?: Record<string, unknown> } | undefined)?.deploy || {};
       const comp = compSet.get(`${j.userId}::${j.problemId}`);
       const liveUrl = typeof deploy.liveUrl === "string" && deploy.liveUrl.trim() ? deploy.liveUrl.trim() : null;
-      const githubRepoUrl =
-        typeof deploy.githubRepoUrl === "string" && deploy.githubRepoUrl.trim()
-          ? deploy.githubRepoUrl.trim()
-          : null;
 
       return {
         userId: String(j.userId || ""),
@@ -80,9 +82,7 @@ export async function listAdminProjects(
         currentPhase: typeof j.currentPhase === "number" ? j.currentPhase : 1,
         completed: Boolean(comp) || j.status === "completed",
         portfolioVerified: Boolean(comp?.verified),
-        deploymentStatus: liveUrl ? "DEPLOYED" : githubRepoUrl ? "PUSHED" : "IN_WORKSPACE",
-        githubRepoUrl,
-        githubLinked: Boolean(deploy.githubUsername || githubRepoUrl),
+        rolesDone: rolesDone.get(`${j.userId}::${j.problemId}`) ?? 0,
         liveUrl,
         createdAt: j.createdAt instanceof Date ? j.createdAt.toISOString() : null,
         updatedAt: j.updatedAt instanceof Date ? j.updatedAt.toISOString() : null,

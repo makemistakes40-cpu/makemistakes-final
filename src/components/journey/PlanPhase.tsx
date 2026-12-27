@@ -398,7 +398,7 @@ export default function PlanPhase({
             className="inline-flex items-center gap-2 text-xs font-mono font-medium text-zinc-500 hover:text-zinc-900 transition-colors group cursor-pointer"
           >
             <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-1" />
-            <span>← Back to Journey</span>
+            <span>Back</span>
           </Link>
 
           <button
@@ -423,11 +423,11 @@ export default function PlanPhase({
           </div>
 
           <h1 className="font-serif text-4xl sm:text-6xl font-bold text-zinc-900 tracking-tight leading-[1.08]">
-            Plan the Engineering Work
+            Plan the Work
           </h1>
 
           <p className="text-base sm:text-lg text-zinc-600 leading-relaxed font-sans max-w-2xl">
-            Before writing code, break your product into manageable engineering tasks and decide how it will be built.
+            Break your product into parts and decide in which order they come. Plain words are fine. You don&apos;t write any code.
           </p>
         </div>
 
@@ -457,7 +457,7 @@ export default function PlanPhase({
                 </div>
               </div>
               <div className="pt-2 border-t border-zinc-100 flex items-center justify-between text-[10px] font-mono text-zinc-400">
-                <span>Architecture</span>
+                <span>Your product</span>
                 <span className="text-teal-700 font-bold">100% Plan</span>
               </div>
             </div>
@@ -488,7 +488,7 @@ export default function PlanPhase({
               </h2>
             </div>
             <p className="text-xs text-zinc-500 font-sans leading-relaxed">
-              What major modules does your product need? Break your product into independent engineering modules.
+              What major modules does your product need? A module is one part that does one job, such as booking or payments.
             </p>
           </div>
 
@@ -543,19 +543,19 @@ export default function PlanPhase({
               </h2>
             </div>
             <p className="text-xs text-zinc-500 font-sans leading-relaxed">
-              What technologies will you use? Fill in the technologies you plan to use for your product.
+              What could each part be made with? Fill in at least one. If you&apos;re not sure, write &ldquo;let the AI tool choose&rdquo;. You&apos;ll meet the people who decide this in the next step.
             </p>
           </div>
 
           <div className="space-y-2.5 pt-1">
             {[
-              { key: "frontend", label: "Frontend", placeholder: "e.g. Next.js 14, Tailwind CSS, TypeScript" },
-              { key: "backend", label: "Backend", placeholder: "e.g. Node.js Express, Next.js API Routes" },
-              { key: "database", label: "Database", placeholder: "e.g. PostgreSQL, Prisma ORM" },
-              { key: "authentication", label: "Authentication", placeholder: "e.g. NextAuth.js, JWT, OTP" },
-              { key: "notifications", label: "Notifications", placeholder: "e.g. Web Push API, Twilio SMS" },
-              { key: "hosting", label: "Hosting", placeholder: "e.g. Vercel, AWS EC2, Docker" },
-              { key: "externalApis", label: "External APIs", placeholder: "e.g. FDA Open Data, SendGrid" },
+              { key: "frontend", label: "What people see", placeholder: "e.g. A website that works on phones" },
+              { key: "backend", label: "What runs behind", placeholder: "e.g. A small server, or let the AI tool choose" },
+              { key: "database", label: "Database", placeholder: "e.g. Supabase" },
+              { key: "authentication", label: "Signing in", placeholder: "e.g. Phone number and a code" },
+              { key: "notifications", label: "Notifications", placeholder: "e.g. WhatsApp or email" },
+              { key: "hosting", label: "Where it lives", placeholder: "e.g. Vercel" },
+              { key: "externalApis", label: "Other services", placeholder: "e.g. UPI payments, maps" },
             ].map((row) => (
               <div key={row.key} className="flex items-center gap-3">
                 <span className="w-28 text-xs font-semibold text-zinc-700 shrink-0 font-sans">
@@ -589,16 +589,16 @@ export default function PlanPhase({
               </h2>
             </div>
             <p className="text-xs text-zinc-500 font-sans leading-relaxed">
-              What data will your application store? Define your database entities and their important attributes.
+              What does your product need to remember? List the things, such as a customer or an order, and what you note about each.
             </p>
           </div>
 
           <div className="space-y-3 pt-1">
             {/* Table Header */}
             <div className="grid grid-cols-12 gap-2 text-[11px] font-mono font-bold text-zinc-500 px-1 uppercase tracking-wider">
-              <div className="col-span-3">Entity Name</div>
-              <div className="col-span-4">Description</div>
-              <div className="col-span-4">Important Attributes</div>
+              <div className="col-span-3">Thing</div>
+              <div className="col-span-4">What it is</div>
+              <div className="col-span-4">What you note</div>
               <div className="col-span-1 text-center">Action</div>
             </div>
 
@@ -612,7 +612,7 @@ export default function PlanPhase({
                     onChange={(e) =>
                       handleUpdateEntity(ent.id, "name", e.target.value)
                     }
-                    placeholder="e.g. User"
+                    placeholder="e.g. Customer"
                     className="w-full px-3 py-2 rounded-lg border border-zinc-200 text-xs font-sans text-zinc-800 placeholder-zinc-400 bg-zinc-50/50 focus:bg-white focus:border-teal-500 focus:outline-none"
                   />
                 </div>
@@ -623,7 +623,7 @@ export default function PlanPhase({
                     onChange={(e) =>
                       handleUpdateEntity(ent.id, "description", e.target.value)
                     }
-                    placeholder="e.g. Stores user info"
+                    placeholder="e.g. Who orders"
                     className="w-full px-3 py-2 rounded-lg border border-zinc-200 text-xs font-sans text-zinc-800 placeholder-zinc-400 bg-zinc-50/50 focus:bg-white focus:border-teal-500 focus:outline-none"
                   />
                 </div>
@@ -634,7 +634,7 @@ export default function PlanPhase({
                     onChange={(e) =>
                       handleUpdateEntity(ent.id, "attributes", e.target.value)
                     }
-                    placeholder="e.g. id, name, email"
+                    placeholder="e.g. name, phone number"
                     className="w-full px-3 py-2 rounded-lg border border-zinc-200 text-xs font-sans text-zinc-800 placeholder-zinc-400 bg-zinc-50/50 focus:bg-white focus:border-teal-500 focus:outline-none"
                   />
                 </div>
@@ -644,7 +644,7 @@ export default function PlanPhase({
                       type="button"
                       onClick={() => handleDeleteEntity(ent.id)}
                       className="p-1.5 text-zinc-400 hover:text-rose-600 transition-colors cursor-pointer"
-                      title="Delete Entity"
+                      title="Delete this row"
                     >
                       <Trash2 className="h-3.5 w-3.5 mx-auto" />
                     </button>
@@ -661,7 +661,7 @@ export default function PlanPhase({
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 text-xs font-mono font-semibold text-zinc-700 shadow-2xs transition-all cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5 text-teal-700" />
-              <span>Add Entity</span>
+              <span>Add a thing</span>
             </button>
           </div>
         </div>
@@ -680,7 +680,7 @@ export default function PlanPhase({
               </h2>
             </div>
             <p className="text-xs text-zinc-500 font-sans leading-relaxed">
-              How will information move through your system? Build a simple flow of how your application will work.
+              What happens first, next and last when someone uses your product?
             </p>
           </div>
 
@@ -744,7 +744,7 @@ export default function PlanPhase({
               </h2>
             </div>
             <p className="text-xs text-zinc-500 font-sans leading-relaxed">
-              In what order will you build your product? Create your implementation phases.
+              In what order would you make it? Put the most useful part first.
             </p>
           </div>
 
@@ -807,7 +807,7 @@ export default function PlanPhase({
             </div>
 
             <p className="text-xs text-zinc-500 font-sans leading-relaxed">
-              What challenges do you expect while building this product? Describe technical risks, assumptions, dependencies, or difficult parts.
+              What challenges do you expect while building this product? What could go wrong, and what are you not sure about?
             </p>
           </div>
 
@@ -838,7 +838,7 @@ export default function PlanPhase({
                 Planning Summary
               </h2>
               <p className="text-xs text-zinc-500 font-sans mt-0.5">
-                Complete the planning worksheet to generate your Engineering Blueprint.
+                Complete the worksheet to see your plan here.
               </p>
             </div>
           </div>
@@ -846,7 +846,7 @@ export default function PlanPhase({
           {isWorksheetComplete ? (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-mono font-semibold">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              Engineering Blueprint Ready
+              Your plan is ready
             </span>
           ) : (
             <span className="text-xs font-mono text-zinc-400">In Progress</span>
@@ -857,7 +857,7 @@ export default function PlanPhase({
           <div className="p-8 border-2 border-dashed border-zinc-200 rounded-2xl text-center space-y-3 bg-zinc-50/40">
             <FileCheck className="h-9 w-9 text-teal-600/70 mx-auto" />
             <p className="text-xs font-semibold text-zinc-700">
-              Complete the planning worksheet to generate your Engineering Blueprint.
+              Complete the worksheet to see your plan here.
             </p>
             <p className="text-[11px] font-mono text-zinc-400">
               Fill in Modules, Tech Stack, Database Entities, App Flow, Roadmap, and Risks.
@@ -867,7 +867,7 @@ export default function PlanPhase({
           <div className="p-6 bg-teal-50/40 border border-teal-200/80 rounded-2xl space-y-4 text-xs font-sans">
             <div className="flex items-center justify-between border-b border-teal-200/60 pb-3">
               <span className="font-bold text-sm text-teal-950 font-serif">
-                Engineering Blueprint Summary
+                Your plan
               </span>
               <span className="text-[10px] font-mono text-teal-800 font-bold bg-teal-100 px-2 py-0.5 rounded uppercase">
                 READY FOR BUILD PHASE
@@ -922,7 +922,7 @@ export default function PlanPhase({
               : "bg-zinc-200 text-zinc-400 cursor-not-allowed border border-zinc-300 shadow-none"
           }`}
         >
-          <span>{isSaving ? "Preparing BuildOS..." : "Continue to Build →"}</span>
+          <span>{isSaving ? "Saving…" : "Continue to Build →"}</span>
         </button>
       </footer>
     </div>

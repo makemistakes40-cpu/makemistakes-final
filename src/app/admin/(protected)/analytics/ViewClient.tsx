@@ -82,7 +82,7 @@ export default function AdminLearningAnalyticsPage() {
   return (
     <AdminShell
       title="Learning Analytics"
-      subtitle="Aggregate completion rates, phase drop-off funnel, quiz accuracy, and difficult problem metrics"
+      subtitle="Aggregate completion rates, phase drop-off funnel, and difficult problem metrics"
       requiredPermission="admin:read_learning"
     >
       <div className="mb-6">
@@ -102,9 +102,9 @@ export default function AdminLearningAnalyticsPage() {
               accent
             />
             <AdminStatCard
-              label="Discover Quiz Pass"
+              label="Finished Discover"
               value={`${data.summary.discoverPassRatePct}%`}
-              subvalue={`${data.summary.discoverAttempted} quizzes attempted`}
+              subvalue={`${data.summary.discoverAttempted} projects started`}
             />
             <AdminStatCard
               label="Multi-Project Retention"

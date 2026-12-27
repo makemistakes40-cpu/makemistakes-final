@@ -18,15 +18,6 @@ export interface LeaderboardResult {
   total: number;
   window: "global" | "monthly";
   month?: string; // YYYY-MM when window === "monthly"
-  /** Whether the student has met all verified difficulty requirements. */
-  unlocked: boolean;
-  progress: {
-    beginner: { completed: number; required: number };
-    intermediate: { completed: number; required: number };
-    advanced: { completed: number; required: number };
-    completed: number;
-    required: number;
-  };
   currentUserRank: number | null;
 }
 

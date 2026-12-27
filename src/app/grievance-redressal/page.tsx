@@ -2,39 +2,27 @@ import LegalPage from "@/components/legal/LegalPage";
 
 const sections = [
   {
-    heading: "Purpose",
+    heading: "What you can write to us about",
     paragraphs: [
-      "The Grievance Redressal Policy explains how users may raise concerns relating to privacy, subscription issues, abusive content, account access, intellectual property complaints, or other platform matters. The aim is to provide a clear, accessible, and accountable complaint process."
+      "You can complain about your account, a payment, your personal information, a review of your work, copied content, or how someone behaved on the platform.",
     ],
   },
   {
-    heading: "How to Submit a Complaint",
+    heading: "How to complain",
     paragraphs: [
-      "Users should send the complaint through the designated support or grievance contact. The complaint should include the user's contact information, a summary of the issue, relevant dates, the service or feature involved, and any supporting documents or screenshots."
+      "Use the Help page in your account, or send an email to the address at the end of this page. Tell us what happened, when it happened and what you want us to do. Add screenshots or an order number if you have them.",
     ],
   },
   {
-    heading: "Acknowledgement and Review",
+    heading: "What we do next",
     paragraphs: [
-      "The platform will acknowledge the complaint in a reasonable timeframe and review the matter using internal processes, logs, and supporting evidence. The exact acknowledgement timeline should be configured by the administrator and reflected in the public policy or support documentation."
+      "A person reads your complaint, checks the records and replies by email. We may ask for more details. We deal first with complaints about safety, privacy and money.",
     ],
   },
   {
-    heading: "Escalation",
+    heading: "If you don't agree with the answer",
     paragraphs: [
-      "If the issue is unresolved, the user may ask for escalation through the designated grievance channel or the appropriate legal or support contact. Escalation should include the original complaint reference and any prior responses to help maintain continuity."
-    ],
-  },
-  {
-    heading: "Complaint Categories",
-    paragraphs: [
-      "Common complaints may involve account access, privacy concerns, payment disputes, intellectual property issues, abusive conduct, inappropriate content, or service availability. The platform will triage each complaint based on severity, urgency, and any legal reporting obligations."
-    ],
-  },
-  {
-    heading: "Contact Configuration",
-    paragraphs: [
-      "The final grievance contact details, including the officer name, email, phone, and physical address, must be configured by the business administrator. If those details have not been provided, the legal section should remain marked as pending configuration and not published as a completed legal claim."
+      "Reply to the same email and say why. Someone will look at it again. You can also go to the consumer helpline or another authority at any time. You don't need our permission.",
     ],
   },
 ];
@@ -42,11 +30,9 @@ const sections = [
 export default function GrievanceRedressalPage() {
   return (
     <LegalPage
+      slug="grievance-redressal"
       title="Grievance Redressal Policy"
-      version="1.0"
-      effectiveDate="2026-11-01"
-      lastUpdated="2026-11-01"
-      description="This policy provides the process for users to raise complaints, request review, and escalate unresolved issues in a transparent and accountable manner."
+      description="How to make a complaint and what happens after you do."
       sections={sections}
     />
   );

@@ -40,13 +40,13 @@ const sections = [
   {
     heading: "Third-Party Services",
     paragraphs: [
-      "If the platform uses third-party providers for analytics, personalization, or marketing, those providers will only receive data in line with the selected consent preferences and the product's configured policies. The platform should avoid activating non-essential tracking before valid consent."
+      "MakeMistakes doesn't use analytics, advertising or tracking cookies today. If that changes, they will be switched on only for people who agreed to them, and this policy will name them."
     ],
   },
   {
     heading: "Your Choices",
     paragraphs: [
-      "You may choose to accept or reject optional cookies at any time. If you reject non-essential cookies, the platform will continue to work for essential services, but some optional features may be limited. The final consent state can be reviewed in the platform or legal settings, subject to administrator configuration."
+      "You can reject optional cookies and still use the whole platform. To change your choice later, clear the cookies for this site in your browser and the question appears again."
     ],
   },
 ];
@@ -54,10 +54,8 @@ const sections = [
 export default function CookiePolicyPage() {
   return (
     <LegalPage
+      slug="cookie-policy"
       title="Cookie Policy"
-      version="1.0"
-      effectiveDate="2026-11-01"
-      lastUpdated="2026-11-01"
       description="This Cookie Policy explains the categories of cookies used by MakeMistakes, the consent choices available to users, and the product safeguards that prevent non-essential tracking before consent is provided."
       sections={sections}
     />

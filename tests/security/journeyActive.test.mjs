@@ -114,7 +114,6 @@ test("active journey route returns the user's in-progress journey (ownership-sco
   const res = await GET(authRequest(userId));
   assert.equal(res.status, 200);
   const body = await res.json();
-  assert.equal(body.empty, false);
   assert.equal(body.problemId, "P000100");
   assert.equal(body.isUnfinished, true);
   assert.equal(body.status, "in_progress");
@@ -131,7 +130,6 @@ test("new user is directed to the first free problem", async () => {
   const res = await GET(authRequest(userId));
   assert.equal(res.status, 200);
   const body = await res.json();
-  assert.equal(body.empty, false);
   assert.equal(body.problemId, DEFAULT_PROBLEM_ID);
   assert.equal(body.isUnfinished, false);
   assert.equal(body.status, "not_started");

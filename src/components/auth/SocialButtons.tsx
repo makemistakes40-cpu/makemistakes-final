@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useState, useSyncExternalStore } from "react";
 import { Loader2 } from "lucide-react";
 
@@ -102,6 +103,11 @@ export default function SocialButtons({
         )}
         <span>{redirecting ? "Redirecting to Google..." : label}</span>
       </button>
+      <p className="text-center text-[11px] leading-relaxed text-zinc-500">
+        By continuing with Google you accept the{" "}
+        <Link href="/terms-and-conditions" className="underline">Terms</Link> and the{" "}
+        <Link href="/privacy-policy" className="underline">Privacy Policy</Link>.
+      </p>
     </div>
   );
 }

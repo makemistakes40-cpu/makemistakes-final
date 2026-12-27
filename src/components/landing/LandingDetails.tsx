@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { PLANS } from "@/lib/plans";
+import { ROLE_COUNT } from "@/lib/roles/guide";
 import { Logo } from "./LandingHero";
 import styles from "./landing.module.css";
 
 const EVERYDAY_PROBLEMS = [
   "Why can't tiffin subscribers customize daily meals?",
-  "Why are half of rental listings fake broker clickbait?",
-  "Why don't parents get real-time visibility when school buses run late?",
+  "Why are so many rental listings misleading?",
+  "Why don't parents get updates when school buses run late?",
   "Why do hospitals hide procedure pricing from patients?",
 ];
 
@@ -26,7 +27,7 @@ const PLAN_COLUMNS = [
 const QUESTIONS = [
   {
     q: "Will this get me an internship?",
-    a: "We can't promise one. Once you finish two products in a domain and pass our quality check, we plan to share your profile with funded startups. They decide whom to contact.",
+    a: "We can't promise one. Once you finish two products in a domain and pass our quality check, you can choose to be seen by startups that we have checked. They decide whom to contact.",
   },
   {
     q: "Will you share my profile without asking?",
@@ -37,16 +38,16 @@ const QUESTIONS = [
     a: "No. Two good products in one domain are enough. Fifteen, each scoring 70 or more, puts you first in the list.",
   },
   {
-    q: "Will the AI write the code for me?",
-    a: "Not whole features on your first projects. It explains, gives hints and shows small examples. Later it can help with specific parts after you've tried them yourself.",
+    q: "Do I have to write code?",
+    a: "No. You decide what the product does, how it looks, what it stores and how to test it. When you want it online, an AI building tool outside MakeMistakes writes the code from your decisions.",
   },
   {
     q: "Can I choose my problem on the free plan?",
     a: "Not yet. Every free account gets the same two problems: freelancer payments and small-business invoices. Paid plans open every problem from the start.",
   },
   {
-    q: "Where does my code go?",
-    a: "You write it in the browser, then push it to your own GitHub account.",
+    q: "Do I have to put my product online?",
+    a: "No. You finish with a product file either way. You need a live link only when you want us to check your work for startups.",
   },
 ];
 
@@ -90,7 +91,7 @@ export function Problems() {
       <h2>Start with a problem worth solving</h2>
       <p className={styles.sub}>
         Free accounts start with two: freelancers who disappear after part payment, and small
-        businesses losing hours to invoices. Paid plans open a list of more than 1,800.
+        businesses losing hours to invoices. Paid plans open more than 90 others in eight domains.
       </p>
       <div className={styles.problems}>
         <div>
@@ -102,7 +103,7 @@ export function Problems() {
           </ul>
         </div>
         <div>
-          <h3>Startups that didn&apos;t make it</h3>
+          <h3>Why some startups didn&apos;t make it</h3>
           <ul>
             {FAILED_STARTUPS.map((startup) => (
               <li key={startup.name}>
@@ -145,8 +146,8 @@ export function Pricing() {
             {PLAN_COLUMNS.map(({ plan, problems }) => <td key={plan.id}>{problems}</td>)}
           </tr>
           <tr>
-            <th scope="row">Stages</th>
-            {PLAN_COLUMNS.map(({ plan }) => <td key={plan.id}>All four</td>)}
+            <th scope="row">Roles you work in</th>
+            {PLAN_COLUMNS.map(({ plan }) => <td key={plan.id}>All {ROLE_COUNT}</td>)}
           </tr>
           <tr>
             <th scope="row">AI credits</th>
@@ -207,7 +208,7 @@ export function LandingFooter() {
         <div className={`${styles.in} ${styles.footerIn}`}>
           <div>
             <Logo />
-            <p>Students and freshers build a real product here, from the problem to a live link.</p>
+            <p>Students and freshers learn here how a product is made, from the problem to launch.</p>
           </div>
           {FOOTER_COLUMNS.map((column) => (
             <nav key={column.title} aria-label={column.title}>

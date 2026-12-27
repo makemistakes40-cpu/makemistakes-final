@@ -8,6 +8,7 @@ import {
   walletSubscription,
 } from "@/lib/nova/accountCredits";
 import { reconcileAndGetWallet, type NovaWalletDocument } from "@/lib/nova/allocationEngine";
+import { countDone, loadRoleWork } from "@/lib/roles/work";
 import { writeAdminAuditLog } from "./auditLog";
 import { escapeRegex } from "./queryHelpers";
 import type { AdminAccountRecord, PaginationParams } from "./types";
@@ -136,7 +137,7 @@ export async function listAdminUsers(
       ])
       .toArray(),
     db
-      .collection("build_workspaces")
+      .collection("role_work")
       .aggregate<{ _id: string; count: number }>([
         { $match: { userId: { $in: allIdentifiers } } },
         { $group: { _id: "$userId", count: { $sum: 1 } } },
@@ -258,7 +259,7 @@ export async function getAdminUserDetail(db: Db, userId: string) {
     novaUsageAgg,
     journeys,
     completions,
-    workspaces,
+    roleWork,
     auditHistory,
   ] = await Promise.all([
     db.collection("user_profiles").findOne(
@@ -319,15 +320,7 @@ export async function getAdminUserDetail(db: Db, userId: string) {
       .sort({ completedAt: -1 })
       .limit(50)
       .toArray(),
-    db
-      .collection("build_workspaces")
-      .find(
-        { userId: { $in: identifiers } },
-        { projection: { _id: 0, problemId: 1, status: 1, level: 1, createdAt: 1, updatedAt: 1 } }
-      )
-      .sort({ updatedAt: -1 })
-      .limit(50)
-      .toArray(),
+    loadRoleWork(db, identifiers),
     db
       .collection("admin_audit_logs")
       .find({ targetId: { $in: [user.id, email] } })
@@ -409,7 +402,7 @@ export async function getAdminUserDetail(db: Db, userId: string) {
         productName: j.productName ? String(j.productName) : null,
         currentPhase: typeof j.currentPhase === "number" ? j.currentPhase : 1,
         status: String(j.status || "in_progress"),
-        githubRepoUrl: (j.phases as { deploy?: { githubRepoUrl?: string } } | undefined)?.deploy?.githubRepoUrl || null,
+        rolesDone: countDone(roleWork.get(String(j.problemId || ""))),
         liveUrl: (j.phases as { deploy?: { liveUrl?: string } } | undefined)?.deploy?.liveUrl || null,
         updatedAt: j.updatedAt instanceof Date ? j.updatedAt.toISOString() : null,
       })),
@@ -418,13 +411,6 @@ export async function getAdminUserDetail(db: Db, userId: string) {
         status: String(c.status || ""),
         verified: Boolean(c.verified),
         completedAt: c.completedAt instanceof Date ? c.completedAt.toISOString() : null,
-      })),
-      workspaces: workspaces.map((w) => ({
-        problemId: String(w.problemId || ""),
-        status: String(w.status || ""),
-        level: String(w.level || ""),
-        createdAt: w.createdAt instanceof Date ? w.createdAt.toISOString() : null,
-        updatedAt: w.updatedAt instanceof Date ? w.updatedAt.toISOString() : null,
       })),
     },
     supportHistory: {

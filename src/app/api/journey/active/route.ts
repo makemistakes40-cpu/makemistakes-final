@@ -1,147 +1,64 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/mongodb";
-import {
-  sortProblemsNumerically,
-  normalizeProblemId,
-  DEFAULT_PROBLEM_ID,
-  FREE_PROBLEM_IDS,
-} from "@/lib/problemId";
 import { applyNoStoreHeaders } from "@/lib/cacheHeaders";
-import { getAuthenticatedIdentity } from "@/lib/security/sessionIdentity";
-import { migrateStoredJourneyPhase } from "@/lib/nova/projectProgress";
 import { computeMaxAllowedPhase } from "@/lib/journey/userDataLoader";
+import { getDb } from "@/lib/mongodb";
+import { migrateStoredJourneyPhase } from "@/lib/nova/projectProgress";
+import { DEFAULT_PROBLEM_ID, FREE_PROBLEM_IDS, normalizeProblemId } from "@/lib/problemId";
+import { findProblem, findProblems } from "@/lib/problemLibrary";
+import { getAuthenticatedIdentity } from "@/lib/security/sessionIdentity";
 
+const json = (body: unknown, status = 200) =>
+  applyNoStoreHeaders(NextResponse.json(body, { status }));
+
+/** The project to continue, or the free problem to start with. */
 export async function GET(req: Request) {
   try {
     const identity = await getAuthenticatedIdentity(req);
-    if (!identity) {
-      return applyNoStoreHeaders(
-        NextResponse.json({ error: "Authentication required" }, { status: 401 })
-      );
-    }
-
-    if (!process.env.DATABASE_URL) {
-      return applyNoStoreHeaders(
-        NextResponse.json({ error: "DATABASE_URL is not configured" }, { status: 500 })
-      );
-    }
-
-    const userIdFilter = { userId: { $in: identity.userIds } };
+    if (!identity) return json({ error: "Authentication required" }, 401);
 
     const db = await getDb();
-    const problemsCollection = db.collection("problems");
-    const completionsCollection = db.collection("problem_completions");
-    const userJourneysCollection = db.collection("user_journeys");
-
-    // Fetch user completions, catalog problems, and active journeys in parallel
-    const [completedDocs, allProblems, activeJourneys] = await Promise.all([
-      completionsCollection
-        .find(userIdFilter, { projection: { problemId: 1 } })
-        .toArray(),
-      problemsCollection
-        .find({}, { projection: { problemId: 1, title: 1, category: 1, learning: 1, difficulty: 1 } })
-        .toArray(),
-      userJourneysCollection
-        .find({ ...userIdFilter, status: "in_progress" })
+    const mine = { userId: { $in: identity.userIds } };
+    const [completions, journeys] = await Promise.all([
+      db.collection("problem_completions").find(mine, { projection: { problemId: 1 } }).toArray(),
+      db
+        .collection("user_journeys")
+        .find({ ...mine, status: "in_progress" })
         .sort({ updatedAt: -1, lastActivityAt: -1 })
         .toArray(),
     ]);
+    const completed = new Set(completions.map((doc) => String(doc.problemId || "")));
 
-    const completedSet = new Set(completedDocs.map((d) => String(d.problemId || "")));
-
-    sortProblemsNumerically(allProblems);
-
-    interface ActiveProblemMeta {
-      problemId?: string;
-      title?: string;
-      category?: string;
-      learning?: { level?: string };
-      difficulty?: string;
-    }
-    interface ActiveJourneyDoc {
-      problemId: string;
-      currentPhase?: number;
-      phases?: {
-        discover?: { completed?: boolean };
-        research?: { sources?: unknown[] };
-        design?: { productGoal?: string };
-        plan?: { modules?: unknown[] };
-      };
+    const open = journeys.filter((doc) => !completed.has(String(doc.problemId)));
+    const problems = await findProblems(db, open.map((doc) => String(doc.problemId)));
+    const journey = open.find((doc) => problems.has(String(doc.problemId)));
+    if (journey) {
+      const problem = problems.get(String(journey.problemId))!;
+      const reached = migrateStoredJourneyPhase(journey.currentPhase ?? 1, journey.phases);
+      return json({
+        problemId: problem.problemId,
+        currentPhase: Math.max(1, Math.min(reached, computeMaxAllowedPhase(journey.phases, reached))),
+        isUnfinished: true,
+        status: "in_progress",
+        title: problem.title,
+        category: problem.category ?? "",
+        level: problem.learning?.level || problem.difficulty || null,
+      });
     }
 
-    const problemsMap = new Map<string, ActiveProblemMeta>();
-    allProblems.forEach((p) => {
-      if (typeof p.problemId === "string") problemsMap.set(p.problemId, p as ActiveProblemMeta);
+    const done = new Set([...completed].map((id) => normalizeProblemId(id)));
+    const suggested = FREE_PROBLEM_IDS.find((id) => !done.has(id)) ?? DEFAULT_PROBLEM_ID;
+    const problem = (await findProblem(db, suggested))!;
+    return json({
+      problemId: suggested,
+      currentPhase: 1,
+      isUnfinished: false,
+      status: "not_started",
+      title: problem.title,
+      category: problem.category ?? "",
+      level: problem.difficulty ?? null,
     });
-
-    let unfinishedDoc: ActiveJourneyDoc | null = null;
-    for (const j of activeJourneys) {
-      if (!completedSet.has(j.problemId)) {
-        unfinishedDoc = j as unknown as ActiveJourneyDoc;
-        break;
-      }
-    }
-
-    // Resume any unfinished journey exactly as-is (never discard existing
-    // progress). Students with no unfinished journey fall through to the next
-    // free problem below.
-
-    let resultProblemId: string | null = null;
-    let resultStep: number = 1;
-    let isUnfinished: boolean = false;
-    let metaDoc: ActiveProblemMeta | null = null;
-
-    if (unfinishedDoc) {
-      resultProblemId = unfinishedDoc.problemId;
-      const migratedStep = migrateStoredJourneyPhase(
-        typeof unfinishedDoc.currentPhase === "number" ? unfinishedDoc.currentPhase : 1,
-        unfinishedDoc.phases
-      );
-      const maxAllowedStep = computeMaxAllowedPhase(unfinishedDoc.phases, migratedStep);
-      resultStep = Math.max(1, Math.min(migratedStep, maxAllowedStep));
-      isUnfinished = true;
-      metaDoc = problemsMap.get(unfinishedDoc.problemId) ?? null;
-    } else {
-      // Suggest the first free problem this student has not completed. Once all
-      // are done (or missing from the catalog), fall back to P000001.
-      const completedIds = new Set([...completedSet].map((id) => normalizeProblemId(id)));
-      const suggestedId =
-        FREE_PROBLEM_IDS.find((id) => problemsMap.has(id) && !completedIds.has(id)) ??
-        DEFAULT_PROBLEM_ID;
-      const suggestedDoc = problemsMap.get(suggestedId);
-      if (suggestedDoc) {
-        metaDoc = suggestedDoc;
-        resultProblemId = suggestedId;
-        resultStep = 1;
-        isUnfinished = false;
-      }
-    }
-
-    if (!resultProblemId || !metaDoc) {
-      return applyNoStoreHeaders(
-        NextResponse.json({
-          empty: true,
-          problemId: null,
-          message: "No problems available yet.",
-        })
-      );
-    }
-
-    return applyNoStoreHeaders(
-      NextResponse.json({
-        empty: false,
-        problemId: resultProblemId,
-        currentPhase: resultStep,
-        isUnfinished,
-        status: isUnfinished ? "in_progress" : "not_started",
-        title: metaDoc.title || "Product Challenge",
-        category: metaDoc.category || "Product Challenge",
-        level: metaDoc.learning?.level || metaDoc.difficulty || null,
-      })
-    );
-  } catch (err: unknown) {
-    console.error("Error in /api/journey/active:", err);
-    const message = err instanceof Error ? err.message : "Failed to load active journey";
-    return applyNoStoreHeaders(NextResponse.json({ error: message }, { status: 500 }));
+  } catch (error) {
+    console.error("Error in /api/journey/active:", error);
+    return json({ error: "Your project could not be loaded." }, 500);
   }
 }

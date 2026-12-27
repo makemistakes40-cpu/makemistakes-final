@@ -1,59 +1,150 @@
 "use client";
 
-import React from "react";
-import Link from "next/link";
-import { Info, Search, Shield } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
 import AdminShell from "@/components/admin/AdminShell";
+import { AdminPagination, AdminStatePanel } from "@/components/admin/AdminWidgets";
+
+type Row = {
+  id: string;
+  email: string;
+  topic: string;
+  message: string;
+  status: "open" | "answered";
+  reply: string | null;
+  createdAt: string;
+};
 
 export default function AdminSupportPage() {
+  const [items, setItems] = useState<Row[]>([]);
+  const [status, setStatus] = useState("open");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/support?status=${status}&page=${page}`, { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || "Messages could not be loaded.");
+      setItems(data.items);
+      setTotal(data.total);
+      setTotalPages(data.totalPages);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Messages could not be loaded.");
+    } finally {
+      setLoading(false);
+    }
+  }, [page, status]);
+
+  useEffect(() => {
+    queueMicrotask(() => void load());
+  }, [load]);
+
   return (
     <AdminShell
-      title="Support Management"
-      subtitle="Data-source transparency notice and direct learner lookup tools"
+      title="Support messages"
+      subtitle="Messages that students send from the Help page"
       requiredPermission="admin:read_support"
     >
-      <div className="space-y-6">
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
-          <div className="flex items-start gap-3">
-            <Info className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
-            <div>
-              <h2 className="font-serif text-base font-bold text-amber-950">
-                No Persisted Support Ticket Collection Exists Yet
-              </h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-amber-900">
-                Repository inspection confirmed there is currently no support-ticket database model or
-                feedback collection in MongoDB or Prisma. Email delivery configures{" "}
-                <code className="font-mono font-semibold text-amber-950">support@makemistakes.in</code> as the
-                SMTP reply-to address, and no unrelated records have been repurposed to simulate tickets.
-              </p>
-            </div>
-          </div>
+      <label className="mb-5 inline-flex items-center gap-2 text-sm">
+        Show
+        <select
+          value={status}
+          onChange={(e) => {
+            setPage(1);
+            setStatus(e.target.value);
+          }}
+          className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+        >
+          <option value="open">Waiting for an answer</option>
+          <option value="answered">Answered</option>
+          <option value="all">All</option>
+        </select>
+      </label>
+      <AdminStatePanel
+        loading={loading}
+        error={error}
+        empty={!loading && !error && items.length === 0}
+        emptyMessage="No messages here."
+      />
+      {!loading && !error && items.length > 0 && (
+        <div className="space-y-4">
+          {items.map((item) => (
+            <Message key={item.id} item={item} onAnswered={() => void load()} />
+          ))}
+          <AdminPagination page={page} totalPages={totalPages} total={total} onPageChange={setPage} />
         </div>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Link
-            href="/admin/users"
-            className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs transition-colors hover:border-teal-600/40"
-          >
-            <Search className="h-5 w-5 text-teal-700" />
-            <h3 className="mt-3 text-sm font-semibold text-zinc-900">Account & Entitlement Lookup</h3>
-            <p className="mt-1 text-xs text-zinc-500">
-              Search learners by email or ID to inspect payment receipts, subscription expiry, credit balance, and journey step state.
-            </p>
-          </Link>
-
-          <Link
-            href="/admin/health"
-            className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs transition-colors hover:border-teal-600/40"
-          >
-            <Shield className="h-5 w-5 text-teal-700" />
-            <h3 className="mt-3 text-sm font-semibold text-zinc-900">OTP & Delivery Diagnostics</h3>
-            <p className="mt-1 text-xs text-zinc-500">
-              Verify SMTP/Resend availability, recent EmailVerification traffic, and failed Nova preparations.
-            </p>
-          </Link>
-        </div>
-      </div>
+      )}
     </AdminShell>
+  );
+}
+
+function Message({ item, onAnswered }: { item: Row; onAnswered: () => void }) {
+  const [reply, setReply] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  const send = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const res = await fetch(`/api/admin/support/${item.id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reply }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || "The reply could not be sent.");
+      if (data.emailed) onAnswered();
+      else setNote("Saved, but the email didn't go out. The student can still read it in Help.");
+    } catch (sendError) {
+      setNote(sendError instanceof Error ? sendError.message : "The reply could not be sent.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <article className="rounded-2xl border border-zinc-200 bg-white p-5 text-sm">
+      <p className="flex flex-wrap justify-between gap-2">
+        <span className="font-semibold">{item.topic}</span>
+        <span className="text-zinc-500">{new Date(item.createdAt).toLocaleString("en-IN")}</span>
+      </p>
+      <p className="mt-1 text-zinc-600">{item.email}</p>
+      <p className="mt-3 whitespace-pre-wrap break-words">{item.message}</p>
+      {item.reply ? (
+        <p className="mt-4 whitespace-pre-wrap break-words border-t border-zinc-200 pt-4 text-zinc-700">
+          <b>Answer:</b> {item.reply}
+        </p>
+      ) : (
+        <div className="mt-4 space-y-3 border-t border-zinc-200 pt-4">
+          <textarea
+            aria-label={`Reply to ${item.email}`}
+            value={reply}
+            onChange={(e) => setReply(e.target.value)}
+            rows={3}
+            className="w-full rounded-lg border border-zinc-300 px-3 py-2"
+            placeholder="Your answer. It goes to the student by email and to their Help page."
+          />
+          <button
+            type="button"
+            onClick={() => void send()}
+            disabled={busy || reply.trim().length < 2}
+            className="rounded-lg bg-teal-800 px-4 py-2 font-semibold text-white disabled:opacity-50 cursor-pointer"
+          >
+            {busy ? "Sending…" : "Send answer"}
+          </button>
+        </div>
+      )}
+      {note && (
+        <p role="status" className="mt-3 text-amber-800">
+          {note}
+        </p>
+      )}
+    </article>
   );
 }
