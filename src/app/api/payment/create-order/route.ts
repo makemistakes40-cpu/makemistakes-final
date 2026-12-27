@@ -53,6 +53,8 @@ export async function POST(req: Request) {
         ? 401
         : code.includes("INVALID_PLAN")
         ? 400
+        : code.includes("HIGHER_PLAN_ACTIVE")
+        ? 409
         : code.includes("PAYMENT_UNAVAILABLE")
         ? 503
         : 500;
@@ -62,6 +64,8 @@ export async function POST(req: Request) {
         ? "Your session has expired or your account was not found. Please sign in again."
         : code.includes("INVALID_PLAN")
         ? "Invalid subscription plan."
+        : code.includes("HIGHER_PLAN_ACTIVE")
+        ? "You already have Pro, which includes everything in Builder. You can buy Builder after Pro ends."
         : code.includes("PAYMENT_UNAVAILABLE")
         ? "Payment gateway is not configured on this server."
         : "Unable to create a payment order. Please try again.";

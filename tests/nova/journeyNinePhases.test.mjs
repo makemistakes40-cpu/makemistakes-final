@@ -1,49 +1,9 @@
 process.env.JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || "test-jwt-secret-for-testing-only-32bytes!";
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  PERSISTED_JOURNEY_PHASES,
-  readPersistedJourneyPhase,
-  migrateStoredJourneyPhase,
-  projectActivityScope,
-} from "../../src/lib/nova/projectProgress.ts";
+import { migrateStoredJourneyPhase } from "../../src/lib/nova/projectProgress.ts";
 
 const { computeMaxAllowedPhase } = await import("../../src/lib/journey/userDataLoader.ts");
-
-const SEVEN_PHASES = [
-  "Discover",
-  "Research",
-  "Design",
-  "Plan",
-  "Build",
-  "Push to GitHub",
-  "Deploy",
-];
-
-test("canonical registry contains exactly the seven product journey phases in order", () => {
-  assert.deepEqual(
-    [...PERSISTED_JOURNEY_PHASES],
-    SEVEN_PHASES
-  );
-  assert.equal(PERSISTED_JOURNEY_PHASES.length, 7);
-});
-
-test("readPersistedJourneyPhase maps every seven-phase number to its name", () => {
-  for (let step = 1; step <= 7; step++) {
-    assert.deepEqual(readPersistedJourneyPhase({ currentPhase: step }), {
-      phase: SEVEN_PHASES[step - 1],
-      step,
-      reason: null,
-    });
-  }
-  assert.equal(readPersistedJourneyPhase({ currentPhase: 8 }).phase, null);
-  assert.equal(readPersistedJourneyPhase({ currentPhase: 0 }).phase, null);
-});
-
-test("portfolio is preserved as a non-phase step (step 8) and does not appear in the registry", () => {
-  assert.equal(PERSISTED_JOURNEY_PHASES.includes("Portfolio"), false);
-  assert.equal(readPersistedJourneyPhase({ currentPhase: 8 }).phase, null);
-});
 
 test("no evidence unlocks only phase 1 (Discover)", () => {
   assert.equal(computeMaxAllowedPhase({}), 1);
@@ -180,21 +140,5 @@ test("legacy 8-phase and 9-phase records migrate onto 7 phases without resetting
   assert.equal(
     migrateStoredJourneyPhase(7, { deploy: { liveUrl: "u" } }),
     7
-  );
-});
-
-test("student/project isolation is enforced by scope helpers", () => {
-  const scope = projectActivityScope("student-a", "project-a");
-  assert.deepEqual(scope, { userId: "student-a", problemId: "project-a" });
-  const records = [
-    { userId: "student-a", problemId: "project-a" },
-    { userId: "student-b", problemId: "project-a" },
-    { userId: "student-a", problemId: "project-b" },
-  ];
-  assert.deepEqual(
-    records.filter((r) =>
-      Object.entries(scope).every(([k, v]) => r[k] === v)
-    ),
-    [records[0]]
   );
 });

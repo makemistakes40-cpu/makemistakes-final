@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@backend/lib/prisma";
 import { getPlanConfig, type PlanTier, PLANS } from "./plans";
 import type { SessionPayload } from "./authSession";
@@ -15,7 +16,6 @@ import {
   getCashfreeEnv,
   CASHFREE_API_BASE,
   verifyCashfreeWebhookSignature,
-  resolvePaidPlan,
   cashfreeSuccessMatchesOrder,
   normalizeCashfreeEventType,
   cashfreeRefundDecision,
@@ -33,25 +33,8 @@ const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || "";
 const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || "";
 const CASHFREE_SECRET_KEY = process.env.CASHFREE_SECRET_KEY || "";
 
-/**
- * Resolve the calendar-month duration for a paid PRO/MAX order from the ORDER'S
- * OWN STORED AMOUNT (a server-side snapshot captured at purchase time), NOT the
- * current price table. This preserves the meaning of historical purchases after
- * the ₹499 → ₹1,499 PRO price change:
- *   - Historical PRO (₹499 = 49,900 paise) → 1 calendar month
- *   - New PRO (₹1,499 = 149,900 paise) / MAX → 4 calendar months
- * The returned value is only used for PRO/MAX; BUILDER keeps its fixed 30-day
- * duration in the caller and never reaches this helper.
- */
-function resolveExpiryMonths(plan: string, amountInPaise: number): number {
-  const normalized = (plan || "").toString().trim().toUpperCase();
-  if (normalized === "PRO" && amountInPaise === 49900) {
-    return 1; // historical ₹499 PRO: keep original one calendar month
-  }
-  return 4; // new PRO ₹1,499 and MAX both map to four calendar months
-}
-
-import { addCalendarMonths } from "./subscriptionExpiry";
+import { addPurchase, isPaidNow, planRank, resolveExpiryMonths, type PlanPeriod } from "./planPeriod";
+import { sendPaymentReceipt } from "./paymentReceipt";
 import { resolveWebhookGateway, type GatewayKind } from "./gateway";
 
 export { resolveWebhookGateway, type GatewayKind };
@@ -125,6 +108,12 @@ export class PaymentService {
     const planConfig = getPlanConfig(planId);
     if (!planConfig || planConfig.id === "FREE" || planConfig.id === "MAX") {
       throw new Error("INVALID_PLAN: You can only purchase paid tiers (PRO or BUILDER).");
+    }
+
+    // Buying a lower plan would only add confusion: the higher one is still running.
+    const held = await prisma.subscription.findUnique({ where: { userId: user.id } });
+    if (isPaidNow(held, new Date()) && planRank(held?.plan) > planRank(planConfig.id)) {
+      throw new Error("HIGHER_PLAN_ACTIVE: A higher plan is already active.");
     }
 
     // Server-authoritative amount & currency (with optional server-validated promo code)
@@ -378,15 +367,6 @@ export class PaymentService {
       throw new Error("INVALID_PLAN: Plan configuration not found.");
     }
     const now = new Date();
-    // Builder preserves its legacy fixed 30-day duration. Paid Pro/MAX duration
-    // is resolved from the ORDER'S STORED AMOUNT so a historical PRO (₹499)
-    // purchase keeps its original one calendar month instead of being silently
-    // extended to four months, while new PRO (₹1,499) and MAX map to four
-    // calendar months.
-    const expiryDate =
-      planConfig.id === "BUILDER"
-        ? new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
-        : addCalendarMonths(now, resolveExpiryMonths(order.plan, order.amount));
     const creditsToGrant = planConfig.aiCreditsPerMonth;
 
     const activationResult = await prisma.$transaction(async (transaction) =>
@@ -405,22 +385,30 @@ export class PaymentService {
           return update.count === 1;
         },
         async () => {
+          const held = await transaction.subscription.findUnique({
+            where: { userId: order.userId },
+          });
+          const period = addPurchase(isPaidNow(held, now) ? held : null, {
+            plan: order.plan,
+            amount: order.amount,
+            at: now,
+          });
           const subscription = await transaction.subscription.upsert({
             where: { userId: order.userId },
             create: {
               userId: order.userId,
-              plan: order.plan,
+              plan: period.plan,
               status: "ACTIVE",
-              startDate: now,
-              expiryDate,
+              startDate: period.startDate,
+              expiryDate: period.expiryDate,
               orderId: order.orderId,
               gatewayPaymentId,
             },
             update: {
-              plan: order.plan,
+              plan: period.plan,
               status: "ACTIVE",
-              startDate: now,
-              expiryDate,
+              startDate: period.startDate,
+              expiryDate: period.expiryDate,
               orderId: order.orderId,
               gatewayPaymentId,
             },
@@ -451,10 +439,10 @@ export class PaymentService {
             success: true,
             activated: true,
             alreadyProcessed: false,
-            plan: order.plan,
-            planName: planConfig.name,
+            plan: period.plan,
+            planName: getPlanConfig(period.plan)?.name ?? planConfig.name,
             status: "ACTIVE",
-            expiryDate,
+            expiryDate: period.expiryDate,
             creditsGranted: creditsToGrant,
             totalRemainingCredits: balance.remainingCredits,
             subscription,
@@ -477,14 +465,19 @@ export class PaymentService {
 
     if (activationResult?.success && !activationResult.alreadyProcessed) {
       await commitPromoRedemption(order.orderId).catch(() => {});
+      // The plan is already on. A mail problem must not turn a paid order into an error.
+      await sendPaymentReceipt(order.orderId).catch((error: unknown) =>
+        console.error("[Payment] Receipt email failed:", error instanceof Error ? error.message : "unknown")
+      );
     }
 
     return activationResult;
   }
 
   /**
-   * Idempotently revoke a paid order on refund: mark it REFUNDED, downgrade the
-   * subscription to FREE and deduct the granted credits exactly once. Safe under
+   * Idempotently revoke a paid order on refund: mark it REFUNDED, take back the
+   * time it added and deduct the granted credits exactly once. Time from other
+   * paid orders stays; without any, the student returns to FREE. Safe under
    * duplicate/concurrent refunds because the PAID -> REFUNDED transition is a
    * conditional update that succeeds only once.
    */
@@ -495,10 +488,7 @@ export class PaymentService {
         data: { status: "REFUNDED" },
       });
       if (updated.count !== 1) return;
-      await transaction.subscription.updateMany({
-        where: { userId: order.userId, orderId: order.orderId },
-        data: { plan: "FREE", status: "REFUNDED" },
-      });
+      await this.removeOrderFromSubscription(transaction, order);
       const [purchaseGrant, balance] = await Promise.all([
         transaction.aiCreditTransaction.findFirst({
           where: { userId: order.userId, referenceId: order.orderId, type: "PURCHASE_GRANT" },
@@ -532,6 +522,40 @@ export class PaymentService {
           balanceAfter,
         },
       });
+    });
+  }
+
+  private static async removeOrderFromSubscription(
+    transaction: Prisma.TransactionClient,
+    order: { userId: string; orderId: string }
+  ) {
+    const held = await transaction.subscription.findUnique({ where: { userId: order.userId } });
+    // Access that an admin gave by hand isn't tied to an order.
+    if (!held || held.gatewayPaymentId?.startsWith("ADMIN_GRANT")) return;
+
+    const paid = await transaction.paymentOrder.findMany({
+      where: { userId: order.userId, status: "PAID" },
+      orderBy: { activatedAt: "asc" },
+    });
+    let period: PlanPeriod | null = null;
+    for (const other of paid) {
+      period = addPurchase(period, {
+        plan: other.plan,
+        amount: other.amount,
+        at: other.activatedAt ?? other.createdAt,
+      });
+    }
+    const last = paid.at(-1);
+    if (!period || !last || !isPaidNow({ ...period, status: "ACTIVE" }, new Date())) {
+      await transaction.subscription.update({
+        where: { userId: order.userId },
+        data: { plan: "FREE", status: "REFUNDED" },
+      });
+      return;
+    }
+    await transaction.subscription.update({
+      where: { userId: order.userId },
+      data: { ...period, status: "ACTIVE", orderId: last.orderId, gatewayPaymentId: last.gatewayPaymentId },
     });
   }
 

@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 dotenv.config();
 import nodemailer from "nodemailer";
 import { getOrCreateTransporter } from "../../src/lib/emailTransporter";
-import { EmailTemplates } from "../templates/emailTemplates";
+import { EmailTemplates, type PaymentReceiptTemplateData } from "../templates/emailTemplates";
 import { canUseDevelopmentEmailPreview } from "../../src/lib/security/otpSecurity";
 import { getSmtpCredentials } from "../../src/lib/security/emailConfiguration";
 import { resolveAppBaseUrl } from "../../src/lib/security/appBaseUrl";
@@ -103,6 +103,34 @@ export class EmailService {
     return this.deliver(email, EmailTemplates.getPasswordResetTemplate({ code }));
   }
 
+  public static async sendPaymentReceipt(
+    email: string,
+    data: Omit<PaymentReceiptTemplateData, "receiptUrl">
+  ): Promise<{ success: boolean; previewUrl?: string }> {
+    const receiptUrl = `${resolveAppBaseUrl()}/dashboard/billing/receipt/${encodeURIComponent(data.orderId)}`;
+    return this.deliver(email, EmailTemplates.getPaymentReceiptTemplate({ ...data, receiptUrl }));
+  }
+
+  public static async sendPlanEnding(
+    email: string,
+    data: { planName: string; endsAt: Date }
+  ): Promise<{ success: boolean; previewUrl?: string }> {
+    const billingUrl = `${resolveAppBaseUrl()}/dashboard/billing`;
+    return this.deliver(email, EmailTemplates.getPlanEndingTemplate({ ...data, billingUrl }));
+  }
+
+  /** A short plain message. `path` is a page on this site. */
+  public static async sendNotice(
+    email: string,
+    data: { subject: string; lines: string[]; action?: { label: string; path: string } }
+  ): Promise<{ success: boolean; previewUrl?: string }> {
+    const action = data.action && {
+      label: data.action.label,
+      url: `${resolveAppBaseUrl()}${data.action.path}`,
+    };
+    return this.deliver(email, EmailTemplates.getNoticeTemplate({ ...data, action }));
+  }
+
   /**
    * Delivers one message, trying every configured provider in turn.
    */
@@ -169,7 +197,7 @@ export class EmailService {
             html,
           });
 
-          console.log(`[SMTP Success] Verification email sent using configured SMTP.`);
+          console.log(`[SMTP Success] Email sent using configured SMTP.`);
           return { success: true };
         } catch (err: unknown) {
           const code = err instanceof Error && "code" in err ? err.code : "provider error";
@@ -233,7 +261,7 @@ export class EmailService {
     }
 
     console.error(
-      `[EmailDeliveryFailed] Verification email delivery failed; provider failures: ${providerFailures.join(" | ") || "none configured"}`
+      `[EmailDeliveryFailed] Email delivery failed; provider failures: ${providerFailures.join(" | ") || "none configured"}`
     );
     throw new Error("EMAIL_DELIVERY_FAILED: Unable to send verification email.");
   }

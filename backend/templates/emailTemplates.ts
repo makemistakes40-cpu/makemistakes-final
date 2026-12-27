@@ -154,10 +154,10 @@ export class EmailTemplates {
                   </tr>
                   <tr>
                     <td style="font-size: 14px; line-height: 22px; color: #d4d4d8;">
-                      <p>Your account has been verified. You're ready to start building real-world software challenges with Socratic AI guidance.</p>
+                      <p>Your account has been verified. You can start with your first product now.</p>
                       <div style="text-align: center; margin: 28px 0;">
                         <a href="${dashboardUrl}" style="background-color: #f59e0b; color: #09090b; font-weight: bold; padding: 12px 24px; text-decoration: none; border-radius: 6px;">
-                          Open Workspace &rarr;
+                          Open MakeMistakes &rarr;
                         </a>
                       </div>
                     </td>
@@ -171,4 +171,106 @@ export class EmailTemplates {
       `,
     };
   }
+
+  public static getPaymentReceiptTemplate(data: PaymentReceiptTemplateData): EmailContent {
+    const amount = formatRupees(data.amountInPaise);
+    const lines = [
+      `We received your payment of ${amount} for the ${data.planName} plan.`,
+      ...(data.planEndsAt
+        ? [`Your plan runs until ${formatDate(data.planEndsAt)}. It doesn't renew by itself, so you won't be charged again.`]
+        : []),
+      `Order: ${data.orderId}. Paid on ${formatDate(data.paidAt)}.`,
+    ];
+    return simpleEmail("Your MakeMistakes receipt", lines, {
+      label: "Open your receipt",
+      url: data.receiptUrl,
+    });
+  }
+
+  public static getPlanEndingTemplate(data: PlanEndingTemplateData): EmailContent {
+    return simpleEmail(`Your ${data.planName} plan ends on ${formatDate(data.endsAt)}`, [
+      `Your ${data.planName} plan ends on ${formatDate(data.endsAt)}. It doesn't renew by itself.`,
+      "Your projects and portfolio stay safe either way. If you buy again before it ends, the new days are added to the days you have left.",
+    ], { label: "See plans", url: data.billingUrl });
+  }
+
+  public static getNoticeTemplate(data: {
+    subject: string;
+    lines: string[];
+    action?: { label: string; url: string };
+  }): EmailContent {
+    return simpleEmail(data.subject, data.lines, data.action);
+  }
+}
+
+export interface EmailContent {
+  subject: string;
+  html: string;
+  text: string;
+}
+
+export interface PaymentReceiptTemplateData {
+  orderId: string;
+  planName: string;
+  amountInPaise: number;
+  paidAt: Date;
+  planEndsAt: Date | null;
+  receiptUrl: string;
+}
+
+export interface PlanEndingTemplateData {
+  planName: string;
+  endsAt: Date;
+  billingUrl: string;
+}
+
+function formatRupees(paise: number): string {
+  return `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+}
+
+function formatDate(date: Date): string {
+  return new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeZone: "Asia/Kolkata" }).format(date);
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function simpleEmail(
+  subject: string,
+  lines: string[],
+  action?: { label: string; url: string }
+): EmailContent {
+  const body = lines
+    .map((line) => `<p style="margin: 0 0 14px 0;">${escapeHtml(line)}</p>`)
+    .join("");
+  const button = action
+    ? `<p style="margin: 22px 0 0 0;"><a href="${escapeHtml(action.url)}" style="display: inline-block; background-color: #0c199d; color: #ffffff; font-weight: 600; text-decoration: none; padding: 11px 22px; border-radius: 8px;">${escapeHtml(action.label)}</a></p>`
+    : "";
+  return {
+    subject,
+    text: [...lines, ...(action ? [`${action.label}: ${action.url}`] : [])].join("\n\n"),
+    html: `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #faf9f5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #18181b;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #faf9f5; padding: 40px 20px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" style="max-width: 480px; background-color: #ffffff; border-radius: 12px; border: 1px solid #e4e4e7; padding: 32px; text-align: left;">
+        <tr><td style="padding-bottom: 20px; font-size: 18px; font-weight: 700;">Make<span style="color: #0c199d;">Mistakes</span></td></tr>
+        <tr><td style="font-size: 15px; line-height: 23px; color: #3f3f46;">${body}${button}</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`,
+  };
 }

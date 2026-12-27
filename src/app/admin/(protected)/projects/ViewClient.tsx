@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ExternalLink, Lock, Search } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
+import { ROLE_COUNT } from "@/lib/roles/guide";
 import {
   AdminPagination,
   AdminStatePanel,
@@ -17,8 +18,7 @@ type ProjectRow = {
   currentPhase: number;
   completed: boolean;
   portfolioVerified: boolean;
-  deploymentStatus: string;
-  githubRepoUrl: string | null;
+  rolesDone: number;
   liveUrl: string | null;
   updatedAt: string | null;
 };
@@ -70,13 +70,13 @@ export default function AdminProjectsPage() {
   return (
     <AdminShell
       title="Projects & Portfolio Overview"
-      subtitle="Read-only view of student product journeys, completion status, and public deployment links"
+      subtitle="Read-only view of student product journeys, finished roles, and live links"
       requiredPermission="admin:read_projects"
     >
       <div className="mb-4 flex items-center gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-xs text-teal-900">
         <Lock className="h-4 w-4 text-teal-700" />
         <span>
-          Privacy enforced: private workspace source code, chat history, and OAuth tokens are excluded.
+          Privacy enforced: students&apos; answers, chat history and connected accounts aren&apos;t shown here.
         </span>
       </div>
 
@@ -125,7 +125,7 @@ export default function AdminProjectsPage() {
                   <th className="px-4 py-3">Learner</th>
                   <th className="px-4 py-3">Progress</th>
                   <th className="px-4 py-3">Completion</th>
-                  <th className="px-4 py-3">Deploy Stage</th>
+                  <th className="px-4 py-3">Roles done</th>
                   <th className="px-4 py-3">Links</th>
                   <th className="px-4 py-3">Updated</th>
                 </tr>
@@ -143,20 +143,10 @@ export default function AdminProjectsPage() {
                       <AdminStatusBadge status={p.completed ? "COMPLETED" : p.projectStatus} />
                     </td>
                     <td className="px-4 py-3">
-                      <AdminStatusBadge status={p.deploymentStatus} />
+                      {p.rolesDone} of {ROLE_COUNT}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-2 text-[11px]">
-                        {p.githubRepoUrl && (
-                          <a
-                            href={p.githubRepoUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-zinc-600 hover:text-teal-800"
-                          >
-                            GitHub <ExternalLink className="h-3 w-3" />
-                          </a>
-                        )}
                         {p.liveUrl && (
                           <a
                             href={p.liveUrl}
@@ -167,7 +157,7 @@ export default function AdminProjectsPage() {
                             Live <ExternalLink className="h-3 w-3" />
                           </a>
                         )}
-                        {!p.githubRepoUrl && !p.liveUrl && <span className="text-zinc-400">—</span>}
+                        {!p.liveUrl && <span className="text-zinc-400">—</span>}
                       </div>
                     </td>
                     <td className="px-4 py-3 font-mono text-[11px] text-zinc-500">

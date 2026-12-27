@@ -45,13 +45,11 @@ test("PDF export generates a valid PDF-1.4 document buffer", async () => {
         score: 100,
       },
     ],
-    workspacesCount: 1,
-    workspaces: [
-      {
-        problemId: "problem_chat_app",
-        updatedAt: "2026-11-10T14:00:00.000Z",
+    roleWork: {
+      problem_chat_app: {
+        "product-manager": { draft: {}, answers: { goal: `Fewer missed messages ${"very long answer ".repeat(180)}LASTWORD` } },
       },
-    ],
+    },
   };
 
   const buffer = generatePersonalDataPdf(payload);
@@ -68,11 +66,13 @@ test("PDF export generates a valid PDF-1.4 document buffer", async () => {
   const parsed = await parser.getText();
 
   assert.ok(parsed.total >= 1, "Must contain at least 1 page");
-  assert.ok(parsed.text.includes("MakeMistakes BuildOS"), "Must include brand header");
+  assert.ok(parsed.text.includes("MakeMistakes - Data"), "Must include brand header");
   assert.ok(parsed.text.includes("Personal Data & Account Learning Export Report"), "Must include report title");
   assert.ok(parsed.text.includes("usr_qa_test"), "Must include user ID");
   assert.ok(parsed.text.includes("qa@makemistakes.test"), "Must include email");
   assert.ok(parsed.text.includes("Realtime Chat Application"), "Must include journey title");
+  assert.ok(parsed.text.includes("Product Manager"), "Must include the role work");
+  assert.ok(parsed.text.includes("LASTWORD"), "Must include a long answer to its end");
   assert.ok(parsed.text.includes("OAuth & Session Auth Gateway"), "Must include completed problem title");
 });
 
@@ -87,8 +87,6 @@ test("PDF export handles empty or missing data records gracefully without throwi
     journeys: [],
     completionsCount: 0,
     completions: [],
-    workspacesCount: 0,
-    workspaces: [],
   };
 
   const buffer = generatePersonalDataPdf(minimalPayload);
@@ -100,7 +98,7 @@ test("PDF export handles empty or missing data records gracefully without throwi
   assert.ok(parsed.text.includes("usr_minimal"));
   assert.ok(parsed.text.includes("No product journeys started yet"));
   assert.ok(parsed.text.includes("No verified problem completions yet"));
-  assert.ok(parsed.text.includes("No separate BuildOS workspaces registered"));
+  assert.ok(parsed.text.includes("No role work yet"));
 });
 
 test("PDF export automatically paginates multi-item data onto multiple pages", async () => {
@@ -122,8 +120,6 @@ test("PDF export automatically paginates multi-item data onto multiple pages", a
     journeys,
     completionsCount: 0,
     completions: [],
-    workspacesCount: 0,
-    workspaces: [],
   };
 
   const buffer = generatePersonalDataPdf(largePayload);
@@ -173,13 +169,6 @@ test("PDF export handles raw MongoDB Date objects, numbers, and BSON types witho
         problemId: "portfolio-builder",
         completedAt: new Date("2026-11-10T15:00:00Z"),
         score: 95,
-      },
-    ],
-    workspacesCount: 1,
-    workspaces: [
-      {
-        problemId: "portfolio-builder",
-        updatedAt: new Date(),
       },
     ],
   };

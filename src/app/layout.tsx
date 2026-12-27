@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
 import CookieConsentBanner from "@/components/cookies/CookieConsentBanner";
+import { SITE_URL } from "@/lib/siteUrl";
 import "./globals.css";
 
 const inter = Inter({
@@ -14,8 +15,15 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "MakeMistakes — Proving You Can Build Systems",
-  description: "Ditch the tutorial hell. Build real startup system specs, survive simulated traffic spikes, and get hired through verifiable Proof of Work.",
+  metadataBase: new URL(SITE_URL),
+  title: "MakeMistakes | Build a real product as a student",
+  description:
+    "Take one product from a real problem to launch and do a piece of the work of all 14 roles behind it. For students and freshers. No coding needed.",
+  openGraph: {
+    siteName: "MakeMistakes",
+    type: "website",
+    images: ["/assets/makemistakes-logo.png"],
+  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },

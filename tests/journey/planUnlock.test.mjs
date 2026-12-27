@@ -5,18 +5,13 @@ process.env.JWT_ACCESS_SECRET =
   process.env.JWT_ACCESS_SECRET || "plan-unlock-test-secret-0123456789";
 process.env.DATABASE_URL = "mongodb://plan-unlock-test.invalid/test";
 
+import { LIBRARY_ROWS } from "../../src/lib/problemLibraryData.ts";
+
 const [{ GET: getProducts }, { GET: getProblem }, { signSessionToken }] = await Promise.all([
   import("../../src/app/api/products/route.ts"),
   import("../../src/app/api/journey/problem/route.ts"),
   import("../../src/lib/authSession.ts"),
 ]);
-
-const PROBLEMS = [
-  { problemId: "P000001", title: "One", difficulty: "Beginner" },
-  { problemId: "P000002", title: "Two", difficulty: "Intermediate" },
-  { problemId: "P000003", title: "Three", difficulty: "Advanced" },
-  { problemId: "P000004", title: "Four", difficulty: "Advanced" },
-];
 
 function cursor(docs) {
   const chain = {
@@ -40,7 +35,7 @@ function setup(plan) {
   };
   globalThis.__novaChatRouteTestDb = {
     collection(name) {
-      const docs = name === "problems" ? PROBLEMS : [];
+      const docs = [];
       return {
         find: () => cursor(docs),
         findOne: async (query) => docs.find((d) => d.problemId === query?.problemId) ?? null,
@@ -81,7 +76,7 @@ for (const plan of ["BUILDER", "PRO"]) {
   test(`${plan} opens every problem, including advanced ones`, async () => {
     const result = await openProblems(plan);
     assert.equal(result.isPaid, true);
-    assert.deepEqual(result.open, PROBLEMS.map((p) => p.problemId));
+    assert.equal(result.open.length, LIBRARY_ROWS.length);
     assert.equal(await openStatus(plan, "P000004"), 200);
   });
 }

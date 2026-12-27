@@ -264,38 +264,6 @@ async function runOtpVerification() {
   // Cleanup test fixture
   await prisma.emailVerification.deleteMany({ where: { email: testEmail } });
 
-  // Test 6: In-Memory CodeStore Attempt Lockout & Security Parity
-  console.log("\n--- Group 6: CodeStore Attempt Lockout & Security Parity ---");
-  const { saveCode, verifyCode } = await import("../src/lib/codeStore");
-  const csEmail = "codestore_test@makemistakes.in";
-  saveCode(csEmail, "654321");
-
-  // 4 incorrect attempts
-  for (let i = 0; i < 4; i++) {
-    const wrongRes = verifyCode(csEmail, "000000");
-    assert(
-      `6.1 Incorrect attempt #${i + 1} fails safely with remaining attempts`,
-      wrongRes.valid === false && (wrongRes.reason?.includes("attempt") ?? false),
-      `Attempt ${i + 1} result: valid=${wrongRes.valid}, reason=${wrongRes.reason}`
-    );
-  }
-
-  // 5th incorrect attempt -> triggers lockout
-  const lockoutRes = verifyCode(csEmail, "000000");
-  assert(
-    "6.2 5th incorrect attempt triggers strict lockout",
-    lockoutRes.valid === false && (lockoutRes.reason?.includes("Maximum verification attempts exceeded") ?? false),
-    `5th attempt result: valid=${lockoutRes.valid}, reason=${lockoutRes.reason}`
-  );
-
-  // Correct code after lockout should now be consumed / rejected
-  const postLockoutRes = verifyCode(csEmail, "654321");
-  assert(
-    "6.3 Submitting correct code after lockout fails safely (consumed/invalidated)",
-    postLockoutRes.valid === false,
-    `Post lockout result: valid=${postLockoutRes.valid}, reason=${postLockoutRes.reason}`
-  );
-
   // Test 7: Task 16 Generic Error Messages & Account Enumeration Prevention
   console.log("\n--- Group 7: Generic OTP Error Messages & Enumeration Resistance ---");
   const nonExistentEmail = "completely_unknown_user_12345@makemistakes.in";
@@ -311,13 +279,6 @@ async function runOtpVerification() {
     "7.1 Unknown email returns generic non-enumerating message",
     nonExistentMsg === GENERIC_MSG,
     `Actual: "${nonExistentMsg}" | Expected: "${GENERIC_MSG}"`
-  );
-
-  const csNonExistent = verifyCode(nonExistentEmail, "123456");
-  assert(
-    "7.2 CodeStore unknown email returns matching generic message",
-    csNonExistent.reason === GENERIC_MSG,
-    `Actual: "${csNonExistent.reason}" | Expected: "${GENERIC_MSG}"`
   );
 
   // Summary

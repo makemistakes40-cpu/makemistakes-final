@@ -78,7 +78,7 @@ export default function AdminOverviewPage() {
         <div className="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl space-y-1.5">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-teal-100">
-              MakeMistakes OS • Admin Control
+              Admin
             </span>
             <h2 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-white">
               Platform Operations & Governance.
@@ -177,7 +177,7 @@ export default function AdminOverviewPage() {
                   icon={<Activity className="h-4 w-4" />}
                 />
                 <AdminStatCard
-                  label="Workspaces Created"
+                  label="Role Work Started"
                   value={overview.learning.projectsCreatedInRange}
                   icon={<FolderGit2 className="h-4 w-4" />}
                 />

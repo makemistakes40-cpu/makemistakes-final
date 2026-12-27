@@ -36,7 +36,7 @@ export default function PaymentReturnPage() {
             const result = await response.json();
 
             if (response.ok && result.success) {
-              router.replace("/dashboard");
+              router.replace(`/dashboard/billing/receipt/${encodeURIComponent(id)}`);
               return;
             }
 
@@ -74,15 +74,15 @@ export default function PaymentReturnPage() {
   }, [verifyPayment]);
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-zinc-950 px-6 text-zinc-100">
-      <section className="w-full max-w-md space-y-5 rounded-2xl border border-zinc-800 bg-zinc-900 p-8 text-center">
+    <main className="min-h-screen flex items-center justify-center bg-[#FAF9F5] px-6 text-zinc-900">
+      <section className="w-full max-w-md space-y-5 rounded-2xl border border-zinc-200 bg-white p-8 text-center">
         <div className="flex justify-center">
-          <BrandLogo size="sm" surface="dark" wordmarkVariant="split" />
+          <BrandLogo size="sm" wordmarkVariant="split" />
         </div>
         <h1 className="text-xl font-semibold">
           {isVerifying ? "Confirming your payment…" : "Payment confirmation"}
         </h1>
-        <p className="text-sm text-zinc-400">
+        <p className="text-sm text-zinc-600">
           {isVerifying
             ? "We’re securely verifying the payment with Cashfree."
             : errorMessage}
@@ -91,7 +91,7 @@ export default function PaymentReturnPage() {
           <button
             type="button"
             onClick={() => void verifyPayment()}
-            className="rounded-xl bg-teal-600 px-5 py-3 text-sm font-semibold text-white hover:bg-teal-500"
+            className="rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white hover:bg-teal-800"
           >
             Retry verification
           </button>

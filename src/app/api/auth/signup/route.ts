@@ -7,6 +7,7 @@ import {
   isCompanyEmail,
   validateRecruiterDetails,
 } from "@/lib/recruiterAccount";
+import { recordTermsAcceptance } from "@/lib/termsAcceptance";
 
 export const runtime = "nodejs";
 
@@ -45,6 +46,15 @@ export async function POST(req: Request) {
       return applyNoStoreHeaders(
         NextResponse.json(
           { success: false, message: "Password must be at least 8 characters." },
+          { status: 400 }
+        )
+      );
+    }
+
+    if (body.acceptedTerms !== true) {
+      return applyNoStoreHeaders(
+        NextResponse.json(
+          { success: false, message: "Please accept the Terms and the Privacy Policy." },
           { status: 400 }
         )
       );
@@ -116,6 +126,8 @@ export async function POST(req: Request) {
         },
       });
     }
+
+    await recordTermsAcceptance(email, `${role}_signup`);
 
     return applyNoStoreHeaders(
       NextResponse.json({

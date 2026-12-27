@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "node scripts/next.cjs start",
     "lint": "eslint",
-    "test": "node --experimental-test-module-mocks --experimental-loader ./tests/nova/routeTestLoader.mjs --test tests/nova/*.test.mjs tests/buildos/*.test.mjs tests/journey/*.test.mjs tests/leaderboard/*.test.mjs tests/security/appBaseUrl.test.mjs tests/security/calendarExpiry.test.mjs tests/security/creditDeduction.test.mjs tests/security/historicalPlanCompatibility.test.mjs tests/security/journeyActive.test.mjs tests/security/pdfExport.test.mjs tests/security/security.test.mjs && npm run test:auth",
+    "test": "node --experimental-test-module-mocks --experimental-loader ./tests/nova/routeTestLoader.mjs --test tests/nova/*.test.mjs tests/journey/*.test.mjs tests/leaderboard/*.test.mjs tests/admin/*.test.mjs tests/security/planPeriod.test.mjs tests/security/appBaseUrl.test.mjs tests/security/calendarExpiry.test.mjs tests/security/creditDeduction.test.mjs tests/security/historicalPlanCompatibility.test.mjs tests/security/journeyActive.test.mjs tests/security/pdfExport.test.mjs tests/security/security.test.mjs && npm run test:auth",
     "test:auth": "node --experimental-loader ./tests/security/authLoader.mjs --test tests/security/authIntentRegression.test.mjs",
     "postinstall": "prisma generate"
   },

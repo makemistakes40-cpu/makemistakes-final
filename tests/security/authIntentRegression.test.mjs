@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { beforeEach } from "node:test";
+import { installMemoryMongo } from "../nova/routeFixtures/memoryMongo.mjs";
+
+beforeEach(() => installMemoryMongo());
 
 const originalJwt = process.env.JWT_ACCESS_SECRET;
 process.env.JWT_ACCESS_SECRET = "auth-intent-regression-test-secret-0123456789";
@@ -274,6 +277,7 @@ test("signup: initializes pending verification with hashed password and rejects 
 
   const res = await signupPost(
     makeReq({
+      acceptedTerms: true,
       fullName: "New Builder",
       email: "NewBuilder@Example.Test",
       password: "StrongPass123!",
@@ -297,6 +301,7 @@ test("signup: initializes pending verification with hashed password and rejects 
   };
   const dupRes = await signupPost(
     makeReq({
+      acceptedTerms: true,
       fullName: "New Builder",
       email: "existing@example.test",
       password: "StrongPass123!",

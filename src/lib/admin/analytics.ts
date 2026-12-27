@@ -1,3 +1,4 @@
+import { getLibrary } from "@/lib/problemLibrary";
 import type { Db } from "mongodb";
 import { getNovaUsageAnalytics } from "@/lib/nova/analytics";
 import { getEffectivePricingConfig } from "@/lib/nova/pricingConfig";
@@ -9,7 +10,7 @@ export async function getAdminLearningAnalytics(db: Db, range: ResolvedDateRange
     quizStatsRaw,
     perProblemAttempts,
     perProblemCompletions,
-    problemsList,
+    library,
     activeRetentionUsers,
   ] = await Promise.all([
     db
@@ -54,11 +55,7 @@ export async function getAdminLearningAnalytics(db: Db, range: ResolvedDateRange
         { $group: { _id: "$problemId", completions: { $sum: 1 } } },
       ])
       .toArray(),
-    db
-      .collection("problems")
-      .find({}, { projection: { _id: 0, problemId: 1, title: 1, difficulty: 1 } })
-      .limit(500)
-      .toArray(),
+    getLibrary(db),
     db
       .collection("user_journeys")
       .aggregate<{ _id: string; projectCount: number }>([
@@ -72,16 +69,13 @@ export async function getAdminLearningAnalytics(db: Db, range: ResolvedDateRange
     2: "2. Research",
     3: "3. Design",
     4: "4. Plan",
-    5: "5. Build (BuildOS)",
-    6: "6. Push to GitHub",
-    7: "7. Deploy",
+    5: "5. Build (14 roles)",
+    6: "6. Product file",
+    7: "7. Go live",
   };
 
   const problemMeta = new Map(
-    problemsList.map((p) => [
-      String(p.problemId),
-      { title: String(p.title || p.problemId), difficulty: String(p.difficulty || "Medium") },
-    ])
+    [...library.values()].map((p) => [p.problemId, { title: p.title, difficulty: p.level as string }])
   );
   const compMap = new Map(perProblemCompletions.map((c) => [String(c._id), c.completions]));
 

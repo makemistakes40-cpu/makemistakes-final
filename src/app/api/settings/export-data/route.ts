@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/mongodb";
+import { loadRoleWork } from "@/lib/roles/work";
 import { getAuthSession } from "@/lib/authSession";
 import { applyNoStoreHeaders } from "@/lib/cacheHeaders";
 import { generatePersonalDataPdf } from "@/lib/pdfExport";
@@ -40,12 +41,13 @@ export async function GET(req: Request) {
 
     const db = await getDb();
 
-    const [profileDoc, prefDoc, journeys, completions, workspaces] = await Promise.all([
+    const [profileDoc, prefDoc, journeys, completions, workspaces, roleWork] = await Promise.all([
       db.collection("user_profiles").findOne(userFilter),
       db.collection("user_preferences").findOne(userFilter),
       db.collection("user_journeys").find(userFilter).toArray(),
       db.collection("problem_completions").find(userFilter).toArray(),
       db.collection("build_workspaces").find(userFilter).toArray(),
+      loadRoleWork(db, authIdentifiers),
     ]);
 
     const exportData = {
@@ -58,6 +60,7 @@ export async function GET(req: Request) {
       journeys: journeys.map(({ _id, ...j }) => j),
       completionsCount: completions.length,
       completions: completions.map(({ _id, ...c }) => c),
+      roleWork: Object.fromEntries(roleWork),
       workspacesCount: workspaces.length,
       workspaces: workspaces.map(({ _id, ...w }) => w),
     };

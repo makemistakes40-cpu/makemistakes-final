@@ -20,6 +20,10 @@ export type AdminPermission =
   | "admin:write_nova_pricing"
   | "admin:read_projects"
   | "admin:read_support"
+  | "admin:write_support"
+  | "admin:write_problems"
+  | "admin:read_talent"
+  | "admin:write_talent"
   | "admin:read_audit_logs"
   | "admin:read_health"
   | "admin:manage_roles";

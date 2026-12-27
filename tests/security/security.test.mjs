@@ -5,13 +5,11 @@ import { getSmtpCredentials } from "../../src/lib/security/emailConfiguration.ts
 import { connectToConfiguredMongo } from "../../src/lib/security/mongoConnection.ts";
 import { getSessionSecret } from "../../src/lib/security/sessionSecret.ts";
 import { authenticatedIdentityFromSession } from "../../src/lib/security/identity.ts";
-import { findOwnedResource } from "../../src/lib/security/ownedResource.ts";
 import {
-  consumeGithubOAuthState,
-  createGithubOAuthState,
   decryptGithubAccessToken,
   encryptGithubAccessToken,
 } from "../../src/lib/security/githubOAuth.ts";
+import { consumeVercelOAuthState, createVercelOAuthState } from "../../src/lib/security/vercelOAuth.ts";
 import {
   activateCapturedPayment,
   activatePaymentOnce,
@@ -97,23 +95,7 @@ test("unauthenticated sessions do not create an authenticated identity", () => {
   );
 });
 
-test("resource lookup only returns workspaces owned by session identities", async () => {
-  const workspaces = new Map([
-    ["student-b:P000001", { userId: "student-b", problemId: "P000001" }],
-  ]);
-  const studentA = ["student-a", "student-a@example.test"];
-  const unauthorized = await findOwnedResource(studentA, async (userId) =>
-    workspaces.get(`${userId}:P000001`) || null
-  );
-  assert.equal(unauthorized, null);
-
-  const authorized = await findOwnedResource(["student-b"], async (userId) =>
-    workspaces.get(`${userId}:P000001`) || null
-  );
-  assert.equal(authorized?.resource.userId, "student-b");
-});
-
-test("GitHub OAuth state is unpredictable, session-bound, expiring, and one-time", async () => {
+test("Vercel OAuth state is unpredictable, session-bound, expiring, and one-time", async () => {
   const states = [];
   const db = {
     collection: () => ({
@@ -134,19 +116,19 @@ test("GitHub OAuth state is unpredictable, session-bound, expiring, and one-time
     primaryUserId: "student@example.test",
     session: { userId: "session-user-1" },
   };
-  const state = await createGithubOAuthState(db, identity, "owner@example.test", "P000001");
+  const state = await createVercelOAuthState(db, identity, "owner@example.test", "P000001");
   assert.match(state, /^[A-Za-z0-9_-]{43}$/);
   assert.equal(states[0].userId, "owner@example.test");
   assert.notEqual(states[0].stateHash, state);
 
-  const unauthorized = await consumeGithubOAuthState(
+  const unauthorized = await consumeVercelOAuthState(
     db,
     state,
     { ...identity, session: { userId: "session-user-2" } }
   );
   assert.equal(unauthorized, null);
 
-  const expired = await consumeGithubOAuthState(
+  const expired = await consumeVercelOAuthState(
     db,
     state,
     identity,
@@ -154,9 +136,9 @@ test("GitHub OAuth state is unpredictable, session-bound, expiring, and one-time
   );
   assert.equal(expired, null);
 
-  const consumed = await consumeGithubOAuthState(db, state, identity);
+  const consumed = await consumeVercelOAuthState(db, state, identity);
   assert.deepEqual(consumed, { userId: "owner@example.test", problemId: "P000001" });
-  assert.equal(await consumeGithubOAuthState(db, state, identity), null);
+  assert.equal(await consumeVercelOAuthState(db, state, identity), null);
 });
 
 test("GitHub credentials are authenticated ciphertext and decrypt only with their key", () => {

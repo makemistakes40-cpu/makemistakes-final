@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Coins, CreditCard, ShieldAlert, ShieldCheck } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
+import { ROLE_COUNT } from "@/lib/roles/guide";
 import {
   AdminStatePanel,
   AdminStatusBadge,
@@ -63,7 +64,7 @@ type UserDetailData = {
       productName: string | null;
       currentPhase: number;
       status: string;
-      githubRepoUrl: string | null;
+      rolesDone: number;
       liveUrl: string | null;
     }>;
     completions: Array<{ problemId: string; status: string; verified: boolean; completedAt: string | null }>;
@@ -408,7 +409,7 @@ export default function AdminUserDetailPage() {
                       <th className="px-3 py-2 pr-4">Product</th>
                       <th className="px-3 py-2 pr-4">Phase</th>
                       <th className="px-3 py-2 pr-4">Status</th>
-                      <th className="px-3 py-2 pr-4">Links</th>
+                      <th className="px-3 py-2 pr-4">Work</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-100">
@@ -421,8 +422,8 @@ export default function AdminUserDetailPage() {
                           <AdminStatusBadge status={j.status} />
                         </td>
                         <td className="px-3 py-2 pr-4 font-mono text-[11px] text-zinc-500">
-                          {j.githubRepoUrl ? "GitHub Linked" : "No Repo"}
-                          {j.liveUrl ? " · Deployed" : ""}
+                          {j.rolesDone} of {ROLE_COUNT} roles
+                          {j.liveUrl ? ", online" : ""}
                         </td>
                       </tr>
                     ))}

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Database, HardDrive, Mail, RefreshCw, ServerCrash } from "lucide-react";
+import { Database, Mail, RefreshCw, ServerCrash } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
 import {
   AdminStatCard,
@@ -28,14 +28,11 @@ type HealthResponse = {
   novaAi: {
     failedOrTimeout24h: number;
     failuresByProvider24h: Array<{ provider: string; count: number }>;
-    failedPreparationRecords: number;
-  };
-  storage: {
-    trackedWorkspaces: number;
-    totalWorkspaceFiles: number;
-    totalWorkspaceBytes: number;
+    roleReviews24h: number;
   };
   unavailableTelemetry: string[];
+  recentErrors: { source: string; path: string; message: string; count: number; lastAt: string }[];
+  alertEmailConfigured: boolean;
 };
 
 export default function AdminHealthPage() {
@@ -114,16 +111,35 @@ export default function AdminHealthPage() {
             <AdminStatCard
               label="24h Nova AI Errors"
               value={health.novaAi.failedOrTimeout24h}
-              subvalue={`${health.novaAi.failedPreparationRecords} failed prep records`}
+              subvalue={`${health.novaAi.roleReviews24h} role reviews in the same time`}
               icon={<ServerCrash className="h-4 w-4" />}
             />
-            <AdminStatCard
-              label="Workspace Storage"
-              value={`${(health.storage.totalWorkspaceBytes / (1024 * 1024)).toFixed(2)} MB`}
-              subvalue={`${health.storage.trackedWorkspaces} workspaces · ${health.storage.totalWorkspaceFiles} files`}
-              icon={<HardDrive className="h-4 w-4" />}
-            />
           </div>
+
+          <section className="rounded-2xl border border-zinc-200 bg-white p-5 text-sm">
+            <h2 className="font-semibold">Recent errors</h2>
+            {!health.alertEmailConfigured && (
+              <p className="mt-1 text-amber-800">
+                Error emails are off. Set ALERT_EMAIL on the server to get them.
+              </p>
+            )}
+            {health.recentErrors.length === 0 ? (
+              <p className="mt-2 text-zinc-600">None in the last 30 days.</p>
+            ) : (
+              <ul className="mt-3 divide-y divide-zinc-100">
+                {health.recentErrors.map((event, index) => (
+                  <li key={index} className="py-2.5">
+                    <p className="break-words font-medium">{event.message}</p>
+                    <p className="mt-0.5 break-words text-zinc-600">
+                      {event.source === "server" ? "Server" : "Browser"}, {event.path || "unknown page"},{" "}
+                      {event.count} {event.count === 1 ? "time" : "times"}, last{" "}
+                      {new Date(event.lastAt).toLocaleString("en-IN")}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div className="rounded-2xl border border-zinc-200 bg-white p-5 text-xs shadow-xs">

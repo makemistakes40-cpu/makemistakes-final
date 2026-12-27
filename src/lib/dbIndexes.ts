@@ -9,6 +9,7 @@ export interface IndexDefinition {
     unique?: boolean;
     background?: boolean;
     sparse?: boolean;
+    expireAfterSeconds?: number;
     partialFilterExpression?: Record<string, unknown>;
   };
   reason: string;
@@ -20,7 +21,7 @@ export interface IndexDefinition {
  * Each index directly maps to frequent application queries identified in Task 4:
  * 1. user_profiles: Fast 1:1 lookup & upsert by authenticated userId in settings/profile.
  * 2. user_preferences: Fast 1:1 lookup & upsert by authenticated userId in settings/preferences.
- * 3. build_workspaces: Fast lookup & upsert by userId + problemId in BuildOS workspace service.
+ * 3. role_work: One record per student and project with their work in every role.
  * 4. problems: Eliminates in-memory SORT stage for newest/oldest catalog pagination in /api/products.
  * 5. user_journeys: Full ESR index for active in-progress journey query with compound sort in /api/journey/active.
  * 6. user_journeys: Unique journey document constraint per user and problem.
@@ -40,28 +41,10 @@ export const JUSTIFIED_INDEXES: IndexDefinition[] = [
     reason: "1:1 user preferences lookup and upsert by authenticated userId in settings/preferences.",
   },
   {
-    collection: "build_workspaces",
+    collection: "role_work",
     spec: { userId: 1, problemId: 1 },
-    options: { name: "idx_build_workspaces_userId_problemId", unique: true, background: true },
-    reason: "Exact equality lookup and upsert for isolated BuildOS workspaces per user and problem.",
-  },
-  {
-    collection: "build_workspace_files",
-    spec: { userId: 1, problemId: 1, path: 1 },
-    options: { name: "idx_build_workspace_files_userId_problemId_path", unique: true, background: true },
-    reason: "Authoritative durable student file store; exact equality lookup by owned workspace and path. The unique compound key also keeps soft-delete tombstones occupied so a stale client cannot resurrect a deleted file (T6.1).",
-  },
-  {
-    collection: "build_workspace_quotas",
-    spec: { userId: 1, problemId: 1 },
-    options: { name: "idx_build_workspace_quotas_userId_problemId", unique: true, background: true },
-    reason: "1:1 per-workspace quota document; the single-document mutex for atomic quota enforcement (T6.1).",
-  },
-  {
-    collection: "buildos_activity",
-    spec: { userId: 1, problemId: 1, at: -1 },
-    options: { name: "idx_buildos_activity_user_problem_at", background: true },
-    reason: "Loads recent implementation and execution events for one authenticated student's project.",
+    options: { name: "idx_role_work_userId_problemId", unique: true, background: true },
+    reason: "One record per student and project with their work in every role.",
   },
   {
     collection: "nova_conversation_messages",
@@ -145,6 +128,41 @@ export const JUSTIFIED_INDEXES: IndexDefinition[] = [
     spec: { version: 1 },
     options: { name: "idx_nova_pricing_version", unique: true, background: true },
     reason: "Guarantees each pricing version is created at most once, preventing concurrent updates from producing duplicate versions.",
+  },
+  {
+    collection: "user_profiles",
+    spec: { publicSlug: 1 },
+    options: {
+      name: "idx_user_profiles_publicSlug",
+      unique: true,
+      background: true,
+      partialFilterExpression: { publicSlug: { $type: "string" } },
+    },
+    reason: "Finds a public portfolio by its address, and keeps every address unique.",
+  },
+  {
+    collection: "talent_reviews",
+    spec: { userId: 1, submittedAt: -1 },
+    options: { name: "idx_talent_reviews_userId_submittedAt", background: true },
+    reason: "Loads one student's quality checks.",
+  },
+  {
+    collection: "talent_reviews",
+    spec: { status: 1, submittedAt: 1 },
+    options: { name: "idx_talent_reviews_status_submittedAt", background: true },
+    reason: "Lists the quality checks that wait for an admin, oldest first.",
+  },
+  {
+    collection: "support_messages",
+    spec: { status: 1, createdAt: -1 },
+    options: { name: "idx_support_messages_status_createdAt", background: true },
+    reason: "Lists open support messages for admins.",
+  },
+  {
+    collection: "error_events",
+    spec: { deleteAt: 1 },
+    options: { name: "idx_error_events_deleteAt", background: true, expireAfterSeconds: 0 },
+    reason: "Removes old error reports automatically.",
   },
 ];
 

@@ -21,7 +21,7 @@ const kalam = Kalam({
 export const metadata: Metadata = {
   title: "MakeMistakes | Build a real product as a student",
   description:
-    "Students and freshers build a real product, from understanding the problem to putting it online. An AI mentor guides you, but the work is yours.",
+    "Take one product from a real problem to launch and do a piece of the work of all 14 roles behind it. For students and freshers. No coding needed.",
 };
 
 export default function Home() {

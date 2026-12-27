@@ -88,6 +88,7 @@ export default function RecruiterSignup() {
           email: normalizedEmail,
           password: formData.password,
           role: "recruiter",
+          acceptedTerms: formData.agreed,
           ...details,
         }),
       });

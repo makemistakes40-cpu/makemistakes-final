@@ -18,7 +18,6 @@ export default function StudentSignup() {
     password: "",
     confirmPassword: "",
     agreed: false,
-    marketingOptIn: false,
   });
 
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -103,6 +102,7 @@ export default function StudentSignup() {
           email: normalizedEmail,
           password: formData.password,
           role: "student",
+          acceptedTerms: formData.agreed,
         }),
       });
       const data = await res.json();
@@ -119,10 +119,6 @@ export default function StudentSignup() {
         localStorage.setItem("user_email", normalizedEmail);
         localStorage.setItem("user_role", "student");
         localStorage.setItem("redirect_to", "/dashboard");
-        localStorage.setItem("terms_accepted", "true");
-        localStorage.setItem("terms_version", "1.0");
-        localStorage.setItem("privacy_policy_version", "1.0");
-        localStorage.setItem("marketing_consent", String(formData.marketingOptIn));
       }
       router.push(`/auth/verify?email=${encodeURIComponent(normalizedEmail)}&role=student&intent=signup`);
     } catch {
@@ -242,18 +238,6 @@ export default function StudentSignup() {
               </span>
             </label>
             {touched.agreed && errors.agreed && <p className="text-[11px] text-rose-600 font-medium">{errors.agreed}</p>}
-          </div>
-
-          <div className="space-y-1">
-            <label className="flex items-start gap-2 text-xs text-zinc-600 font-sans cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={formData.marketingOptIn}
-                onChange={(e) => handleChange("marketingOptIn", e.target.checked)}
-                className="mt-0.5 rounded border-zinc-300 text-teal-700 focus:ring-teal-600 h-3.5 w-3.5 shrink-0"
-              />
-              <span>Send me product updates and educational emails (optional).</span>
-            </label>
           </div>
 
           {/* Full-Pill Submit Button */}

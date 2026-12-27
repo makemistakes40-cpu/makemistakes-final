@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/sections/Navbar";
 import Footer from "@/components/sections/Footer";
@@ -55,17 +56,15 @@ export default function PricingPage() {
         <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-100 border border-teal-200 text-teal-800 text-xs font-mono">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Account-Bound & Recruiter-Verified Subscriptions</span>
+            <span>One payment, no automatic renewal</span>
           </div>
 
           <h1 className="text-3xl sm:text-5xl font-black font-serif text-zinc-900 tracking-tight">
-            Prove by Shipping. <br />
-            <span className="text-teal-700">Invest in Real Proof of Work.</span>
+            Start free. Pay when you want to build more.
           </h1>
 
           <p className="text-sm sm:text-base text-zinc-600 leading-relaxed font-sans">
-            Choose the level of AI mentoring, concurrency load testing, and verified recruiter
-            visibility you need to transition from student to startup engineer.
+            Every plan includes all seven steps and all 14 roles. Paid plans open every problem and give you more help from the AI mentor.
           </p>
         </div>
 
@@ -156,12 +155,12 @@ export default function PricingPage() {
                   }`}
                 >
                   {isCurrent ? (
-                    <span>Active on Your Account</span>
+                    <span>Your plan now</span>
                   ) : tierKey === "FREE" ? (
-                    <span>Included Free</span>
+                    <span>Included with every account</span>
                   ) : (
                     <>
-                      <span>Upgrade to {plan.name}</span>
+                      <span>Choose {plan.name}</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
@@ -175,10 +174,10 @@ export default function PricingPage() {
         <div className="max-w-3xl mx-auto space-y-6 pt-10 border-t border-zinc-200">
           <div className="text-center space-y-2">
             <h2 className="text-2xl font-bold font-serif text-zinc-900">
-              Billing Security & Account Entitlement FAQ
+              Common questions
             </h2>
             <p className="text-xs text-zinc-600">
-              Clear answers on how payments and subscriptions operate on MakeMistakes.
+              How payments and plans work.
             </p>
           </div>
 
@@ -186,45 +185,40 @@ export default function PricingPage() {
             <div className="p-5 rounded-2xl bg-white border border-zinc-200 shadow-sm space-y-2">
               <h4 className="text-sm font-bold text-zinc-900 font-serif flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-teal-700" />
-                <span>Account-Bound Isolation</span>
+                <span>Will I be charged again?</span>
               </h4>
               <p className="text-xs text-zinc-600 leading-relaxed">
-                When you purchase a plan, it is cryptographically attached to your internal account
-                ID. No other browser, device, or user can hijack your subscription benefits.
+                No. You pay once and the plan stops on its end date. We email you a few days before.
               </p>
             </div>
 
             <div className="p-5 rounded-2xl bg-white border border-zinc-200 shadow-sm space-y-2">
               <h4 className="text-sm font-bold text-zinc-900 font-serif flex items-center gap-2">
                 <Zap className="w-4 h-4 text-amber-600" />
-                <span>AI Credits & Expiration</span>
+                <span>What happens when my plan ends?</span>
               </h4>
               <p className="text-xs text-zinc-600 leading-relaxed">
-                Your credits are allocated immediately upon verified payment. If your subscription
-                expires, you gracefully fall back to the Free Community Tier without losing your
-                work.
+                You go back to Free. Your projects and portfolio stay safe.
               </p>
             </div>
 
             <div className="p-5 rounded-2xl bg-white border border-zinc-200 shadow-sm space-y-2">
               <h4 className="text-sm font-bold text-zinc-900 font-serif flex items-center gap-2">
                 <Lock className="w-4 h-4 text-teal-700" />
-                <span>Changing Your Email</span>
+                <span>Can I buy more time early?</span>
               </h4>
               <p className="text-xs text-zinc-600 leading-relaxed">
-                If you update your verified email address, your subscription remains active because
-                it is bound to your immutable internal account ID.
+                Yes. The new days are added to the days you have left, so you lose nothing.
               </p>
             </div>
 
             <div className="p-5 rounded-2xl bg-white border border-zinc-200 shadow-sm space-y-2">
               <h4 className="text-sm font-bold text-zinc-900 font-serif flex items-center gap-2">
                 <HelpCircle className="w-4 h-4 text-zinc-500" />
-                <span>Refunds & Cancellations</span>
+                <span>How do refunds work?</span>
               </h4>
               <p className="text-xs text-zinc-600 leading-relaxed">
-                You can cancel at any time. When a refund is processed by our billing team, access is
-                safely reverted without touching any of your saved project repositories.
+                Our <Link href="/refund-policy" className="underline text-teal-800">refund policy</Link> explains it. Refunded time is removed from your plan. Your work is not touched.
               </p>
             </div>
           </div>

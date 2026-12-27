@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { GraduationCap, Briefcase, ArrowRight, CheckCircle2 } from "lucide-react";
+import { GraduationCap, Briefcase, ArrowRight } from "lucide-react";
 
 export default function AuthHub() {
   return (
@@ -32,10 +32,9 @@ export default function AuthHub() {
                 <h3 className="font-display text-base font-semibold text-zinc-900">
                   Student / Builder
                 </h3>
-                <span className="text-[10px] font-mono text-zinc-500 uppercase">Engineering</span>
               </div>
               <p className="text-xs text-zinc-600 font-sans leading-relaxed">
-                Build real startup products. Receive AI coaching. Create a verified Proof-of-Work portfolio.
+                Take one product from problem to launch and do the work of 14 roles, with an AI mentor.
               </p>
 
               <div className="pt-3 flex items-center gap-3">

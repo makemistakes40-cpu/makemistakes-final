@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import bcrypt from "bcryptjs";
+import { installMemoryMongo } from "../nova/routeFixtures/memoryMongo.mjs";
 
 process.env.JWT_ACCESS_SECRET =
   process.env.JWT_ACCESS_SECRET || "recruiter-account-test-secret-0123456789";
@@ -22,11 +23,13 @@ const RECRUITER = {
   company: "Acme",
   designation: "Talent lead",
   phone: "+91 98765 43210",
+  acceptedTerms: true,
 };
 
 const post = (body) => ({ json: async () => body });
 
 function mockDb({ user = null } = {}) {
+  installMemoryMongo();
   const pending = [];
   globalThis.__novaPrismaMock = {
     user: { findUnique: async () => user },
@@ -81,7 +84,7 @@ test("recruiter sign-up keeps the company details", async () => {
 test("student sign-up still accepts a personal email", async () => {
   const pending = mockDb();
   const res = await signup(
-    post({ role: "student", fullName: "Asha Rao", email: "asha@gmail.com", password: PASSWORD })
+    post({ role: "student", fullName: "Asha Rao", email: "asha@gmail.com", password: PASSWORD, acceptedTerms: true })
   );
   assert.equal(res.status, 200);
   assert.equal(pending[0].pendingRole, "student");

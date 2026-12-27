@@ -235,7 +235,7 @@ function CheckoutContent() {
       return false;
     }
     if (!draft.name.trim()) {
-      setErrorMessage("Please enter your full name for the tax invoice.");
+      setErrorMessage("Please enter your full name for the receipt.");
       return false;
     }
     goToStep("method");
@@ -285,7 +285,7 @@ function CheckoutContent() {
       return;
     }
     if (!draft.name.trim()) {
-      setErrorMessage("Please enter your full name for the tax invoice.");
+      setErrorMessage("Please enter your full name for the receipt.");
       return;
     }
     if (phoneError || !normalizedPhone) {
@@ -425,10 +425,13 @@ function CheckoutContent() {
   const handleCheckStatus = async () => {
     setIsRefreshing(true);
     try {
-      const res = await fetch("/api/subscription/me");
-      const data = await res.json();
-      if (data.plan === validPlan.id && data.status === "ACTIVE") {
-        await completeSuccessfulPayment({ plan: data.plan, status: "ACTIVE" });
+      // Ask about this order, not the plan: when renewing, the plan is already active.
+      const id = orderData?.orderId;
+      const res = id
+        ? await fetch(`/api/payment/receipt?orderId=${encodeURIComponent(id)}`, { cache: "no-store" })
+        : null;
+      if (id && res?.ok) {
+        await completeSuccessfulPayment({ orderId: id });
       } else {
         setErrorMessage("Payment verification is still processing. Please try again in a few moments.");
         setStepState("FAILED");
@@ -584,7 +587,7 @@ function CheckoutContent() {
               <div>
                 <h1 className="text-2xl font-bold font-serif text-zinc-900 tracking-tight">Personal Details</h1>
                 <p className="text-sm text-zinc-600 mt-1.5">
-                  These details bind your purchase to your account and appear on the invoice.
+                  These details bind your purchase to your account and appear on the receipt.
                 </p>
               </div>
 
@@ -614,7 +617,7 @@ function CheckoutContent() {
                 <div className="space-y-1.5">
                   <label className="text-xs font-mono text-zinc-700 font-semibold flex items-center gap-1.5">
                     <User className="h-3.5 w-3.5 text-teal-700" />
-                    <span>Full Name (for Tax Invoice)</span>
+                    <span>Full name (for the receipt)</span>
                   </label>
                   <input
                     type="text"
@@ -1032,7 +1035,7 @@ function CheckoutContent() {
                   Welcome to {validPlan.name}!
                 </h3>
                 <p className="text-sm text-zinc-600 mt-2 leading-relaxed">
-                  Your account is upgraded. Socratic Nova AI architectural mentoring and concurrency testing are unlocked.
+                  Your plan is on. Every problem is open now.
                 </p>
               </div>
               <button
@@ -1040,7 +1043,7 @@ function CheckoutContent() {
                 onClick={() => router.push("/dashboard")}
                 className="w-full py-3.5 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-sm transition-all shadow-lg shadow-teal-600/20 cursor-pointer"
               >
-                Launch MakeMistakes OS →
+                Go to Home
               </button>
             </div>
           </div>

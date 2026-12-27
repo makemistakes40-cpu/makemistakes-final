@@ -1,3 +1,4 @@
+import type { Instrumentation } from "next";
 import type { EnsureIndexesResult } from "./lib/dbIndexes";
 import { validateSessionSecretConfiguration } from "@/lib/security/sessionSecret";
 
@@ -51,3 +52,14 @@ export async function register(): Promise<void> {
     console.error("[indexes] initialization failed with exception", err);
   }
 }
+
+/** Next.js calls this for every error that a page or route didn't handle. */
+export const onRequestError: Instrumentation.onRequestError = async (error, request) => {
+  if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.NODE_ENV !== "production") return;
+  const { recordError } = await import("./lib/errorAlerts");
+  await recordError({
+    source: "server",
+    message: error instanceof Error ? error.message : error,
+    path: request.path,
+  });
+};

@@ -1,23 +1,15 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  LayoutDashboard,
-  Map as MapIcon,
-  Globe,
-  ShieldCheck,
-  Settings as SettingsIcon,
-  CreditCard,
-  User,
   Camera,
   CheckCircle2,
   AlertCircle,
   RefreshCw,
 } from "lucide-react";
 import { getOnboardingProfile, UserOnboardingProfile } from "@/lib/onboardingStore";
-import DashboardSidebarLogo from "@/components/dashboard/DashboardSidebarLogo";
+import { DashboardSidebar } from "@/components/dashboard/DashboardShell";
 import { getJourneyUserId } from "@/lib/journeyUser";
 
 interface ProfileState {
@@ -131,70 +123,19 @@ export default function ProfilePage() {
     }
   };
 
-  const navItems = [
-    { id: "buildos", label: "BuildOS", icon: LayoutDashboard, href: "/dashboard" },
-    { id: "journey", label: "Product Journey", icon: MapIcon, href: "/dashboard/journey" },
-    { id: "products", label: "Products", icon: Globe, href: "/dashboard/products" },
-    { id: "portfolio", label: "Portfolio", icon: ShieldCheck, href: "/dashboard/portfolio" },
-    { id: "billing", label: "Billing", icon: CreditCard, href: "/dashboard/billing" },
-    { id: "settings", label: "Settings", icon: SettingsIcon, href: "/dashboard/settings" },
-  ];
 
-  const userInitial = (profileState.fullName || profile?.whoAreYouRole || "U")
-    .charAt(0)
-    .toUpperCase();
 
   return (
     <div className="h-screen bg-[#F5F5F0] text-zinc-900 font-sans antialiased selection:bg-teal-700 selection:text-white flex flex-col lg:flex-row overflow-hidden">
       {/* ================================================================ */}
       {/* SIDEBAR                                                          */}
       {/* ================================================================ */}
-      <aside className="w-full lg:w-[210px] h-auto lg:h-screen bg-white border-b lg:border-b-0 lg:border-r border-zinc-200 flex flex-col justify-between shrink-0 py-6 px-4 overflow-y-auto lg:sticky lg:top-0 z-30">
-        <div className="flex flex-col gap-6">
-          <Link
-            href="/"
-            className="flex items-center text-zinc-900 font-bold no-underline group px-1"
-          >
-            <DashboardSidebarLogo />
-          </Link>
-
-          <nav className="flex flex-col gap-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    if (item.href !== "#") router.push(item.href);
-                  }}
-                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-[13px] font-sans transition-all cursor-pointer border text-zinc-500 hover:text-zinc-800 hover:bg-zinc-50 border-transparent font-normal"
-                >
-                  <Icon className="h-4 w-4 shrink-0 text-zinc-400" />
-                  <span className="truncate">{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Profile sidebar item (bottom-left) */}
-        <div className="px-1 pt-4">
-          <Link
-            href="/dashboard/profile"
-            title="Profile"
-            aria-label="Profile"
-            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-[13px] font-sans transition-all cursor-pointer border bg-teal-50 border-teal-100 text-teal-900 font-semibold"
-          >
-            <User className="h-4 w-4 shrink-0 text-teal-700" />
-            <span className="truncate">Profile</span>
-          </Link>
-        </div>
-      </aside>
+      <DashboardSidebar />
 
       {/* ================================================================ */}
       {/* MAIN CONTENT                                                     */}
       {/* ================================================================ */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 lg:h-full overflow-y-auto">
         <header className="h-14 border-b border-zinc-200 bg-white px-7 flex items-center justify-between shrink-0 sticky top-0 z-20">
           <div>
             <h1 className="text-sm font-bold text-zinc-900 tracking-tight font-sans">Profile</h1>
@@ -269,7 +210,7 @@ export default function ProfilePage() {
                     />
                   ) : (
                     <div className="h-16 w-16 rounded-full bg-zinc-800 text-white text-xl font-mono font-bold flex items-center justify-center border-2 border-zinc-700">
-                      {userInitial}
+                      {(profileState.fullName || "M").charAt(0).toUpperCase()}
                     </div>
                   )}
                   <button
@@ -325,7 +266,7 @@ export default function ProfilePage() {
                     rows={3}
                     value={profileState.bio}
                     onChange={(e) => setProfileState({ ...profileState, bio: e.target.value })}
-                    placeholder="Tell builders and recruiters about your engineering journey..."
+                    placeholder="What do you like to work on?"
                     className="w-full px-3.5 py-2 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-sans text-zinc-900 focus:outline-none focus:border-teal-700"
                   />
                 </div>

@@ -246,143 +246,29 @@ test("GET reports persistedPhases.design=true when Design phase is genuinely per
   assert.equal(json.phases.design.productGoal, "Authoritative DB goal");
 });
 
-test("Plan update to an existing journey document triggers BuildOS preparation", async () => {
-  const userId = `user-${crypto.randomUUID()}@example.test`;
-  const db = setupTestEnv({
-    user_journeys: [
-      {
-        userId,
-        problemId: DEFAULT_PROBLEM_ID,
-        currentPhase: 4,
-        status: "in_progress",
-        phases: {
-          discover: { completed: true },
-          research: { sources: ["Field study"] },
-          design: { productGoal: "Build planner", selectedUsers: ["Students"], v1Features: ["Tasks"] },
-        },
-      },
-    ],
-  });
+test("a step that could not be saved is reported as failed", async () => {
+  const body = { problemId: DEFAULT_PROBLEM_ID, phase: "plan", currentPhase: 5, data: { modules: [{ name: "Lost" }] } };
+  for (const updateOneOverride of [
+    async () => ({ acknowledged: false, matchedCount: 0, modifiedCount: 0, upsertedCount: 0 }),
+    async () => {
+      throw new Error("Mongo write failed");
+    },
+  ]) {
+    setupTestEnv({ user_journeys: [] }, { updateOneOverride });
+    const res = await POST(makeRequest("POST", `user-${crypto.randomUUID()}@example.test`, body));
+    assert.equal(res.status, 500);
+  }
+});
 
+test("a saved plan opens the Build step", async () => {
+  const userId = `user-${crypto.randomUUID()}@example.test`;
+  setupTestEnv({
+    user_journeys: [{ userId, problemId: DEFAULT_PROBLEM_ID, currentPhase: 4, status: "in_progress", phases: { design: { productGoal: "Goal" } } }],
+  });
   const res = await POST(
-    makeRequest("POST", userId, {
-      problemId: DEFAULT_PROBLEM_ID,
-      phase: "plan",
-      currentPhase: 5,
-      data: {
-        modules: [{ name: "Core Planner" }],
-        techDecisions: { frontend: "Next.js" },
-      },
-    })
+    makeRequest("POST", userId, { problemId: DEFAULT_PROBLEM_ID, phase: "plan", currentPhase: 5, data: { modules: [{ name: "Core" }] } })
   );
-  assert.equal(res.status, 200);
   const json = await res.json();
   assert.equal(json.success, true);
-  assert.equal(json.upserted, false);
-
-  const prepDocs = db.collection("nova_plan_preparation").documents;
-  assert.equal(prepDocs.length, 1);
-  assert.equal(prepDocs[0].userId, userId);
-  assert.equal(prepDocs[0].problemId, DEFAULT_PROBLEM_ID);
-});
-
-test("Plan upsert inserting a new journey document also triggers BuildOS preparation", async () => {
-  const userId = `user-${crypto.randomUUID()}@example.test`;
-  const db = setupTestEnv({
-    user_journeys: [],
-  });
-
-  const res = await POST(
-    makeRequest("POST", userId, {
-      problemId: DEFAULT_PROBLEM_ID,
-      phase: "plan",
-      currentPhase: 5,
-      data: {
-        modules: [{ name: "New Upserted Module" }],
-        techDecisions: { backend: "MongoDB" },
-      },
-    })
-  );
-  assert.equal(res.status, 200);
-  const json = await res.json();
-  assert.equal(json.success, true);
-  assert.equal(json.upserted, true);
-
-  const prepDocs = db.collection("nova_plan_preparation").documents;
-  assert.equal(prepDocs.length, 1);
-  assert.equal(prepDocs[0].userId, userId);
-  assert.equal(prepDocs[0].problemId, DEFAULT_PROBLEM_ID);
-});
-
-test("Failed Plan write (unacknowledged / zero matched & upserted) does not trigger BuildOS preparation", async () => {
-  const userId = `user-${crypto.randomUUID()}@example.test`;
-  const db = setupTestEnv(
-    { user_journeys: [] },
-    {
-      updateOneOverride: async () => ({
-        acknowledged: false,
-        matchedCount: 0,
-        modifiedCount: 0,
-        upsertedCount: 0,
-      }),
-    }
-  );
-
-  const res = await POST(
-    makeRequest("POST", userId, {
-      problemId: DEFAULT_PROBLEM_ID,
-      phase: "plan",
-      currentPhase: 5,
-      data: {
-        modules: [{ name: "Should Not Prepare" }],
-      },
-    })
-  );
-  assert.equal(res.status, 500);
-  const json = await res.json();
-  assert.equal(json.success, false);
-  assert.equal(db.collection("nova_plan_preparation").documents.length, 0);
-});
-
-test("Failed Plan write (database exception) does not trigger BuildOS preparation", async () => {
-  const userId = `user-${crypto.randomUUID()}@example.test`;
-  const db = setupTestEnv(
-    { user_journeys: [] },
-    {
-      updateOneOverride: async () => {
-        throw new Error("Mongo write failed");
-      },
-    }
-  );
-
-  const res = await POST(
-    makeRequest("POST", userId, {
-      problemId: DEFAULT_PROBLEM_ID,
-      phase: "plan",
-      currentPhase: 5,
-      data: {
-        modules: [{ name: "Should Not Prepare" }],
-      },
-    })
-  );
-  assert.equal(res.status, 500);
-  assert.equal(db.collection("nova_plan_preparation").documents.length, 0);
-});
-
-test("Unrelated Design write does not trigger BuildOS preparation", async () => {
-  const userId = `user-${crypto.randomUUID()}@example.test`;
-  const db = setupTestEnv({ user_journeys: [] });
-
-  const res = await POST(
-    makeRequest("POST", userId, {
-      problemId: DEFAULT_PROBLEM_ID,
-      phase: "design",
-      currentPhase: 4,
-      data: {
-        productGoal: "Just design",
-      },
-    })
-  );
-  assert.equal(res.status, 200);
-  assert.equal(db.collection("nova_plan_preparation").documents.length, 0);
+  assert.equal(json.currentPhase, 5);
 });

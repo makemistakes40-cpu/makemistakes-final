@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertCircle, CalendarDays, CheckCircle2, CreditCard, RefreshCw, Zap } from "lucide-react";
 import DashboardShell from "@/components/dashboard/DashboardShell";
 import BrandLogo from "@/components/ui/BrandLogo";
+import { planRank } from "@/lib/planPeriod";
 import { PLANS, type PlanTier } from "@/lib/plans";
 
 interface SubscriptionOrder {
@@ -123,8 +124,8 @@ export default function BillingPage() {
           <>
             <section className="rounded-3xl border border-zinc-200 bg-white p-6 sm:p-8 space-y-6">
               <div>
-                <h2 className="text-lg font-serif font-bold text-zinc-900">Current Plan</h2>
-                <p className="mt-1 text-xs text-zinc-500">Your account-bound subscription and entitlement details.</p>
+                <h2 className="text-lg font-serif font-bold text-zinc-900">Your plan</h2>
+                <p className="mt-1 text-xs text-zinc-500">What you have now and when it ends.</p>
               </div>
 
               <div className="rounded-2xl border border-teal-200 bg-teal-50/60 p-5 sm:p-6">
@@ -143,21 +144,21 @@ export default function BillingPage() {
 
                 <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div className="rounded-xl border border-teal-100 bg-white p-3">
-                    <span className="text-[10px] font-mono font-bold uppercase text-zinc-500">Activation date</span>
+                    <span className="text-[10px] font-mono font-bold uppercase text-zinc-500">Started on</span>
                     <p className="mt-1 flex items-center gap-2 text-sm font-medium text-zinc-800">
                       <CalendarDays className="h-4 w-4 text-teal-700" />
                       {formatDate(activationDate)}
                     </p>
                   </div>
                   <div className="rounded-xl border border-teal-100 bg-white p-3">
-                    <span className="text-[10px] font-mono font-bold uppercase text-zinc-500">Expiry / renewal</span>
+                    <span className="text-[10px] font-mono font-bold uppercase text-zinc-500">Ends on</span>
                     <p className="mt-1 flex items-center gap-2 text-sm font-medium text-zinc-800">
                       <CalendarDays className="h-4 w-4 text-teal-700" />
                       {formatDate(subscription.expiryDate)}
                     </p>
                   </div>
                   <div className="rounded-xl border border-teal-100 bg-white p-3">
-                    <span className="text-[10px] font-mono font-bold uppercase text-zinc-500">Subscription status</span>
+                    <span className="text-[10px] font-mono font-bold uppercase text-zinc-500">Status</span>
                     <p className={`mt-1 flex items-center gap-2 text-sm font-semibold ${status === "ACTIVE" ? "text-emerald-700" : "text-amber-700"}`}>
                       {status === "ACTIVE" ? <CheckCircle2 className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
                       {status}
@@ -208,11 +209,13 @@ export default function BillingPage() {
             <section className="rounded-3xl border border-zinc-200 bg-white p-6 sm:p-8 space-y-5">
               <div>
                 <h2 className="text-lg font-serif font-bold text-zinc-900">Available Plans</h2>
-                <p className="mt-1 text-xs text-zinc-500">Choose a plan to continue to the existing secure checkout.</p>
+                <p className="mt-1 text-xs text-zinc-500">One payment, no automatic renewal. If you buy again early, the new days are added to the days you have left.</p>
               </div>
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 {[PLANS.FREE, PLANS.BUILDER, PLANS.PRO].map((plan) => {
                   const isCurrent = plan.id === planId && status === "ACTIVE";
+                  const isPaidPlan = planId !== "FREE" && status === "ACTIVE";
+                  const isLower = isPaidPlan && planRank(plan.id) < planRank(planId);
                   return (
                     <article key={plan.id} className="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-zinc-50 p-5">
                       <div>
@@ -233,19 +236,18 @@ export default function BillingPage() {
                       </div>
                       {plan.id === "FREE" ? (
                         <span className="mt-5 text-center text-xs font-semibold text-zinc-500">
-                          {isCurrent ? "Current plan" : "Available with every account"}
+                          {isCurrent ? "Your plan now" : "Included with every account"}
+                        </span>
+                      ) : isLower ? (
+                        <span className="mt-5 text-center text-xs font-semibold text-zinc-500">
+                          Included in your {currentPlan.name} plan
                         </span>
                       ) : (
                         <Link
                           href={`/dashboard/billing/checkout?plan=${plan.id}`}
-                          aria-disabled={isCurrent}
-                          className={`mt-5 inline-flex justify-center rounded-xl px-4 py-2.5 text-xs font-semibold no-underline transition-colors ${
-                            isCurrent
-                              ? "pointer-events-none bg-zinc-200 text-zinc-500"
-                              : "bg-teal-800 text-white hover:bg-teal-900"
-                          }`}
+                          className="mt-5 inline-flex justify-center rounded-xl bg-teal-800 px-4 py-2.5 text-xs font-semibold text-white no-underline transition-colors hover:bg-teal-900"
                         >
-                          {isCurrent ? "Current Active Plan" : `Choose ${plan.id === "BUILDER" ? "Builder" : "Pro"}`}
+                          {isCurrent ? `Add ${plan.billingPeriod}` : `Choose ${plan.name}`}
                         </Link>
                       )}
                     </article>
@@ -273,6 +275,7 @@ export default function BillingPage() {
                         <th className="p-3">Amount</th>
                         <th className="p-3">Status</th>
                         <th className="p-3">Date</th>
+                        <th className="p-3">Receipt</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100">
@@ -283,6 +286,18 @@ export default function BillingPage() {
                           <td className="p-3 font-mono">{formatAmount(order.amount, order.currency)}</td>
                           <td className="p-3">{order.status}</td>
                           <td className="p-3">{formatDate(order.createdAt)}</td>
+                          <td className="p-3">
+                            {["PAID", "REFUNDED"].includes(order.status) ? (
+                              <Link
+                                href={`/dashboard/billing/receipt/${encodeURIComponent(order.orderId)}`}
+                                className="font-semibold text-teal-800 underline underline-offset-4"
+                              >
+                                Open
+                              </Link>
+                            ) : (
+                              <span className="text-zinc-400">Not paid</span>
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>

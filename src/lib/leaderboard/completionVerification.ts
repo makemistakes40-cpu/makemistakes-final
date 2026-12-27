@@ -1,4 +1,5 @@
 import { decryptVercelAccessToken } from "@/lib/security/vercelOAuth";
+import { checkLiveLink, LIVE_LINK_REASON, projectCode } from "@/lib/liveLink";
 import { LEAD_POINT_VERIFICATION_REASON } from "./eligibility";
 
 export interface CompletionVerificationResult {
@@ -119,4 +120,25 @@ export async function verifyProductCompletion(
   return deploymentExists
     ? { verified: true, reason: LEAD_POINT_VERIFICATION_REASON }
     : { verified: false, reason: "vercel_production_deployment_not_found" };
+}
+
+/**
+ * A product counts once we have proof that its live site belongs to the student:
+ * either Vercel confirms the deployment, or the site serves the project's code.
+ */
+export async function confirmProduct(
+  journey: { userId: string; problemId: string; phases?: unknown },
+  startedAt: Date | null
+): Promise<CompletionVerificationResult> {
+  const deploy = (journey.phases as { deploy?: Record<string, unknown> } | undefined)?.deploy;
+  if (deploy?.vercelAccessToken) {
+    const viaVercel = await verifyProductCompletion(journey.phases, startedAt).catch((error) => {
+      console.error("[Completion] Vercel could not confirm the product:", error);
+      return null;
+    });
+    if (viaVercel?.verified) return viaVercel;
+  }
+  const check = await checkLiveLink(deploy?.liveUrl, projectCode(journey.userId, journey.problemId));
+  if (check.owned) return { verified: true, reason: LIVE_LINK_REASON };
+  return { verified: false, reason: check.opens ? "project_code_not_found" : "live_link_not_open" };
 }

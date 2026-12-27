@@ -9,7 +9,23 @@ import {
   signSessionToken,
 } from "@/lib/authSession";
 
+import { clearAttempts, clientIp, takeAttempt, type Limit } from "@/lib/security/rateLimit";
+
 export const runtime = "nodejs";
+
+const WINDOW_MS = 15 * 60 * 1000;
+
+/**
+ * Five wrong passwords from one place lock that place out of one account. The
+ * wider limits stop guessing from many places at once, or at many accounts.
+ */
+function loginLimits(email: string, ip: string): Limit[] {
+  return [
+    { key: ["login", email, ip], max: 5, windowMs: WINDOW_MS },
+    { key: ["login-email", email], max: 30, windowMs: WINDOW_MS },
+    { key: ["login-ip", ip], max: 100, windowMs: WINDOW_MS },
+  ];
+}
 
 export async function POST(req: Request) {
   try {
@@ -34,6 +50,20 @@ export async function POST(req: Request) {
     if (portal === "recruiter" && !isCompanyEmail(email)) {
       return applyNoStoreHeaders(
         NextResponse.json({ success: false, message: COMPANY_EMAIL_MESSAGE }, { status: 400 })
+      );
+    }
+
+    const limits = loginLimits(email, clientIp(req));
+    if (!(await takeAttempt(limits))) {
+      return applyNoStoreHeaders(
+        NextResponse.json(
+          {
+            success: false,
+            message:
+              "Too many wrong tries. Please wait 15 minutes, or use Forgot Password to set a new one.",
+          },
+          { status: 429 }
+        )
       );
     }
 
@@ -79,6 +109,9 @@ export async function POST(req: Request) {
         )
       );
     }
+
+    // The password was right, so earlier typing mistakes no longer count.
+    await clearAttempts(limits.slice(0, 2));
 
     // Checked only after the password, so it never reveals who has an account.
     const accountPortal = user.role === "recruiter" ? "recruiter" : "student";

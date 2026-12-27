@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Crown, Clock, PackageCheck, RefreshCw, TrendingUp } from "lucide-react";
+import { Crown, Clock, PackageCheck, RefreshCw } from "lucide-react";
 import {
   formatCompletionDuration,
   type LeaderboardResult,
 } from "@/lib/leaderboard/format";
+import DashboardShell from "@/components/dashboard/DashboardShell";
 
 type WindowKind = "global" | "monthly";
 
@@ -59,18 +60,18 @@ export default function LeadPointPage() {
   }, [load]);
 
   const currentEntry = useMemo(() => {
-    if (!data?.unlocked || !data.entries.length) return null;
+    if (!data) return null;
     return data.entries.find((e) => e.isSelf) ?? null;
   }, [data]);
 
   return (
-    <div className="min-h-screen bg-[#F5F5F0] text-zinc-900 font-sans antialiased">
+    <DashboardShell>
       <div className="p-6 lg:p-8 space-y-6 max-w-7xl w-full mx-auto">
         {/* Header */}
         <div>
-          <h1 className="text-xl font-bold text-zinc-900 tracking-tight">Lead Point</h1>
+          <h1 className="font-serif text-3xl">Leaderboard</h1>
           <p className="text-sm text-zinc-500 mt-0.5">
-            Your product-building performance, measured by what you actually complete.
+            Everyone with at least one finished product, ranked by how many they finished.
           </p>
         </div>
 
@@ -155,51 +156,8 @@ export default function LeadPointPage() {
           </div>
         )}
 
-        {/* Unlock gate */}
-        {!loading && !error && data && !data.unlocked && (
-          <div className="bg-white rounded-2xl border border-zinc-200 p-8 text-center">
-            <div className="mx-auto h-12 w-12 rounded-2xl bg-teal-100 flex items-center justify-center text-teal-700">
-              <Crown className="h-6 w-6" />
-            </div>
-            <h2 className="mt-4 text-lg font-bold text-zinc-900">Lead Point is locked</h2>
-            <p className="mt-1 text-sm text-zinc-500">
-              Unlock the leaderboard by completing and verifying problems at each difficulty.
-            </p>
-            <div className="mt-5 grid gap-3 text-left sm:grid-cols-3">
-              {[
-                { label: "Beginner", progress: data.progress.beginner },
-                { label: "Intermediate", progress: data.progress.intermediate },
-                { label: "Advanced", progress: data.progress.advanced },
-              ].map(({ label, progress }) => (
-                <div key={label} className="rounded-xl border border-zinc-100 p-3">
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-zinc-600">{label}</span>
-                    <span className="text-teal-800">
-                      {progress.completed}/{progress.required}
-                    </span>
-                  </div>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-100">
-                    <div
-                      className="h-full rounded-full bg-teal-600"
-                      style={{
-                        width: `${Math.min(
-                          (progress.completed / progress.required) * 100,
-                          100
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p className="mt-4 text-sm font-semibold text-zinc-700">
-              Total progress: {data.progress.completed}/{data.progress.required}
-            </p>
-          </div>
-        )}
-
         {/* Leaderboard */}
-        {data?.unlocked && !error && (
+        {data && !error && (
         <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden">
           {loading && (
             <div className="p-10 text-center text-sm text-zinc-400">Loading leaderboard…</div>
@@ -207,8 +165,8 @@ export default function LeadPointPage() {
           {!loading && !error && data && data.entries.length === 0 && (
             <div className="p-10 text-center text-sm text-zinc-400">
               {windowKind === "global"
-                ? "No verified completed products yet. Complete and deploy a product to appear here."
-                : "No verified completions in this month yet."}
+                ? "No finished products yet. Finish all 14 roles for one, and you appear here."
+                : "No finished products this month yet."}
             </div>
           )}
           {!loading && !error && data && data.entries.length > 0 && (
@@ -275,12 +233,7 @@ export default function LeadPointPage() {
           )}
         </div>
         )}
-
-        <p className="text-[11px] text-zinc-400 flex items-center gap-1.5">
-          <TrendingUp className="h-3 w-3" />
-          Lead Point ranks verified, completed products only — no points, XP, or badges.
-        </p>
       </div>
-    </div>
+    </DashboardShell>
   );
 }

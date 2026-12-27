@@ -4,13 +4,10 @@ import React, { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
-  ShieldCheck,
-  Zap,
   ArrowRight,
-  Sparkles,
   Lock,
 } from "lucide-react";
-import { PLANS, PlanTier } from "@/lib/plans";
+import { PLANS } from "@/lib/plans";
 import { PERSONAL_DETAILS_PATH, syncUserOnboardingWithBackend } from "@/lib/onboardingStore";
 
 function PlanContent() {
@@ -167,7 +164,7 @@ function PlanContent() {
               onClick={handleContinueWithFree}
               className="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-mono text-[11px] font-bold transition-colors cursor-pointer"
             >
-              Go to Workspace &rarr;
+              Go to Home &rarr;
             </button>
           </div>
         )}
@@ -184,10 +181,10 @@ function PlanContent() {
           <div className="flex items-baseline justify-between">
             <div>
               <h3 className="text-base font-serif font-bold text-zinc-900">
-                Builder Tier
+                Builder
               </h3>
               <p className="text-xs text-zinc-500 font-sans">
-                Full Socratic mentor reviews & verified portfolio.
+                {PLANS.BUILDER.description}
               </p>
             </div>
             <div className="text-right">
@@ -197,22 +194,12 @@ function PlanContent() {
           </div>
 
           <ul className="mt-3.5 space-y-1.5 text-xs text-zinc-700 font-sans">
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-3.5 h-3.5 text-teal-700 shrink-0" />
-              <span><strong>Every problem unlocked</strong></span>
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-3.5 h-3.5 text-teal-700 shrink-0" />
-              <span><strong>{PLANS.BUILDER.aiCreditsPerMonth.toLocaleString("en-IN")} AI Credits / month</strong> for Nova mentor code review</span>
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-3.5 h-3.5 text-teal-700 shrink-0" />
-              <span>Verified recruiter showcase & telemetry benchmarks</span>
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-3.5 h-3.5 text-teal-700 shrink-0" />
-              <span>Custom portfolio domain linking</span>
-            </li>
+            {PLANS.BUILDER.features.map((feature) => (
+              <li key={feature} className="flex items-center gap-2">
+                <CheckCircle2 className="w-3.5 h-3.5 text-teal-700 shrink-0" />
+                <span>{feature}</span>
+              </li>
+            ))}
           </ul>
 
           <button
@@ -230,14 +217,14 @@ function PlanContent() {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-serif font-bold text-zinc-900">
-                  Pro Tier
+                  Pro
                 </h3>
                 <span className="text-[9px] font-mono font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded uppercase">
-                  Elite
+                  Best value
                 </span>
               </div>
               <p className="text-xs text-zinc-500 font-sans mt-0.5">
-                Maximum power for founders & senior candidates.
+                {PLANS.PRO.description}
               </p>
             </div>
             <div className="text-right">
@@ -247,22 +234,12 @@ function PlanContent() {
           </div>
 
           <ul className="mt-3 space-y-1.5 text-xs text-zinc-600 font-sans">
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-3.5 h-3.5 text-teal-700 shrink-0" />
-              <span><strong>Every problem unlocked</strong></span>
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-3.5 h-3.5 text-teal-700 shrink-0" />
-              <span><strong>{PLANS.PRO.aiCreditsPerMonth.toLocaleString("en-IN")} AI Credits / month</strong> for intensive building</span>
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-3.5 h-3.5 text-teal-700 shrink-0" />
-              <span>Direct recruiter introductions & hiring pipeline routing</span>
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-3.5 h-3.5 text-teal-700 shrink-0" />
-              <span>1-on-1 Socratic mentor escalation</span>
-            </li>
+            {PLANS.PRO.features.map((feature) => (
+              <li key={feature} className="flex items-center gap-2">
+                <CheckCircle2 className="w-3.5 h-3.5 text-teal-700 shrink-0" />
+                <span>{feature}</span>
+              </li>
+            ))}
           </ul>
 
           <button
@@ -281,11 +258,11 @@ function PlanContent() {
             disabled={loadingDestination}
             className="w-full py-2.5 rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-700 font-medium text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5"
           >
-            <span>{loadingDestination ? "Loading Workspace..." : "Or Continue with Free Community Tier (₹0)"}</span>
+            <span>{loadingDestination ? "Loading..." : "Continue with Free"}</span>
             <ArrowRight className="w-3.5 h-3.5 text-zinc-400" />
           </button>
           <span className="text-[11px] text-zinc-400 font-sans block mt-1.5">
-            Includes two problems, 16,000 one-time AI credits and all 8 journey phases.
+            Two product problems, 16,000 AI credits and all seven steps.
           </span>
         </div>
       </div>

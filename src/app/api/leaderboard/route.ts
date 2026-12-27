@@ -52,7 +52,7 @@ export async function GET(req: Request) {
     return applyNoStoreHeaders(NextResponse.json(result));
   } catch (err: unknown) {
     console.error("Error in /api/leaderboard:", err);
-    const message = err instanceof Error ? err.message : "Failed to compute leaderboard";
+    const message = "The leaderboard could not be loaded.";
     return applyNoStoreHeaders(
       NextResponse.json(
         { error: message },
