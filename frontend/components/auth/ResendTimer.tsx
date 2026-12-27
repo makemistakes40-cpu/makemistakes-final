@@ -35,14 +35,14 @@ export const ResendTimer: React.FC<ResendTimerProps> = ({
       <span>Didn&apos;t get a code?</span>
       {seconds > 0 ? (
         <span className="font-mono text-zinc-400 font-medium">
-          Resend code in <strong className="text-amber-500 font-semibold">{seconds}s</strong>
+          Resend code in <strong className="text-teal-700 font-semibold">{seconds}s</strong>
         </span>
       ) : (
         <button
           type="button"
           onClick={handleResendClick}
           disabled={loading}
-          className="text-amber-500 hover:text-amber-400 font-semibold bg-transparent border-none cursor-pointer p-0 inline-flex items-center gap-1 disabled:opacity-50"
+          className="text-teal-700 hover:text-teal-800 font-semibold bg-transparent border-none cursor-pointer p-0 inline-flex items-center gap-1 disabled:opacity-50"
         >
           {loading ? (
             <>

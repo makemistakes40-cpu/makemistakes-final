@@ -1,103 +1,240 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useState } from "react";
 import Link from "next/link";
-import { Mail, ArrowLeft, CheckCircle2, ArrowRight } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { AlertCircle, ArrowRight, KeyRound, Lock, Mail } from "lucide-react";
 import AuthInput from "@/components/auth/AuthInput";
+import PasswordStrength from "@/components/auth/PasswordStrength";
+import BrandLogo from "@/components/ui/BrandLogo";
+import { RECRUITER_LOGIN_PATH } from "@/lib/recruiterAccount";
+import ResendTimer from "@/components/auth/ResendTimer";
 
-export default function ForgotPassword() {
+const STUDENT_LOGIN_PATH = "/auth/student/login";
+const NETWORK_ERROR = "Network error. Please check your connection and try again.";
+const SUBMIT_CLASS =
+  "group flex h-11 w-full items-center justify-center gap-2 rounded-full bg-teal-700 hover:bg-teal-800 text-xs font-semibold text-white transition-colors cursor-pointer border-none no-underline disabled:opacity-50";
+
+type Step = "email" | "reset" | "done";
+type FieldErrors = { email?: string; code?: string; password?: string; confirm?: string };
+
+async function post(path: string, body: Record<string, string>) {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return res.json();
+}
+
+function ForgotPasswordContent() {
+  const searchParams = useSearchParams();
+  const [loginPath, setLoginPath] = useState(
+    searchParams.get("from") === "recruiter" ? RECRUITER_LOGIN_PATH : STUDENT_LOGIN_PATH
+  );
+  const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email) {
-      setError("Email address is required");
-      return;
+  const sendCode = async () => {
+    setFormError(null);
+    setBusy(true);
+    try {
+      const data = await post("/api/auth/forgot-password", { email: email.trim() });
+      if (!data.success) {
+        setFormError(data.message || "Something went wrong. Please try again.");
+        return;
+      }
+      setCode("");
+      setStep("reset");
+    } catch {
+      setFormError(NETWORK_ERROR);
+    } finally {
+      setBusy(false);
     }
-    if (!/\S+@\S+\.\S+/.test(email)) {
-      setError("Please enter a valid email address");
-      return;
-    }
-
-    setError("");
-    setLoading(true);
-
-    setTimeout(() => {
-      setLoading(false);
-      setSent(true);
-    }, 1200);
   };
 
+  const handleEmailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setErrors({ email: "Please enter a valid email address" });
+      return;
+    }
+    setErrors({});
+    await sendCode();
+  };
+
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const found: FieldErrors = {};
+    if (!/^\d{6}$/.test(code)) found.code = "Enter the 6-digit code from the email";
+    if (password.length < 8) found.password = "Password must be at least 8 characters";
+    if (confirm !== password) found.confirm = "Passwords do not match";
+    setErrors(found);
+    setFormError(null);
+    if (Object.keys(found).length > 0) return;
+
+    setBusy(true);
+    try {
+      const data = await post("/api/auth/reset-password", { email: email.trim(), code, password });
+      if (!data.success) {
+        if (data.reason === "invalid_code") setErrors({ code: data.message });
+        else setFormError(data.message || "Something went wrong. Please try again.");
+        return;
+      }
+      setLoginPath(data.role === "recruiter" ? RECRUITER_LOGIN_PATH : STUDENT_LOGIN_PATH);
+      setPassword("");
+      setConfirm("");
+      setStep("done");
+    } catch {
+      setFormError(NETWORK_ERROR);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const heading = {
+    email: "Forgot your password?",
+    reset: "Set a new password",
+    done: "Password changed",
+  }[step];
+
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-      
-      {/* Header */}
-      <div className="space-y-1.5 text-left">
-        <Link
-          href="/auth"
-          className="inline-flex items-center gap-1 text-xs font-mono text-zinc-500 hover:text-zinc-300 no-underline mb-2"
-        >
-          <ArrowLeft className="h-3 w-3" /> Back to Auth Hub
+    <div className="bg-white rounded-2xl border border-zinc-200/80 p-6 sm:p-8 shadow-xl shadow-zinc-200/50 space-y-6 w-full">
+      <div className="space-y-3 text-left">
+        <Link href="/" className="inline-flex items-center no-underline">
+          <BrandLogo size="sm" wordmarkVariant="split" titleClassName="text-lg" />
         </Link>
-        <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-50">
-          Reset Password
-        </h2>
-        <p className="text-xs sm:text-sm text-zinc-400 font-sans leading-relaxed">
-          Enter your email address and we&apos;ll send you instructions to reset your password.
+        <h1 className="font-serif text-2xl sm:text-3xl text-zinc-900 leading-tight">{heading}</h1>
+        <p role="status" className="text-xs sm:text-sm text-zinc-600 font-sans leading-relaxed">
+          {step === "email" && "Enter your email and we'll send you a 6-digit code."}
+          {step === "reset" && (
+            <>
+              If <strong className="text-zinc-900 break-words">{email.trim()}</strong> has an
+              account, a code is on its way. It works for 10 minutes. Check your spam folder too.
+            </>
+          )}
+          {step === "done" && "You can now sign in with your new password."}
         </p>
       </div>
 
-      {sent ? (
-        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-6 text-center space-y-3">
-          <CheckCircle2 className="h-8 w-8 text-amber-500 mx-auto" />
-          <h4 className="font-display font-semibold text-zinc-100 text-sm">Reset Link Sent</h4>
-          <p className="text-xs text-zinc-400 font-sans leading-relaxed">
-            We&apos;ve sent a password reset link to <span className="font-mono text-zinc-200">{email}</span>. Please check your inbox.
-          </p>
-          <div className="pt-2">
-            <button
-              onClick={() => setSent(false)}
-              className="text-xs text-amber-500 hover:text-amber-400 font-semibold bg-transparent border-none cursor-pointer"
-            >
-              Didn&apos;t receive email? Try again
-            </button>
-          </div>
+      {formError && (
+        <div
+          role="alert"
+          className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{formError}</span>
         </div>
-      ) : (
-        <form onSubmit={handleSubmit} className="space-y-4">
+      )}
+
+      {step === "email" && (
+        <form onSubmit={handleEmailSubmit} noValidate className="space-y-4">
           <AuthInput
-            label="Email Address"
+            label="Email address"
+            aria-label="Email address"
             type="email"
-            placeholder="sarah@example.com"
             icon={Mail}
             value={email}
+            error={errors.email}
             onChange={(e) => setEmail(e.target.value)}
-            error={error}
+            autoComplete="email"
             required
           />
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="group flex h-10 w-full items-center justify-center gap-1.5 rounded bg-zinc-100 text-xs font-semibold text-zinc-950 transition-all hover:bg-zinc-200 active:scale-[0.99] cursor-pointer border-none mt-2 disabled:opacity-50"
-          >
-            <span>{loading ? "Sending..." : "Send Reset Link"}</span>
-            {!loading && <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />}
+          <button type="submit" disabled={busy} className={SUBMIT_CLASS}>
+            <span>{busy ? "Sending..." : "Send code"}</span>
+            {!busy && <ArrowRight className="h-3.5 w-3.5" />}
           </button>
         </form>
       )}
 
-      {/* Switcher Footer */}
-      <div className="pt-4 border-t border-zinc-850 text-center text-xs text-zinc-400 font-sans">
-        Remember your password?{" "}
-        <Link href="/auth/student/login" className="text-amber-500 hover:text-amber-400 font-semibold no-underline">
-          Back to Sign In
-        </Link>
-      </div>
+      {step === "reset" && (
+        <form onSubmit={handleResetSubmit} noValidate className="space-y-4">
+          <AuthInput
+            label="6-digit code"
+            aria-label="6-digit code"
+            name="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            icon={KeyRound}
+            value={code}
+            error={errors.code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            required
+          />
+          <div className="space-y-2">
+            <AuthInput
+              label="New password"
+              aria-label="New password"
+              name="password"
+              type="password"
+              icon={Lock}
+              value={password}
+              error={errors.password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password"
+              required
+            />
+            <PasswordStrength password={password} />
+          </div>
+          <AuthInput
+            label="Confirm new password"
+            aria-label="Confirm new password"
+            name="confirm"
+            type="password"
+            icon={Lock}
+            value={confirm}
+            error={errors.confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            autoComplete="new-password"
+            required
+          />
+          <button type="submit" disabled={busy} className={SUBMIT_CLASS}>
+            <span>{busy ? "Please wait..." : "Change password"}</span>
+          </button>
+          <ResendTimer onResend={sendCode} loading={busy} />
+          <button
+            type="button"
+            onClick={() => {
+              setErrors({});
+              setFormError(null);
+              setStep("email");
+            }}
+            className="block mx-auto text-xs text-zinc-600 hover:text-zinc-900 underline bg-transparent border-none cursor-pointer"
+          >
+            Use a different email
+          </button>
+        </form>
+      )}
 
+      {step === "done" ? (
+        <Link href={loginPath} className={SUBMIT_CLASS}>
+          Sign in
+        </Link>
+      ) : (
+        <div className="pt-4 border-t border-zinc-100 text-center text-xs text-zinc-500 font-sans">
+          Remember your password?{" "}
+          <Link
+            href={loginPath}
+            className="text-teal-700 hover:text-teal-800 font-semibold no-underline"
+          >
+            Back to sign in
+          </Link>
+        </div>
+      )}
     </div>
+  );
+}
+
+export default function ForgotPasswordPage() {
+  return (
+    <Suspense fallback={null}>
+      <ForgotPasswordContent />
+    </Suspense>
   );
 }
