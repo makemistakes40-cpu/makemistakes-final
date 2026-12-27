@@ -18,9 +18,10 @@ import {
   ChevronRight,
   ChevronLeft,
 } from "lucide-react";
-import { getPlanConfig, type PlanConfig } from "@/lib/plans";
+import { getPlanConfig, type PlanConfig, planFacts } from "@/lib/plans";
 import DashboardShell from "@/components/dashboard/DashboardShell";
 import BrandLogo from "@/components/ui/BrandLogo";
+import LogoLoader from "@/components/ui/LogoLoader";
 
 // Maps friendly query ids (builder/pro) to canonical tier ids.
 const PLAN_ID_ALIASES: Record<string, string> = {
@@ -270,10 +271,7 @@ function CheckoutContent() {
   if (!validPlan) {
     return renderShell(
       <main className="min-h-full bg-white flex items-center justify-center px-6">
-        <div className="flex items-center gap-3 text-zinc-600 text-sm font-mono">
-          <RefreshCw className="h-4 w-4 animate-spin" />
-          <span>Redirecting to Billing…</span>
-        </div>
+        <LogoLoader label="Opening Billing…" />
       </main>
     );
   }
@@ -550,8 +548,8 @@ function CheckoutContent() {
                   <span className="text-sm text-zinc-800">{validPlan.billingPeriod}</span>
                 </div>
                 <div className="flex justify-between items-center border-b border-zinc-200 pb-3">
-                  <span className="text-xs text-zinc-600 font-mono">AI Credits</span>
-                  <span className="text-sm text-teal-700 font-mono">+{validPlan.aiCreditsPerMonth.toLocaleString()}</span>
+                  <span className="text-xs text-zinc-600 font-mono">Questions to Nova</span>
+                  <span className="text-sm text-teal-700 font-mono">{planFacts(validPlan)["Questions to Nova"]}</span>
                 </div>
                 <div className="flex justify-between items-center border-b border-zinc-200 pb-3">
                   <span className="text-xs text-zinc-600 font-mono">Plan Price</span>
@@ -1061,7 +1059,7 @@ function CheckoutContent() {
 
 export default function PlanCheckoutPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#FAF9F5] p-8 text-zinc-600 font-sans text-xs">Loading checkout…</div>}>
+    <Suspense fallback={<LogoLoader label="Loading checkout…" className="min-h-screen bg-[#FAF9F5]" />}>
       <CheckoutContent />
     </Suspense>
   );

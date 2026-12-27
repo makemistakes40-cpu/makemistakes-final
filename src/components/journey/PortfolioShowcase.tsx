@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import SharePortfolio from "@/components/portfolio/SharePortfolio";
+import { ROLE_COUNT } from "@/lib/roles/guide";
 import type { ProblemData } from "@/lib/problemContent";
 import type { PortfolioProject, ShareState } from "@/lib/portfolio";
 
@@ -60,6 +61,19 @@ export default function PortfolioShowcase({ problemData }: { problemData?: Probl
         <section className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7">
           <h2 className="mb-3 text-lg font-semibold">Show it to people</h2>
           <SharePortfolio share={share} onChange={setShare} />
+        </section>
+      )}
+
+      {project?.roles.length === ROLE_COUNT && (
+        <section className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7">
+          <h2 className="text-lg font-semibold">Can you explain it in an interview?</h2>
+          <p className="mt-2 text-zinc-700">Nova asks you about the decisions you made here, and tells you which answers are strong.</p>
+          <Link
+            href={`/dashboard/portfolio/interview/${encodeURIComponent(problemId)}`}
+            className="mt-5 inline-block rounded-lg bg-teal-800 px-6 py-3.5 text-sm font-semibold text-white no-underline hover:bg-teal-900"
+          >
+            Practise an interview
+          </Link>
         </section>
       )}
 

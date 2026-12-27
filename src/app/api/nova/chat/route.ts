@@ -22,6 +22,7 @@ import {
 } from "@/lib/nova/providers";
 import { ProjectError, openProject } from "@/lib/projectAccess";
 import { findRole } from "@/lib/roles/guide";
+import { readFindings } from "@/lib/roles/findings";
 import { loadRoles } from "@/lib/roles/work";
 import { resolveAppBaseUrl } from "@/lib/security/appBaseUrl";
 
@@ -124,7 +125,7 @@ export async function POST(req: Request) {
             error: "INSUFFICIENT_CREDITS",
             message:
               reserved.message ||
-              "You've used today's credits. They come back tomorrow. You can still do the role work, because reviews are free.",
+              "You've used all the questions in your plan. You can still do the role work, because reviews are free.",
           },
           402
         );
@@ -134,7 +135,7 @@ export async function POST(req: Request) {
       await appendNovaConversationMessage(db, userId, problemId, conversation.conversationId, "user", question);
       const view = await loadRoles(project);
       const messages: ChatMessage[] = [
-        { role: "system", content: mentorPrompt(view, role) },
+        { role: "system", content: mentorPrompt(view, role, readFindings(project.journey?.phases)) },
         ...selectBoundedHistoryMessages(conversation.messages, 6, 4_000),
         { role: "user", content: question },
       ];

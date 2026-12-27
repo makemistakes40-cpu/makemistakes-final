@@ -28,8 +28,12 @@ const ANSWERS = [
     a: "No. In the Build step you do a small piece of the work of 14 roles, and Nova reviews it. If you want your product online, an AI building tool outside MakeMistakes writes the code from your decisions.",
   },
   {
-    q: "What do AI credits pay for?",
-    a: "Questions you ask Nova. Reviews of your role work are free.",
+    q: "What counts as a question to Nova?",
+    a: "Every message you send Nova while you work. Reviews of your role work and practice interviews don't count.",
+  },
+  {
+    q: "How do I practise for an interview?",
+    a: "Finish the work of all 14 roles. Then open the product in your portfolio and choose Practise an interview. Nova asks five questions about your decisions and tells you which answers are strong. This is part of the paid plans.",
   },
   {
     q: "Do I need a live link?",

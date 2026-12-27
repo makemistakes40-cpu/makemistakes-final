@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import ProductFile from "@/components/roles/ProductFile";
 import type { SharedWork } from "@/lib/portfolio";
+import LogoLoader from "@/components/ui/LogoLoader";
 
 /** A checked product's role work, for approved recruiters and admins. */
 export default function CheckedWorkPage() {
@@ -31,7 +32,7 @@ export default function CheckedWorkPage() {
   return (
     <main className="mx-auto min-h-screen max-w-3xl px-5 py-12 text-zinc-900 sm:py-16">
       {failed && <p role="alert">{failed}</p>}
-      {!work && !failed && <p className="text-zinc-600">Loading…</p>}
+      {!work && !failed && <LogoLoader label="Opening the work…" />}
       {work && (
         <>
           <p className="mb-6 text-sm text-zinc-600">Work by {work.person}</p>

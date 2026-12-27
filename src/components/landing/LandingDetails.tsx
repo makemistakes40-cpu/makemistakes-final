@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PLANS } from "@/lib/plans";
+import { PLANS, planFacts } from "@/lib/plans";
 import { ROLE_COUNT } from "@/lib/roles/guide";
 import { Logo } from "./LandingHero";
 import styles from "./landing.module.css";
@@ -19,10 +19,12 @@ const FAILED_STARTUPS = [
 ];
 
 const PLAN_COLUMNS = [
-  { plan: PLANS.FREE, name: "Free", period: "no end date", problems: "Two, set by us", credits: "once", level: "Startup Ready" },
-  { plan: PLANS.BUILDER, name: "Builder", period: `for ${PLANS.BUILDER.billingPeriod}`, problems: "Full list", credits: "a month", level: "Top Builder" },
-  { plan: PLANS.PRO, name: "Pro", period: `for ${PLANS.PRO.billingPeriod}`, problems: "Full list", credits: "a month", level: "Top Builder" },
+  { plan: PLANS.FREE, name: "Free", period: "no end date" },
+  { plan: PLANS.BUILDER, name: "Builder", period: `for ${PLANS.BUILDER.billingPeriod}` },
+  { plan: PLANS.PRO, name: "Pro", period: `for ${PLANS.PRO.billingPeriod}` },
 ];
+
+const PLAN_ROWS = Object.keys(planFacts(PLANS.FREE)) as (keyof ReturnType<typeof planFacts>)[];
 
 const QUESTIONS = [
   {
@@ -142,25 +144,15 @@ export function Pricing() {
         </thead>
         <tbody>
           <tr>
-            <th scope="row">Problems</th>
-            {PLAN_COLUMNS.map(({ plan, problems }) => <td key={plan.id}>{problems}</td>)}
-          </tr>
-          <tr>
             <th scope="row">Roles you work in</th>
             {PLAN_COLUMNS.map(({ plan }) => <td key={plan.id}>All {ROLE_COUNT}</td>)}
           </tr>
-          <tr>
-            <th scope="row">AI credits</th>
-            {PLAN_COLUMNS.map(({ plan, credits }) => (
-              <td key={plan.id}>
-                {plan.aiCreditsPerMonth.toLocaleString("en-IN")} {credits}
-              </td>
-            ))}
-          </tr>
-          <tr>
-            <th scope="row">Level you can reach</th>
-            {PLAN_COLUMNS.map(({ plan, level }) => <td key={plan.id}>{level}</td>)}
-          </tr>
+          {PLAN_ROWS.map((row) => (
+            <tr key={row}>
+              <th scope="row">{row}</th>
+              {PLAN_COLUMNS.map(({ plan }) => <td key={plan.id}>{planFacts(plan)[row]}</td>)}
+            </tr>
+          ))}
         </tbody>
       </table>
       <div className={styles.buy}>

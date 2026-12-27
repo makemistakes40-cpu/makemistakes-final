@@ -7,6 +7,7 @@ import {
   type LeaderboardResult,
 } from "@/lib/leaderboard/format";
 import DashboardShell from "@/components/dashboard/DashboardShell";
+import LogoLoader from "@/components/ui/LogoLoader";
 
 type WindowKind = "global" | "monthly";
 
@@ -151,16 +152,14 @@ export default function LeadPointPage() {
           </div>
         )}
         {loading && !data && (
-          <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center text-sm text-zinc-400">
-            Loading leaderboard…
-          </div>
+          <LogoLoader label="Loading the leaderboard…" />
         )}
 
         {/* Leaderboard */}
         {data && !error && (
         <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden">
           {loading && (
-            <div className="p-10 text-center text-sm text-zinc-400">Loading leaderboard…</div>
+            <LogoLoader label="Loading the leaderboard…" className="py-16" />
           )}
           {!loading && !error && data && data.entries.length === 0 && (
             <div className="p-10 text-center text-sm text-zinc-400">

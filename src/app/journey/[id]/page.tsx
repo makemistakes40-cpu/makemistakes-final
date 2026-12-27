@@ -26,6 +26,7 @@ import RolesPhase from "@/components/roles/RolesPhase";
 import ProductFilePhase from "@/components/roles/ProductFilePhase";
 import GoLivePhase from "@/components/roles/GoLivePhase";
 import PortfolioShowcase from "@/components/journey/PortfolioShowcase";
+import LogoLoader from "@/components/ui/LogoLoader";
 
 function journeyStepStorageKey(userId: string, problemId: string) {
   const cleanUser = (userId || "default_user").toString().trim().toLowerCase();
@@ -431,11 +432,13 @@ export default function GenericProblemJourneyPage() {
               </div>
             </div>
           ) : !stepHydrated || !problemData ? (
-            <p className="py-24 text-center text-zinc-600">
-              {currentStep > 7
-                ? "Opening your finished project…"
-                : `Opening step ${currentStep}: ${JOURNEY_STEPS[currentStep - 1].title}…`}
-            </p>
+            <LogoLoader
+              label={
+                currentStep > 7
+                  ? "Opening your finished project…"
+                  : `Opening step ${currentStep}: ${JOURNEY_STEPS[currentStep - 1].title}…`
+              }
+            />
           ) : (
             <>
               {prerequisiteNotice && (
@@ -460,7 +463,6 @@ export default function GenericProblemJourneyPage() {
                   userId={userId}
                   problemData={problemData}
                   onComplete={nextStep}
-                  onBackToJourney={() => router.push("/dashboard/journey")}
                 />
               )}
 

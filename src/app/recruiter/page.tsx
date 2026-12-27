@@ -9,6 +9,7 @@ import { RECRUITER_LOGIN_PATH } from "@/lib/recruiterAccount";
 import { signOut } from "@/lib/signOut";
 import type { StartupStudent } from "@/lib/talent";
 import { LEVEL_NAMES } from "@/lib/talentRules";
+import LogoLoader from "@/components/ui/LogoLoader";
 
 type State =
   | { status: "loading" | "error" }
@@ -61,7 +62,7 @@ export default function RecruiterHomePage() {
       </header>
       <main className="mx-auto max-w-4xl px-5 py-12 sm:px-8 sm:py-16">
         {signOutError && <p role="alert" className="mb-6 text-sm text-rose-700">{signOutError}</p>}
-        {state.status === "loading" && <p role="status" className="text-zinc-600">Loading…</p>}
+        {state.status === "loading" && <LogoLoader label="Loading…" />}
         {state.status === "error" && (
           <p role="alert" className="text-rose-700">We couldn&apos;t load this page. Please refresh it.</p>
         )}

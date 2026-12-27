@@ -7,7 +7,9 @@ import { useStudentGuard } from "@/components/dashboard/useStudentGuard";
 import SharePortfolio from "@/components/portfolio/SharePortfolio";
 import StartupReview from "@/components/portfolio/StartupReview";
 import { JOURNEY_STEPS, TOTAL_STEPS } from "@/lib/journeySteps";
+import { ROLE_COUNT } from "@/lib/roles/guide";
 import type { PortfolioProject, ShareState } from "@/lib/portfolio";
+import LogoLoader from "@/components/ui/LogoLoader";
 
 const LINK = "font-semibold text-teal-800 underline underline-offset-4";
 
@@ -45,7 +47,7 @@ export default function PortfolioPage() {
             Your portfolio could not be loaded. Please refresh the page.
           </p>
         ) : !projects ? (
-          <p className="text-zinc-600">Loading your portfolio…</p>
+          <LogoLoader label="Loading your portfolio…" />
         ) : (
           <>
             <section>
@@ -148,6 +150,11 @@ function FinishedProject({ project, onConfirmed }: { project: PortfolioProject; 
         {project.roles.length > 0 && (
           <Link href={`/journey/${project.problemId}?step=6`} className={LINK}>
             Product file
+          </Link>
+        )}
+        {project.roles.length === ROLE_COUNT && (
+          <Link href={`/dashboard/portfolio/interview/${encodeURIComponent(project.problemId)}`} className={LINK}>
+            Practise an interview
           </Link>
         )}
         <Link href={`/journey/${project.problemId}?step=${TOTAL_STEPS}`} className={LINK}>

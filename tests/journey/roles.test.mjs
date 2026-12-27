@@ -11,6 +11,7 @@ const { signSessionToken } = await import("../../src/lib/authSession.ts");
 const { ROLES, STAGES, findRole, isRoleOpen, rolesInStage } = await import("../../src/lib/roles/guide.ts");
 const { findPlainProblems, overlap, readReview } = await import("../../src/lib/roles/review.ts");
 const { acceptedOnly, buildAiBrief } = await import("../../src/lib/roles/brief.ts");
+const { readFindings } = await import("../../src/lib/roles/findings.ts");
 const { readFacts } = await import("../../src/lib/roles/work.ts");
 
 const STUDENT = "asha@example.test";
@@ -182,4 +183,51 @@ test("the AI instructions hold the student's decisions, and shared work holds no
   const shared = JSON.stringify(acceptedOnly(states));
   assert.doesNotMatch(shared, /private draft|private note|liked/);
   assert.equal(Object.keys(acceptedOnly(states)).length, 14);
+});
+
+const FOUND = {
+  ...PHASES,
+  discover: {
+    completed: true,
+    answers: { who: "Ravi, who runs a phone repair shop", proof: `Ravi lost 20,000 rupees last month. ${"x".repeat(900)}`, first: "AIzaSyA1234567890123456789012345678901" },
+  },
+  research: {
+    sources: ["https://www.example.com/reviews?user=ravi", "not a link"],
+    answers: { q4: "People say the other apps are too slow." },
+    attachedResources: [{ type: "note", title: "Shops close at nine" }, { type: "screenshot", title: "photo.png" }, null],
+  },
+};
+
+test("findings hold the student's words in short, without keys, links or empty answers", () => {
+  const text = readFindings(FOUND);
+  assert.match(text, /Who has this problem\? Ravi, who runs a phone repair shop/);
+  assert.match(text, /complaints do users have\? People say the other apps are too slow/);
+  assert.match(text, /Note: Shops close at nine/);
+  assert.match(text, /Websites they read: example\.com$/);
+  assert.doesNotMatch(text, /AIza|user=ravi|not a link|photo\.png|x{401}|What do they do about it today|undefined/);
+  for (const phases of [undefined, null, {}, PHASES, { discover: { answers: "x" }, research: { answers: null, sources: "x", attachedResources: {} } }]) {
+    assert.doesNotMatch(readFindings(phases), /undefined|null|\[object/);
+  }
+  assert.equal(readFindings({}), "");
+});
+
+test("a review gets the student's findings, and changed findings allow a new review", async (t) => {
+  const calls = mockReview(t, { ok: false });
+  const db = seed(FOUND);
+  const answers = answersFor(ROLES[0]);
+  await review(ROLES[0].id, answers);
+  assert.match(JSON.parse(calls[0].messages.at(-1).content).findings, /Ravi, who runs a phone repair shop/);
+  assert.match((await review(ROLES[0].id, answers)).note, /Nothing has changed/);
+  assert.equal(calls.length, 1);
+
+  db.docs("user_journeys")[0].phases.discover.answers.who = "Meena, who mends clothes";
+  await review(ROLES[0].id, answers);
+  assert.equal(calls.length, 2);
+  assert.match(JSON.parse(calls[1].messages.at(-1).content).findings, /Meena/);
+});
+
+test("findings stay out of the product data that public and recruiter pages show", async () => {
+  seed(FOUND);
+  assert.doesNotMatch(JSON.stringify(readFacts("Repair book", "Shops forget repairs.", FOUND)), /Ravi|too slow/);
+  assert.doesNotMatch(JSON.stringify(await load()), /Ravi|too slow/);
 });

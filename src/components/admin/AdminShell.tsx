@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Activity,
   BarChart3,
   BookOpen,
   Bot,
@@ -25,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import BrandLogo from "@/components/ui/BrandLogo";
+import LogoLoader from "@/components/ui/LogoLoader";
 
 export interface AdminViewerInfo {
   email: string;
@@ -107,11 +107,7 @@ export default function AdminShell({
   if (status === "loading" || status === "unauth") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F5F5F0] text-zinc-700">
-        <div className="flex items-center gap-3 rounded-2xl border border-zinc-200 bg-white px-5 py-3 text-sm font-mono shadow-sm">
-          <BrandLogo size="xs" showWordmark={false} />
-          <Activity className="h-4 w-4 animate-pulse text-teal-700" />
-          Verifying administrator session...
-        </div>
+        <LogoLoader label="Checking your sign-in…" />
       </div>
     );
   }

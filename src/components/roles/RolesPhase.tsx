@@ -6,6 +6,7 @@ import { ROLES, ROLE_COUNT, STAGES, findRole, isRoleOpen, rolesInStage } from "@
 import type { RoleState, RolesView } from "@/lib/roles/work";
 import AskNova from "./AskNova";
 import RoleTask from "./RoleTask";
+import LogoLoader from "@/components/ui/LogoLoader";
 
 /** Step 5: the student does a piece of the work of every role. */
 export default function RolesPhase({
@@ -71,7 +72,7 @@ export default function RolesPhase({
       </div>
     );
   }
-  if (!view) return <p className="py-16 text-center text-zinc-600">Loading your team…</p>;
+  if (!view) return <LogoLoader label="Loading your team…" />;
 
   const isDone = (id: string) => Boolean(view.roles[id]?.doneAt);
   const isOpen = (id: string) => isRoleOpen(findRole(id)!, isDone);

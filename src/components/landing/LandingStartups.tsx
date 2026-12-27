@@ -17,7 +17,7 @@ export function StartupPath() {
       <h2>Good work should reach the people who hire</h2>
       <p className={styles.sub}>
         Finish two products in one domain, put them online and pass our quality check. With your permission, we&apos;ll
-        share your profile with funded startups. If your work impresses them, they may contact you
+        share your profile with startups. If your work impresses them, they may contact you
         about an internship.
       </p>
       <div className={styles.levels}>

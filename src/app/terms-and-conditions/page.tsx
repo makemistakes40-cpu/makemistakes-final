@@ -65,7 +65,7 @@ const sections = [
   {
     heading: "Subscription Plans",
     paragraphs: [
-      "MakeMistakes has a free plan and paid plans. A paid plan opens every problem and gives more AI credits for a set time. The price, the length and what is included are shown before you pay. A later price change doesn't affect a plan you have already paid for."
+      "MakeMistakes has a free plan and paid plans. A paid plan opens every problem and gives more questions to Nova and practice interviews for a set time. The price, the length and what is included are shown before you pay. A later price change doesn't affect a plan you have already paid for."
     ],
   },
   {

@@ -11,7 +11,6 @@ import {
   Search,
   CheckCircle2,
   AlertCircle,
-  RefreshCw,
   Download,
   Trash2,
   Moon,
@@ -20,7 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { DashboardSidebar } from "@/components/dashboard/DashboardShell";
-import { PLANS } from "@/lib/plans";
+import { PLANS, creditsToQuestions } from "@/lib/plans";
 import { PERSONAL_DETAILS_PATH, getOnboardingProfile, resolveDashboardAccess, UserOnboardingProfile } from "@/lib/onboardingStore";
 import { getJourneyUserId } from "@/lib/journeyUser";
 
@@ -94,6 +93,7 @@ function normalizeSubscriptionStatus(status?: string): "ACTIVE" | "EXPIRED" | "C
 }
 
 import { Suspense } from "react";
+import LogoLoader from "@/components/ui/LogoLoader";
 
 function SettingsContent() {
   const router = useRouter();
@@ -512,10 +512,7 @@ function SettingsContent() {
           </div>
 
           {loading ? (
-            <div className="py-20 text-center bg-white border border-zinc-200 rounded-3xl space-y-2">
-              <RefreshCw className="h-6 w-6 animate-spin text-teal-700 mx-auto" />
-              <p className="text-xs font-mono text-zinc-400">Loading settings...</p>
-            </div>
+            <LogoLoader label="Loading your settings…" />
           ) : (
             <>
               {/* ============================================================ */}
@@ -615,10 +612,10 @@ function SettingsContent() {
                   <div className="pt-2 flex items-center justify-between border-t border-zinc-100">
                     <div>
                       <h4 className="text-xs font-bold text-zinc-900 font-sans">
-                        Need additional features or recruiter highlight?
+                        Want to choose your own problems?
                       </h4>
                       <p className="text-[11px] text-zinc-500 font-sans mt-0.5">
-                        A paid plan opens every problem and gives you more AI credits.
+                        A paid plan opens every problem and adds practice interviews.
                       </p>
                     </div>
 
@@ -759,7 +756,7 @@ function SettingsContent() {
                       Billing & Subscription
                     </h2>
                     <p className="text-xs text-zinc-500 font-sans mt-0.5">
-                      Authoritative account-bound subscription, AI credit balances, and verified entitlements.
+                      Your plan, your questions to Nova and your payments.
                     </p>
                   </div>
 
@@ -792,7 +789,7 @@ function SettingsContent() {
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
                       <div className="p-3 bg-white/80 rounded-xl border border-teal-100 space-y-1">
                         <span className="text-[10px] font-mono text-zinc-400 uppercase font-bold block">
-                          Entitlement Status
+                          Status
                         </span>
                         <span className={`text-xs font-mono font-bold flex items-center gap-1 ${subscriptionError || subscriptionStatus !== "ACTIVE" ? "text-rose-700" : "text-emerald-700"}`}>
                           {subscriptionError ? (
@@ -813,19 +810,19 @@ function SettingsContent() {
 
                       <div className="p-3 bg-white/80 rounded-xl border border-teal-100 space-y-1">
                         <span className="text-[10px] font-mono text-zinc-400 uppercase font-bold block">
-                          AI Credits Available
+                          Questions to Nova left
                         </span>
                         <span className="text-xs font-mono font-bold text-teal-900 flex items-center gap-1">
                           <Zap className="h-3.5 w-3.5 text-teal-600" />
                           {subscriptionError || !subscriptionData?.credits
                             ? "—"
-                            : `${subscriptionData.credits.remaining.toLocaleString("en-IN")} / ${subscriptionData.credits.total.toLocaleString("en-IN")}`}
+                            : `About ${creditsToQuestions(subscriptionData.credits.remaining)}`}
                         </span>
                       </div>
 
                       <div className="p-3 bg-white/80 rounded-xl border border-teal-100 space-y-1">
                         <span className="text-[10px] font-mono text-zinc-400 uppercase font-bold block">
-                          Billing Cycle
+                          Plan period
                         </span>
                         <span className="text-xs font-mono font-bold text-zinc-700">
                           {subscriptionError
@@ -839,7 +836,7 @@ function SettingsContent() {
                             : subscriptionStatus === "REFUNDED"
                             ? "Refunded"
                             : subscriptionData?.expiryDate
-                            ? `Renews ${new Date(subscriptionData.expiryDate).toLocaleDateString()}`
+                            ? `Ends on ${new Date(subscriptionData.expiryDate).toLocaleDateString()}`
                             : subscriptionPlanConfig?.billingPeriod || "Unknown"}
                         </span>
                       </div>
@@ -862,15 +859,15 @@ function SettingsContent() {
                         <div>
                           <div className="flex items-center justify-between">
                             <span className="text-[10px] font-mono font-bold text-teal-700 bg-teal-100 px-2 py-0.5 rounded uppercase">
-                              Most Popular
+                              {PLANS.BUILDER.badge}
                             </span>
                             <span className="text-lg font-bold font-mono text-zinc-900">₹{PLANS.BUILDER.price.toLocaleString("en-IN")} / 30 days</span>
                           </div>
                           <h4 className="text-base font-serif font-bold text-zinc-900 mt-2">
-                            Builder Tier
+                            Builder
                           </h4>
                           <p className="text-xs text-zinc-500 mt-1">
-                            For serious student engineers aiming for top startup roles.
+                            {PLANS.BUILDER.description}
                           </p>
                           <ul className="mt-3 space-y-1.5 text-xs text-zinc-600 font-sans">
                             {PLANS.BUILDER.features.map((feature) => (
@@ -902,15 +899,15 @@ function SettingsContent() {
                         <div>
                           <div className="flex items-center justify-between">
                             <span className="text-[10px] font-mono font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded uppercase">
-                              Elite Tier
+                              {PLANS.PRO.badge}
                             </span>
                             <span className="text-lg font-bold font-mono text-zinc-900">₹{PLANS.PRO.price.toLocaleString("en-IN")} / 4 mo</span>
                           </div>
                           <h4 className="text-base font-serif font-bold text-zinc-900 mt-2">
-                            Pro Tier
+                            Pro
                           </h4>
                           <p className="text-xs text-zinc-500 mt-1">
-                            Four months, at a lower price per month.
+                            {PLANS.PRO.description}
                           </p>
                           <ul className="mt-3 space-y-1.5 text-xs text-zinc-600 font-sans">
                             {PLANS.PRO.features.map((feature) => (
@@ -1158,7 +1155,7 @@ function SettingsContent() {
 
 export default function SettingsPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-zinc-950 p-8 text-zinc-400 font-sans text-xs">Loading settings...</div>}>
+    <Suspense fallback={<LogoLoader label="Loading your settings…" className="min-h-screen bg-[#F5F5F0]" />}>
       <SettingsContent />
     </Suspense>
   );

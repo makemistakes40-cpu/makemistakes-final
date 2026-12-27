@@ -10,7 +10,7 @@ const sections = [
   {
     heading: "What Information May Be Processed",
     paragraphs: [
-      "When you use the AI mentor, we send it your question, recent messages, the problem you are working on, and your work in the project so far. When you ask for a review, we send your answers for that role and earlier answers it builds on. Don't put passwords, keys or other people's personal details in your answers or messages."
+      "When you use the AI mentor, we send it your question, recent messages, the problem you are working on, and your work in the project so far. When you ask for a review, we send your answers for that role, earlier answers it builds on, and what you wrote in the steps before it, such as Discover and Research. In a practice interview, we send your finished work and your interview answers. Only you see the practice and its feedback. Don't put passwords, keys or other people's personal details in your answers or messages."
     ],
   },
   {

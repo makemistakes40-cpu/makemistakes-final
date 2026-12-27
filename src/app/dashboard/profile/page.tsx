@@ -11,6 +11,7 @@ import {
 import { getOnboardingProfile, UserOnboardingProfile } from "@/lib/onboardingStore";
 import { DashboardSidebar } from "@/components/dashboard/DashboardShell";
 import { getJourneyUserId } from "@/lib/journeyUser";
+import LogoLoader from "@/components/ui/LogoLoader";
 
 interface ProfileState {
   fullName: string;
@@ -147,10 +148,7 @@ export default function ProfilePage() {
 
         <main className="flex-1 overflow-y-auto p-6 sm:p-8 max-w-6xl mx-auto w-full space-y-8">
           {loading ? (
-            <div className="py-20 text-center bg-white border border-zinc-200 rounded-3xl space-y-2">
-              <RefreshCw className="h-6 w-6 animate-spin text-teal-700 mx-auto" />
-              <p className="text-xs font-mono text-zinc-400">Loading profile...</p>
-            </div>
+            <LogoLoader label="Loading your profile…" />
           ) : (
             <form onSubmit={handleSaveProfile} className="bg-white border border-zinc-200 rounded-3xl p-7 sm:p-9 space-y-7 shadow-xs">
               <div className="border-b border-zinc-100 pb-4 flex items-center justify-between">

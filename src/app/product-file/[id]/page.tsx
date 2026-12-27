@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import ProductFile from "@/components/roles/ProductFile";
 import { useRoles } from "@/components/roles/useRoles";
+import LogoLoader from "@/components/ui/LogoLoader";
 
 /** The signed-in student's product file on its own, for printing. */
 export default function ProductFilePage() {
@@ -11,7 +12,7 @@ export default function ProductFilePage() {
   return (
     <main className="mx-auto max-w-3xl px-5 py-10 sm:px-8 print:p-0">
       {failed && <p role="alert">{failed}</p>}
-      {!view && !failed && <p className="text-zinc-600">Loading…</p>}
+      {!view && !failed && <LogoLoader label="Opening your product file…" />}
       {view && (
         <>
           <button

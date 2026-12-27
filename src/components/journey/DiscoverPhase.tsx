@@ -12,14 +12,12 @@ import { getJourneyUserId, saveJourneyPhaseData } from "@/lib/journeyUser";
 
 interface DiscoverPhaseProps {
   onComplete: () => void;
-  onBackToJourney?: () => void;
   problemData?: ProblemData | null;
   userId?: string;
 }
 
 export default function DiscoverPhase({
   onComplete,
-  onBackToJourney,
   problemData,
   userId,
 }: DiscoverPhaseProps) {
@@ -72,15 +70,7 @@ export default function DiscoverPhase({
 
   return (
     <div className="mx-auto w-full max-w-6xl pb-20 text-zinc-900">
-      <button
-        type="button"
-        onClick={onBackToJourney}
-        className="text-sm font-medium text-teal-800 underline underline-offset-4 cursor-pointer"
-      >
-        Back to my project
-      </button>
-
-      <h1 className="mt-6 max-w-3xl font-serif text-3xl leading-tight sm:text-4xl">
+      <h1 className="mt-2 max-w-3xl font-serif text-3xl leading-tight sm:text-4xl">
         {problemData?.title}
       </h1>
 
@@ -110,6 +100,7 @@ export default function DiscoverPhase({
         <section aria-label="Your answers" className="space-y-7">
           <p className="text-base text-zinc-700">
             Answer in your own words. There is no single right answer. Startups will ask you the same things.
+            Nova reads your answers in the Build step, so its help fits what you found.
           </p>
           {DISCOVER_QUESTIONS.map(({ key, question, hint }) => {
             const value = answers[key] ?? "";

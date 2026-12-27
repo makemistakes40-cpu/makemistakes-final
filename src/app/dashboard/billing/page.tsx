@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, CalendarDays, CheckCircle2, CreditCard, RefreshCw, Zap } from "lucide-react";
 import DashboardShell from "@/components/dashboard/DashboardShell";
-import BrandLogo from "@/components/ui/BrandLogo";
 import { planRank } from "@/lib/planPeriod";
-import { PLANS, type PlanTier } from "@/lib/plans";
+import { PLANS, creditsToQuestions, planFacts, type PlanTier } from "@/lib/plans";
+import LogoLoader from "@/components/ui/LogoLoader";
 
 interface SubscriptionOrder {
   orderId: string;
@@ -83,7 +83,6 @@ export default function BillingPage() {
     subscription?.startDate || orders.find((order) => order.status.toUpperCase() === "PAID")?.createdAt;
   const remainingCredits = subscription?.credits?.remaining;
   const creditTotal = subscription?.credits?.total;
-  const usedCredits = subscription?.credits?.used;
   const creditProgress = useMemo(() => {
     if (!creditTotal || creditTotal <= 0 || remainingCredits === undefined) return 0;
     return Math.max(0, Math.min(100, (remainingCredits / creditTotal) * 100));
@@ -94,7 +93,7 @@ export default function BillingPage() {
       <header className="h-14 border-b border-zinc-200 bg-white px-7 flex items-center justify-between shrink-0 sticky top-0 z-20">
         <div>
           <h1 className="text-sm font-bold text-zinc-900 tracking-tight">Billing</h1>
-          <p className="text-[11px] text-zinc-500 -mt-0.5">Manage your plan, credits, and payment history.</p>
+          <p className="text-[11px] text-zinc-500 -mt-0.5">Your plan, your questions to Nova and your payments.</p>
         </div>
       </header>
 
@@ -113,13 +112,7 @@ export default function BillingPage() {
         )}
 
         {loading ? (
-          <div className="rounded-3xl border border-zinc-200 bg-white p-12 text-center text-sm text-zinc-500 space-y-3">
-            <div className="flex items-center justify-center gap-2.5">
-              <BrandLogo size="md" showWordmark={false} />
-              <RefreshCw className="h-4 w-4 animate-spin text-teal-700" />
-            </div>
-            <p className="text-xs font-mono text-zinc-400">Loading billing details…</p>
-          </div>
+          <LogoLoader label="Loading billing…" />
         ) : !error && subscription ? (
           <>
             <section className="rounded-3xl border border-zinc-200 bg-white p-6 sm:p-8 space-y-6">
@@ -154,7 +147,7 @@ export default function BillingPage() {
                     <span className="text-[10px] font-mono font-bold uppercase text-zinc-500">Ends on</span>
                     <p className="mt-1 flex items-center gap-2 text-sm font-medium text-zinc-800">
                       <CalendarDays className="h-4 w-4 text-teal-700" />
-                      {formatDate(subscription.expiryDate)}
+                      {planId === "FREE" ? "No end date" : formatDate(subscription.expiryDate)}
                     </p>
                   </div>
                   <div className="rounded-xl border border-teal-100 bg-white p-3">
@@ -170,38 +163,31 @@ export default function BillingPage() {
 
             <section className="rounded-3xl border border-zinc-200 bg-white p-6 sm:p-8 space-y-5">
               <div>
-                <h2 className="text-lg font-serif font-bold text-zinc-900">AI Credits</h2>
-                <p className="mt-1 text-xs text-zinc-500">Credit balance and plan allocation from your account.</p>
+                <h2 className="text-lg font-serif font-bold text-zinc-900">Questions to Nova</h2>
+                <p className="mt-1 text-xs text-zinc-500">Reviews of your role work and practice interviews don&apos;t use these.</p>
               </div>
               <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2 text-sm font-semibold text-zinc-800">
                     <Zap className="h-4 w-4 text-teal-700" />
-                    Available balance
+                    Left to ask
                   </div>
                   {remainingCredits !== undefined && remainingCredits <= 0 && (
                     <span role="status" className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
-                      Credits exhausted
+                      All used
                     </span>
                   )}
                 </div>
                 <p className="mt-2 text-2xl font-bold font-mono text-zinc-900">
-                  {remainingCredits === undefined ? "Unavailable" : remainingCredits.toLocaleString("en-IN")}
-                  {creditTotal !== undefined && (
-                    <span className="ml-2 text-sm font-normal text-zinc-500">of {creditTotal.toLocaleString("en-IN")}</span>
-                  )}
+                  {remainingCredits === undefined ? "Unavailable" : remainingCredits <= 0 ? "None" : `About ${creditsToQuestions(remainingCredits)}`}
                 </p>
                 <div className="mt-4 h-2 overflow-hidden rounded-full bg-zinc-200">
                   <div className="h-full rounded-full bg-teal-700 transition-all" style={{ width: `${creditProgress}%` }} />
                 </div>
                 <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-zinc-600">
                   <span>
-                    {currentPlan.id === "FREE" ? "One-time allocation" : "Monthly allocation"}:{" "}
-                    {currentPlan.aiCreditsPerMonth.toLocaleString("en-IN")}
+                    Your plan: {planFacts(currentPlan)["Questions to Nova"].toLowerCase()}. A long question uses more than a short one.
                   </span>
-                  {usedCredits !== undefined && (
-                    <span>Used: {usedCredits.toLocaleString("en-IN")}</span>
-                  )}
                 </div>
               </div>
             </section>
@@ -231,7 +217,7 @@ export default function BillingPage() {
                         <h3 className="mt-3 text-base font-serif font-bold text-zinc-900">{plan.name}</h3>
                         <p className="mt-1 text-xs leading-relaxed text-zinc-600">{plan.description}</p>
                         <p className="mt-3 text-xs font-semibold text-teal-800">
-                          {plan.aiCreditsPerMonth.toLocaleString("en-IN")} {plan.id === "FREE" ? "one-time" : "monthly"} AI credits
+                          {planFacts(plan)["Questions to Nova"]} questions to Nova
                         </p>
                       </div>
                       {plan.id === "FREE" ? (

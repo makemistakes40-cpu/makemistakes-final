@@ -52,7 +52,7 @@ export const DISCOVER_QUESTIONS = [
   {
     key: "proof",
     question: "How do you know it's real?",
-    hint: "Ask at least one person who has the problem. Write what they told you, or what you saw yourself.",
+    hint: "Ask at least one person who has the problem. Write what they told you, or what you saw yourself. A first name is enough.",
   },
   {
     key: "first",
@@ -60,6 +60,71 @@ export const DISCOVER_QUESTIONS = [
     hint: "One screen and one action is enough for a first version.",
   },
 ] as const;
+
+export interface ResearchQuestion {
+  id: string;
+  number: string;
+  title: string;
+  helperText: string;
+  placeholder: string;
+  limit: number;
+}
+
+export const RESEARCH_QUESTIONS: ResearchQuestion[] = [
+  {
+    id: "q1",
+    number: "01",
+    title: "What products already exist that solve this problem?",
+    helperText:
+      "Research existing applications, websites, or products related to this problem.",
+    placeholder: "Type your research here...",
+    limit: 1000,
+  },
+  {
+    id: "q2",
+    number: "02",
+    title: "Who are the biggest competitors?",
+    helperText: "List the products or companies users currently rely on.",
+    placeholder: "List competitors, companies, or alternative methods...",
+    limit: 1000,
+  },
+  {
+    id: "q3",
+    number: "03",
+    title: "What features do these competitors provide?",
+    helperText:
+      "List the most valuable features you discovered during your research.",
+    placeholder: "Detail feature sets, notification types, schedules...",
+    limit: 1000,
+  },
+  {
+    id: "q4",
+    number: "04",
+    title: "What problems or complaints do users have?",
+    helperText:
+      "Research reviews from App Store, Play Store, Reddit, forums or social media. Summarize common complaints.",
+    placeholder: "Summarize user frustrations, negative reviews, friction points...",
+    limit: 1000,
+  },
+  {
+    id: "q5",
+    number: "05",
+    title: "What opportunities do you see?",
+    helperText:
+      "If you were building this product today, what would you improve?",
+    placeholder: "Describe gaps in existing tools and your proposed improvements...",
+    limit: 1000,
+  },
+  {
+    id: "q6",
+    number: "06",
+    title: "Research Summary",
+    helperText:
+      "Summarize everything you learned. Explain why this product still has room for innovation.",
+    placeholder: "Write your final synthesis and core product take-away...",
+    limit: 1500,
+  },
+];
 
 export type DiscoverAnswers = Partial<Record<(typeof DISCOVER_QUESTIONS)[number]["key"], string>>;
 export const MIN_ANSWER_LENGTH = 40;

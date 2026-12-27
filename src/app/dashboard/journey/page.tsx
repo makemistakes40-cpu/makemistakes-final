@@ -6,6 +6,7 @@ import { Check } from "lucide-react";
 import DashboardShell from "@/components/dashboard/DashboardShell";
 import { useStudentGuard } from "@/components/dashboard/useStudentGuard";
 import { JOURNEY_STEPS } from "@/lib/journeySteps";
+import LogoLoader from "@/components/ui/LogoLoader";
 
 type ActiveProject = {
   problemId: string;
@@ -42,7 +43,7 @@ export default function MyProjectPage() {
             Your project could not be loaded. Please refresh the page.
           </p>
         ) : !project ? (
-          <p className="text-zinc-600">Loading your project…</p>
+          <LogoLoader label="Loading your project…" />
         ) : (
           <>
             <p className="text-sm font-medium text-zinc-600">

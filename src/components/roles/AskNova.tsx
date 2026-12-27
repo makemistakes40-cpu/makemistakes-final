@@ -81,7 +81,7 @@ export default function AskNova({ problemId, role, onClose }: { problemId: strin
       <header className="flex items-start justify-between gap-4 border-b border-zinc-200 px-5 py-4">
         <div>
           <h2 className="font-semibold">Ask Nova</h2>
-          <p className="text-sm text-zinc-600">About the {role.name}&apos;s work. Questions use credits, reviews don&apos;t.</p>
+          <p className="text-sm text-zinc-600">About the {role.name}&apos;s work. Questions count towards your plan, reviews don&apos;t.</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Close" className="p-1 text-zinc-600 hover:text-zinc-900 cursor-pointer">
           <X className="h-5 w-5" />

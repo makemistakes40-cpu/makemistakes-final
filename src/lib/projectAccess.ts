@@ -20,6 +20,8 @@ export interface OpenProject {
   userIds: string[];
   sessionUserId: string;
   journey: Document | null;
+  /** The plan that counts now. FREE when a paid plan has ended. */
+  plan: string;
 }
 
 /** Opens the signed-in student's own project. Nobody can name another student's. */
@@ -49,5 +51,6 @@ export async function openProject(req: Request, rawProblemId: unknown): Promise<
     userIds: identity.userIds,
     sessionUserId,
     journey,
+    plan: access.isPaid ? access.plan : "FREE",
   };
 }
