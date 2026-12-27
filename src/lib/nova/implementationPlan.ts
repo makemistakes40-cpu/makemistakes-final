@@ -130,6 +130,41 @@ export type NovaImplementationPlan = {
   updatedAt: string;
 };
 
+/**
+ * Returns the step as it should appear in an AI prompt. Submitted evidence can
+ * hold whole PDF excerpts (~30k characters), and students pay for every prompt
+ * token, so only the review outcome, short document summaries and the answers
+ * that still need work are kept. The persisted step is not modified.
+ */
+export function compactStepForPrompt(step: NovaImplementationStep) {
+  if (!step.evidence) return step;
+  const { attachedPdfs, value, feedback, ...evidence } = step.evidence;
+  return {
+    ...step,
+    evidence: {
+      ...evidence,
+      value: value?.slice(0, 1_000),
+      feedback: feedback?.slice(0, 1_000),
+      ...(attachedPdfs?.length
+        ? {
+            attachedPdfs: attachedPdfs.map((doc) => ({
+              deliverableLabel: doc.deliverableLabel,
+              fileName: doc.fileName,
+              documentSummary: doc.documentSummary?.slice(0, 300),
+              answersToImprove: (doc.qaChecks ?? [])
+                .filter((check) => check.verdict && check.verdict !== "accurate")
+                .map((check) => ({
+                  question: check.question?.slice(0, 200),
+                  verdict: check.verdict,
+                  feedback: check.feedback?.slice(0, 300),
+                })),
+            })),
+          }
+        : {}),
+    },
+  };
+}
+
 const PLAN_BLOCK = /<NOVA_IMPLEMENTATION_PLAN>\s*([\s\S]*?)\s*<\/NOVA_IMPLEMENTATION_PLAN>/i;
 const SAFE_RELATIVE_PATH = /^(?!\/)(?!.*(?:^|\/)\.\.?\/)[A-Za-z0-9._@+-]+(?:\/[A-Za-z0-9._@+-]+)*$/;
 const PLAN_PHASES = new Map<string, string>([

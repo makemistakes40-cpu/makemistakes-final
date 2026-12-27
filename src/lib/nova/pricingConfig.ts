@@ -46,14 +46,14 @@ export const DEFAULT_PRICING_CONFIG: NovaPricingConfig = {
   tierAllocations: {
     FREE: {
       dailyAllocation: 0, // daily limits removed — entire allowance allocated upfront
-      monthlyAllocation: 5600, // one-time free grant
+      monthlyAllocation: 16000, // one-time free grant
       monthlyPriceInr: 0,
       rollingWindowHours: 0,
       allowRollover: false,
     },
     BUILDER: {
       dailyAllocation: 0,
-      monthlyAllocation: 30000,
+      monthlyAllocation: 45000,
       monthlyPriceInr: 499,
       rollingWindowHours: 0,
       allowRollover: false,

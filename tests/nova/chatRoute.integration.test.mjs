@@ -335,12 +335,12 @@ function seedWallet(db, userId, overrides = {}) {
   const wallet = {
     userId,
     tier: "FREE",
-    dailyAllowance: 5600,
-    dailyRemaining: 5600,
+    dailyAllowance: 16000,
+    dailyRemaining: 16000,
     dailyUsed: 0,
     lastDailyAllocationAt: now,
     nextDailyResetAt: new Date(now.getTime() + 24 * 3600 * 1000),
-    monthlyCeiling: 5600,
+    monthlyCeiling: 16000,
     monthlyUsed: 0,
     currentPeriodStart: now,
     currentPeriodEnd: new Date(now.getTime() + 30 * 24 * 3600 * 1000),
@@ -438,6 +438,79 @@ test("authenticated Student A receives only Project A workspace context", async 
   assert.equal(messages.length, 2);
   assert.equal(messages[0].role, "user");
   assert.equal(messages[1].role, "assistant");
+});
+
+test("asking about a submitted mission sends its review feedback but not the uploaded PDF text", async (t) => {
+  const student = `${testUserPrefix}-evidence@example.test`;
+  const projectId = `project-evidence-${crypto.randomUUID()}`;
+  const fixture = makeProjectFixture(student, projectId, "student-evidence");
+  fixtureRoots.add(fixture.root);
+  fixtureOutsidePaths.add(fixture.outsidePath);
+  const providerCalls = useMockProvider(t);
+  const db = installFixtures([fixture]);
+  const conversation = await getOrCreateNovaConversation(db, student, projectId);
+  await saveNovaImplementationPlan(db, student, projectId, conversation.conversationId, {
+    id: "plan-evidence",
+    objective: "Build the product.",
+    existingFindings: [],
+    risks: [],
+    expectedOutcome: "A working product.",
+    currentStepId: "step-1",
+    updatedAt: new Date().toISOString(),
+    steps: [{
+      id: "step-1",
+      title: "Define the users",
+      explanation: "Describe who has the problem.",
+      technicalObjective: "Write the user profile.",
+      relevantFiles: ["src/auth.ts"],
+      proposedChanges: ["Write the profile."],
+      dependsOn: [],
+      acceptanceCriteria: ["The profile names a user."],
+      validationMethod: "Review the profile.",
+      status: "planned",
+    }],
+  });
+  const pdfText = "uploaded-pdf-text ".repeat(800);
+  const storedStep = db.collection("nova_conversations").documents[0].implementationPlan.steps[0];
+  storedStep.evidence = {
+    type: "notes",
+    value: "submission-note-marker",
+    submittedAt: new Date().toISOString(),
+    reviewStatus: "changes_required",
+    feedback: "review-feedback-marker",
+    attachedPdfs: [{
+      slotIndex: 0,
+      fileName: "profile.pdf",
+      documentSummary: "document-summary-marker",
+      documentExcerpt: pdfText,
+      qaChecks: [
+        { question: "weak-question-marker", userAnswer: "weak-answer-text", verdict: "partial", feedback: "weak-feedback-marker" },
+        { question: "good-question-text", userAnswer: "good-answer-text", verdict: "accurate", feedback: "Correct." },
+      ],
+    }],
+  };
+
+  for (const mentorMode of ["UNDERSTAND", "PLAN"]) {
+    const response = await POST(authenticatedRequest(student, {
+      message: `What should I improve? (${mentorMode})`,
+      conversationId: conversation.conversationId,
+      context: { problemId: projectId, mentorMode, activePlanStepId: "step-1" },
+    }));
+    assert.equal(response.status, 200);
+    const systemPrompt = providerCalls.at(-1)[0].content;
+    for (const marker of [
+      "submission-note-marker",
+      "changes_required",
+      "review-feedback-marker",
+      "document-summary-marker",
+      "weak-question-marker",
+      "weak-feedback-marker",
+    ]) {
+      assert.ok(systemPrompt.includes(marker), `${mentorMode} prompt should include ${marker}`);
+    }
+    assert.doesNotMatch(systemPrompt, /uploaded-pdf-text|good-question-text|good-answer-text|weak-answer-text/);
+  }
+  assert.equal(storedStep.evidence.attachedPdfs[0].documentExcerpt, pdfText);
 });
 
 test("initial BuildOS welcome receives persisted prerequisite context and is stored once", async (t) => {
@@ -836,7 +909,7 @@ test("wallet gate: depleted wallet returns 402 INSUFFICIENT_CREDITS with no free
   fixtureOutsidePaths.add(fixture.outsidePath);
   useMockProvider(t);
   const db = installFixtures([fixture]);
-  seedWallet(db, student, { dailyRemaining: 0, monthlyUsed: 5600, monthlyCeiling: 5600 });
+  seedWallet(db, student, { dailyRemaining: 0, monthlyUsed: 16000, monthlyCeiling: 16000 });
 
   const request = () => authenticatedRequest(student, {
     message: "Help me debug this issue.",
@@ -857,7 +930,7 @@ test("wallet gate: depleted wallet returns 402 INSUFFICIENT_CREDITS with no free
 
   // Top up the wallet
   const walletDoc = db.collection("nova_user_wallets").documents.find((w) => w.userId === student);
-  walletDoc.dailyRemaining = 5600;
+  walletDoc.dailyRemaining = 16000;
   walletDoc.monthlyUsed = 0;
 
   // Attempt 2: retry succeeds after top-up

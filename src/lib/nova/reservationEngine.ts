@@ -211,7 +211,7 @@ export async function reserveCredits(
       reason: "INSUFFICIENT_CREDITS",
       availableDailyCredits: Math.max(0, availableDaily),
       message:
-        "Your building credits have run out! Purchase additional credits to continue building, or wait until your next subscription renewal.",
+        "You've used all your AI credits. You can keep building without Nova. To chat again, upgrade your plan or, on a paid plan, wait for your credits to renew.",
     };
   }
 

@@ -14,7 +14,11 @@ import {
   saveNovaImplementationPlan,
   sanitizeNovaMessage,
 } from "@/lib/nova/conversations";
-import { parseNovaImplementationPlan } from "@/lib/nova/implementationPlan";
+import {
+  compactStepForPrompt,
+  parseNovaImplementationPlan,
+  type NovaImplementationPlan,
+} from "@/lib/nova/implementationPlan";
 import { extractNormalizedUsage } from "@/lib/nova/metering";
 import { releaseReservation, reserveCredits, settleReservation } from "@/lib/nova/reservationEngine";
 import { reconcileAndGetWallet } from "@/lib/nova/allocationEngine";
@@ -72,14 +76,17 @@ export async function GET(req: Request) {
 }
 
 function compactPlanForPrompt(
-  plan: { objective?: string; currentStepId?: string; steps?: Array<{ id?: string; phase?: string; title?: string; status?: string; dependsOn?: unknown }> } | null | undefined,
+  plan: NovaImplementationPlan | null | undefined,
   mode: string
 ): string {
   if (!plan || typeof plan !== "object") {
     return "No feature implementation plan is saved for this project conversation. In Build mode, ask the student to create a plan first.";
   }
   if (mode === "PLAN" || mode === "WELCOME") {
-    return JSON.stringify(plan);
+    return JSON.stringify({
+      ...plan,
+      steps: Array.isArray(plan.steps) ? plan.steps.map(compactStepForPrompt) : [],
+    });
   }
   const steps = Array.isArray(plan.steps)
     ? plan.steps.map((s) => ({
@@ -688,7 +695,7 @@ export async function POST(req: Request) {
       ) || null;
       const systemPrompt = buildMentorSystemPrompt({
           serverProjectContext: selectedMission
-            ? `${projectContext.prompt}\n\nSelected mission from the authenticated project's persisted implementation plan:\n${JSON.stringify(selectedMission)}`
+            ? `${projectContext.prompt}\n\nSelected mission from the authenticated project's persisted implementation plan:\n${JSON.stringify(compactStepForPrompt(selectedMission))}`
             : projectContext.prompt,
         mentorMode: String(context.mentorMode || "UNDERSTAND"),
         buildMode,

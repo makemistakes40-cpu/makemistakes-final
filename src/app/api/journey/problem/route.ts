@@ -85,8 +85,8 @@ export async function GET(req: Request) {
     ]);
 
     // MakeMistakes-owned free-tier eligibility gate. Free-tier students may
-    // access the canonical P000001 challenge plus any problem they have already
-    // started; attempting to start any other problem requires an upgrade.
+    // access the shared free problems plus one grandfathered journey; attempting
+    // to start any other problem requires an upgrade.
     if (access) {
       const pid = normalizeProblemId(id);
       if (!access.isPaid && !access.freeAccessible.has(pid)) {

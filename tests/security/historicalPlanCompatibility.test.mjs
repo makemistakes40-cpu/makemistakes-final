@@ -43,11 +43,11 @@ test("PRO config: ₹1,499 = 149,900 paise, 4 months, Pro-level Nova credits", (
   assert.equal(pro.aiCreditsPerMonth, 60000);
 });
 
-test("BUILDER config: ₹499 = 49,900 paise, 30 days, 30,000 monthly credits", () => {
+test("BUILDER config: ₹499 = 49,900 paise, 30 days, 45,000 monthly credits", () => {
   const builder = getPlanConfig("BUILDER");
   assert.equal(builder.amountInPaise, 49900);
   assert.equal(builder.dailyAllocation, 0);
-  assert.equal(builder.aiCreditsPerMonth, 30000);
+  assert.equal(builder.aiCreditsPerMonth, 45000);
 });
 
 test("MAX remains a recognized legacy alias with Pro-level entitlements", () => {

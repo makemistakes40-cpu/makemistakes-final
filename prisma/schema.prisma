@@ -57,7 +57,7 @@ model User {
   passwordHash        String?
   role                String    @default("student")
   onboardingCompleted Boolean?  @default(false)
-  entitledProblemId   String? // set-once free-tier entitlement (P000001 or grandfathered journey)
+  entitledProblemId   String? // set-once; keeps a grandfathered journey open alongside FREE_PROBLEM_IDS
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 

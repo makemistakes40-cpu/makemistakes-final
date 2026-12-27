@@ -219,9 +219,9 @@ test("1. Daily allocation: correctly initializes Free, Builder, and Pro wallets 
   // Free Tier
   const freeWallet = await reconcileAndGetWallet(db, "student-free", { plan: "FREE" });
   assert.equal(freeWallet.tier, "FREE");
-  assert.equal(freeWallet.dailyAllowance, 5600); // daily mirrors monthly
-  assert.equal(freeWallet.dailyRemaining, 5600);
-  assert.equal(freeWallet.monthlyCeiling, 5600);
+  assert.equal(freeWallet.dailyAllowance, 16000); // daily mirrors monthly
+  assert.equal(freeWallet.dailyRemaining, 16000);
+  assert.equal(freeWallet.monthlyCeiling, 16000);
 
   // Builder Tier
   const builderWallet = await reconcileAndGetWallet(db, "student-builder", {
@@ -230,9 +230,9 @@ test("1. Daily allocation: correctly initializes Free, Builder, and Pro wallets 
     expiryDate: new Date(Date.now() + 86400000 * 30),
   });
   assert.equal(builderWallet.tier, "BUILDER");
-  assert.equal(builderWallet.dailyAllowance, 30000);
-  assert.equal(builderWallet.dailyRemaining, 30000);
-  assert.equal(builderWallet.monthlyCeiling, 30000);
+  assert.equal(builderWallet.dailyAllowance, 45000);
+  assert.equal(builderWallet.dailyRemaining, 45000);
+  assert.equal(builderWallet.monthlyCeiling, 45000);
 
   // Pro Tier
   const proWallet = await reconcileAndGetWallet(db, "student-pro", {
@@ -299,7 +299,7 @@ test("3. Concurrency: multiple simultaneous allocation checks never grant duplic
 
   const distinctRemaining = new Set(results.map((r) => r.dailyRemaining));
   assert.equal(distinctRemaining.size, 1);
-  assert.equal(results[0].dailyRemaining, 5600);
+  assert.equal(results[0].dailyRemaining, 16000);
 });
 
 // -------------------------------------------------------------
@@ -376,7 +376,7 @@ test("6. Lifecycle: Stage A Reservation -> Stage B Execution -> Stage C Settleme
 
   const walletFinal = await reconcileAndGetWallet(db, "student-lifecycle");
   assert.equal(walletFinal.reservedCredits, 0); // reserved unlocked
-  assert.equal(walletFinal.dailyRemaining, 30000 - settlement.creditsCharged);
+  assert.equal(walletFinal.dailyRemaining, 45000 - settlement.creditsCharged);
 });
 
 // -------------------------------------------------------------
@@ -403,7 +403,7 @@ test("7. Provider failure: releases reservation safely without deducting daily b
 
   const wallet = await reconcileAndGetWallet(db, "student-fail");
   assert.equal(wallet.reservedCredits, 0);
-  assert.equal(wallet.dailyRemaining, 5600); // undamaged
+  assert.equal(wallet.dailyRemaining, 16000); // undamaged
 });
 
 // -------------------------------------------------------------
@@ -462,7 +462,7 @@ test("9. Model routing: Free tier restricted to low-cost Flash; Pro has reasonin
 test("10. Subscription transition: upgrading from Free to Builder immediately grants Builder allowance", async () => {
   const db = new DynamicFakeDb();
   const freeWallet = await reconcileAndGetWallet(db, "student-upgrade", { plan: "FREE" });
-  assert.equal(freeWallet.dailyAllowance, 5600);
+  assert.equal(freeWallet.dailyAllowance, 16000);
 
   // Student purchases Builder
   const upgradedWallet = await reconcileAndGetWallet(db, "student-upgrade", {
@@ -472,23 +472,23 @@ test("10. Subscription transition: upgrading from Free to Builder immediately gr
   });
 
   assert.equal(upgradedWallet.tier, "BUILDER");
-  assert.equal(upgradedWallet.dailyAllowance, 30000);
-  assert.equal(upgradedWallet.dailyRemaining, 30000);
-  assert.equal(upgradedWallet.monthlyCeiling, 30000);
+  assert.equal(upgradedWallet.dailyAllowance, 45000);
+  assert.equal(upgradedWallet.dailyRemaining, 45000);
+  assert.equal(upgradedWallet.monthlyCeiling, 45000);
 });
 
 // -------------------------------------------------------------
 // Test 10a: Exhausted Free -> Builder upgrade grants full paid allowance
 // -------------------------------------------------------------
-test("10a. Free -> Builder: exhausted Free wallet receives the full 30,000 Builder allowance", async () => {
+test("10a. Free -> Builder: exhausted Free wallet receives the full 45,000 Builder allowance", async () => {
   const db = new DynamicFakeDb();
   await reconcileAndGetWallet(db, "student-upgrade-a", { plan: "FREE" });
 
-  // Exhaust the one-time Free grant (5,600 used, 0 remaining).
+  // Exhaust the one-time Free grant (16,000 used, 0 remaining).
   const walletCol = db.collection("nova_user_wallets");
   await walletCol.updateOne(
     { userId: "student-upgrade-a" },
-    { $set: { monthlyUsed: 5600, dailyUsed: 5600, dailyRemaining: 0, reservedCredits: 0, reservedMonthlyCredits: 0 } }
+    { $set: { monthlyUsed: 16000, dailyUsed: 16000, dailyRemaining: 0, reservedCredits: 0, reservedMonthlyCredits: 0 } }
   );
 
   // Upgrade to Builder.
@@ -499,9 +499,9 @@ test("10a. Free -> Builder: exhausted Free wallet receives the full 30,000 Build
   });
 
   assert.equal(upgraded.tier, "BUILDER");
-  assert.equal(upgraded.dailyAllowance, 30000);
-  assert.equal(upgraded.dailyRemaining, 30000);
-  assert.equal(upgraded.monthlyCeiling, 30000);
+  assert.equal(upgraded.dailyAllowance, 45000);
+  assert.equal(upgraded.dailyRemaining, 45000);
+  assert.equal(upgraded.monthlyCeiling, 45000);
   // Usage counters reset for the new paid cycle; previous Free usage must NOT reduce the grant.
   assert.equal(upgraded.monthlyUsed, 0);
   assert.equal(upgraded.dailyUsed, 0);
@@ -521,7 +521,7 @@ test("10b. Free -> Pro: exhausted Free wallet receives the full 60,000 Pro allow
   const walletCol = db.collection("nova_user_wallets");
   await walletCol.updateOne(
     { userId: "student-upgrade-b" },
-    { $set: { monthlyUsed: 5600, dailyUsed: 5600, dailyRemaining: 0, reservedCredits: 0, reservedMonthlyCredits: 0 } }
+    { $set: { monthlyUsed: 16000, dailyUsed: 16000, dailyRemaining: 0, reservedCredits: 0, reservedMonthlyCredits: 0 } }
   );
 
   // Upgrade to Pro.
@@ -570,13 +570,13 @@ test("11. Monthly ceiling: blocks reservations when monthly quota is reached eve
 // -------------------------------------------------------------
 test("12. Negative balance prevention: rejects reservations exceeding remaining credits", async () => {
   const db = new DynamicFakeDb();
-  await reconcileAndGetWallet(db, "student-noborrow", { plan: "FREE" }); // 5,600 one-time grant
+  await reconcileAndGetWallet(db, "student-noborrow", { plan: "FREE" }); // 16,000 one-time grant
 
-  // Attempt to reserve more than the entire available balance (5,600).
+  // Attempt to reserve more than the entire available balance (16,000).
   const reservation = await reserveCredits(db, {
     userId: "student-noborrow",
     conversationId: "conv-over",
-    estimatedCredits: 5700,
+    estimatedCredits: 16100,
   });
 
   assert.equal(reservation.success, false);
@@ -596,7 +596,7 @@ test("12b. FREE one-time grant: expired period never replenishes exhausted credi
     { userId: "student-free-expired" },
     {
       $set: {
-        monthlyUsed: 5600,
+        monthlyUsed: 16000,
         dailyRemaining: 0,
         currentPeriodEnd: new Date(Date.now() - 86400000),
       },
@@ -605,9 +605,9 @@ test("12b. FREE one-time grant: expired period never replenishes exhausted credi
 
   const reconciled = await reconcileAndGetWallet(db, "student-free-expired", { plan: "FREE" });
   assert.equal(reconciled.tier, "FREE");
-  assert.equal(reconciled.dailyAllowance, 5600); // allocation unchanged
+  assert.equal(reconciled.dailyAllowance, 16000); // allocation unchanged
   assert.equal(reconciled.dailyRemaining, 0); // NO replenishment on expiry
-  assert.equal(reconciled.monthlyUsed, 5600); // usage preserved, no re-grant
+  assert.equal(reconciled.monthlyUsed, 16000); // usage preserved, no re-grant
 });
 
 // -------------------------------------------------------------
@@ -641,8 +641,8 @@ test("12c. BUILDER monthly replenishment: expired period restores the fresh mont
     expiryDate: new Date(Date.now() + 86400000 * 90),
   });
   assert.equal(reconciled.tier, "BUILDER");
-  assert.equal(reconciled.dailyAllowance, 30000);
-  assert.equal(reconciled.dailyRemaining, 30000); // replenished
+  assert.equal(reconciled.dailyAllowance, 45000);
+  assert.equal(reconciled.dailyRemaining, 45000); // replenished
   assert.equal(reconciled.monthlyUsed, 0); // fresh monthly allowance
   assert.equal(reconciled.dailyUsed, 0);
 });
@@ -755,7 +755,7 @@ test("P0-1: Concurrent settlements for the same reservation prevent double deduc
   const wallet = await reconcileAndGetWallet(db, "student-p0-concurrent");
   assert.equal(wallet.reservedCredits, 0);
   const charged = settle1.alreadySettled ? settle2.creditsCharged : settle1.creditsCharged;
-  assert.equal(wallet.dailyRemaining, 30000 - charged);
+  assert.equal(wallet.dailyRemaining, 45000 - charged);
 });
 
 // -------------------------------------------------------------
@@ -805,7 +805,7 @@ test("P0-2: Server interruption during settlement leaves state recoverable witho
   assert.equal(recoveredSettle.success, true);
   // Verify wallet was NOT deducted a second time!
   const wallet = await reconcileAndGetWallet(db, "student-p0-crash");
-  assert.equal(wallet.dailyRemaining, 30000 - 4); // still exactly 29996
+  assert.equal(wallet.dailyRemaining, 45000 - 4); // still exactly 44996
   assert.equal(wallet.reservedCredits, 0);
 });
 
@@ -984,7 +984,7 @@ test("P0-8: Provider failure releases reserved credits completely back to availa
 
   const walletAfter = await reconcileAndGetWallet(db, "student-p0-release");
   assert.equal(walletAfter.reservedCredits, 0);
-  assert.equal(walletAfter.dailyRemaining, 30000); // completely undamaged
+  assert.equal(walletAfter.dailyRemaining, 45000); // completely undamaged
 });
 
 // -------------------------------------------------------------
@@ -1019,7 +1019,7 @@ test("Phase 1.1 - Test 1: Crash after reservation becomes SETTLING but before wa
 
   // Verify wallet still has 25 remaining and 2 reserved
   const walletBefore = await reconcileAndGetWallet(db, "student-rec-1");
-  assert.equal(walletBefore.dailyRemaining, 5600);
+  assert.equal(walletBefore.dailyRemaining, 16000);
   assert.equal(walletBefore.reservedCredits, 2);
 
   // Trigger recovery
@@ -1029,7 +1029,7 @@ test("Phase 1.1 - Test 1: Crash after reservation becomes SETTLING but before wa
 
   // Verify wallet balance is deducted and reservedCredits released
   const walletAfter = await reconcileAndGetWallet(db, "student-rec-1");
-  assert.equal(walletAfter.dailyRemaining, 5530);
+  assert.equal(walletAfter.dailyRemaining, 15930);
   assert.equal(walletAfter.reservedCredits, 0);
 
   // Verify reservation is SETTLED and receipt is created
@@ -1133,7 +1133,7 @@ test("Phase 1.1 - Test 3: Retry after crash scenarios is completely idempotent",
 
   const wallet = await reconcileAndGetWallet(db, "student-rec-3");
   assert.equal(wallet.reservedCredits, 0);
-  assert.equal(wallet.dailyRemaining, 30000 - settle1.creditsCharged);
+  assert.equal(wallet.dailyRemaining, 45000 - settle1.creditsCharged);
 });
 
 test("Phase 1.1 - Test 4: Two concurrent settlement attempts do not deduct twice", async () => {
@@ -1168,7 +1168,7 @@ test("Phase 1.1 - Test 4: Two concurrent settlement attempts do not deduct twice
   // Wallet must only be deducted once
   const wallet = await reconcileAndGetWallet(db, "student-rec-4");
   const creditsCharged = res1.alreadySettled ? res2.creditsCharged : res1.creditsCharged;
-  assert.equal(wallet.dailyRemaining, 5600 - creditsCharged);
+  assert.equal(wallet.dailyRemaining, 16000 - creditsCharged);
 
   // Exactly one receipt exists
   const receipts = db.collection("nova_wallet_deduction_receipts").documents;
@@ -1212,7 +1212,7 @@ test("Phase 1.1 - Test 5: Two concurrent recovery attempts do not apply duplicat
 
   const wallet = await reconcileAndGetWallet(db, "student-rec-5");
   const charged = rec1.creditsCharged || rec2.creditsCharged;
-  assert.equal(wallet.dailyRemaining, 5600 - charged);
+  assert.equal(wallet.dailyRemaining, 16000 - charged);
 });
 
 test("Phase 1.1 - Test 6: Successful provider response followed by settlement failure preserves reservation", async () => {
@@ -1284,7 +1284,7 @@ test("Phase 1.1 - Test 7: Recovery completes billing without another provider ca
 
   const wallet = await reconcileAndGetWallet(db, "student-rec-7");
   assert.equal(wallet.reservedCredits, 0);
-  assert.equal(wallet.dailyRemaining, 5600 - recovered.creditsCharged);
+  assert.equal(wallet.dailyRemaining, 16000 - recovered.creditsCharged);
 });
 
 test("Phase 1.1 - Test 8: Genuine provider failure releases the reservation", async () => {
@@ -1310,7 +1310,7 @@ test("Phase 1.1 - Test 8: Genuine provider failure releases the reservation", as
 
   const walletAfter = await reconcileAndGetWallet(db, "student-rec-8");
   assert.equal(walletAfter.reservedCredits, 0);
-  assert.equal(walletAfter.dailyRemaining, 5600);
+  assert.equal(walletAfter.dailyRemaining, 16000);
 });
 
 test("Phase 1.1 - Test 9: Repeated recovery does not deduct twice", async () => {
@@ -1380,7 +1380,7 @@ test("Phase 1.3 - Test 1: Transaction success atomically commits receipt, wallet
   assert.equal(receipt.actualCreditsCharged, 70);
 
   const wallet = await reconcileAndGetWallet(db, "student-p13-success");
-  assert.equal(wallet.dailyRemaining, 5530);
+  assert.equal(wallet.dailyRemaining, 15930);
   assert.equal(wallet.reservedCredits, 0);
 
   const resDoc = await db.collection("nova_credit_reservations").findOne({ reservationId: reservation.reservationId });
@@ -1430,7 +1430,7 @@ test("Phase 1.3 - Test 2: Transaction rollback on write failure completely resto
 
   // 2. Wallet dailyRemaining must NOT be deducted (rolled back)
   const wallet = await reconcileAndGetWallet(db, "student-p13-rollback");
-  assert.equal(wallet.dailyRemaining, 5600);
+  assert.equal(wallet.dailyRemaining, 16000);
   assert.equal(wallet.reservedCredits, 5); // Still held in reservation
 
   // 3. Reservation must NOT be SETTLED
@@ -1467,7 +1467,7 @@ test("Phase 1.3 - Test 3: Transaction capability unavailable fails closed and pr
   // Fail closed invariants:
   // 1. Wallet is NOT touched
   const wallet = await reconcileAndGetWallet(db, "student-p13-single");
-  assert.equal(wallet.dailyRemaining, 5600);
+  assert.equal(wallet.dailyRemaining, 16000);
   assert.equal(wallet.reservedCredits, 3); // Kept locked to protect financial state
 
   // 2. Receipt is NOT inserted
@@ -1516,7 +1516,7 @@ test("Phase 1.3 - Test 4: Duplicate settlement attempts are idempotent across tr
   assert.equal(settle2.creditsCharged, settle1.creditsCharged);
 
   const wallet = await reconcileAndGetWallet(db, "student-p13-dup");
-  assert.equal(wallet.dailyRemaining, 30000 - settle1.creditsCharged);
+  assert.equal(wallet.dailyRemaining, 45000 - settle1.creditsCharged);
 });
 
 test("Phase 1.3 - Test 5: Recovery after an interrupted transaction succeeds cleanly without re-calling provider", async () => {
@@ -1555,7 +1555,7 @@ test("Phase 1.3 - Test 5: Recovery after an interrupted transaction succeeds cle
 
   const wallet = await reconcileAndGetWallet(db, "student-p13-interrupted");
   assert.equal(wallet.reservedCredits, 0);
-  assert.equal(wallet.dailyRemaining, 5600 - recovered.creditsCharged);
+  assert.equal(wallet.dailyRemaining, 16000 - recovered.creditsCharged);
 });
 
 // -------------------------------------------------------------
@@ -1637,7 +1637,7 @@ test("Phase 1.5 - Test 7: Missing topology description causes TRANSACTION_UNAVAI
   // Assert fail-closed invariants:
   // 1. Wallet balance untouched
   const wallet = await reconcileAndGetWallet(db, "student-p15-missing-top");
-  assert.equal(wallet.dailyRemaining, 5600);
+  assert.equal(wallet.dailyRemaining, 16000);
   assert.equal(wallet.reservedCredits, 4); // Reserved credits remain safely held
 
   // 2. No receipt created
@@ -1678,7 +1678,7 @@ test("Phase 1.5 - Test 8: Unknown topology type causes TRANSACTION_UNAVAILABLE w
 
   // Invariants:
   const wallet = await reconcileAndGetWallet(db, "student-p15-unknown-top");
-  assert.equal(wallet.dailyRemaining, 5600);
+  assert.equal(wallet.dailyRemaining, 16000);
   assert.equal(wallet.reservedCredits, 2);
 
   const receipt = await db.collection("nova_wallet_deduction_receipts").findOne({ reservationId: reservation.reservationId });
@@ -1723,7 +1723,7 @@ test("2.2-1: Reservation created before reset, settled after reset, does not con
   const walletAfterReset = await forceDailyReset(db, "s22-1", { plan: "BUILDER", status: "ACTIVE", expiryDate: new Date(Date.now() + 86400000 * 30) });
   // Daily resets were removed: the daily pool mirrors the monthly allowance and no
   // hold is released at a cycle boundary. The 10-credit hold persists until settlement.
-  assert.equal(walletAfterReset.dailyRemaining, 30000);
+  assert.equal(walletAfterReset.dailyRemaining, 45000);
   assert.equal(walletAfterReset.reservedCredits, 10);
 
   // Settle the OLD reservation after reset. Actual ~3 credits.
@@ -1741,7 +1741,7 @@ test("2.2-1: Reservation created before reset, settled after reset, does not con
 
   const walletFinal = await reconcileAndGetWallet(db, "s22-1");
   // New day's allowance must NOT be reduced by the old-cycle reservation.
-  assert.equal(walletFinal.dailyRemaining, 30000);
+  assert.equal(walletFinal.dailyRemaining, 45000);
   assert.equal(walletFinal.dailyUsed, 0);
   // Usage still counts toward the monthly accounting period.
   assert.equal(walletFinal.monthlyUsed, 250);
@@ -1781,7 +1781,7 @@ test("2.2-2: Releasing an old-cycle reservation never decrements the new cycle's
   const walletFinal = await reconcileAndGetWallet(db, "s22-2");
   assert.equal(walletFinal.reservedCredits, 5); // old release freed its 10; new 5 remains
   assert.equal(walletFinal.reservedMonthlyCredits, 5); // old monthly hold released, new held
-  assert.equal(walletFinal.dailyRemaining, 30000); // daily untouched
+  assert.equal(walletFinal.dailyRemaining, 45000); // daily untouched
 });
 
 // -------------------------------------------------------------
@@ -1834,7 +1834,7 @@ test("2.2-4: Unbilled overage persists (daily resets removed)", async () => {
   const wallet = await forceDailyReset(db, "s22-4", { plan: "FREE" });
   // Daily resets (and their overage absorption) were removed; overage persists
   // and the daily pool mirrors the monthly allowance.
-  assert.equal(wallet.dailyRemaining, 5600);
+  assert.equal(wallet.dailyRemaining, 16000);
   assert.equal(wallet.unbilledOverage, 30);
 });
 
@@ -1849,15 +1849,15 @@ test("2.2-5: Overage persists across reconciliations (daily resets removed)", as
   await walletCol.updateOne({ userId: "s22-5" }, { $set: { unbilledOverage: 80 } });
 
   const w1 = await forceDailyReset(db, "s22-5", { plan: "FREE" });
-  assert.equal(w1.dailyRemaining, 5600);
+  assert.equal(w1.dailyRemaining, 16000);
   assert.equal(w1.unbilledOverage, 80);
 
   const w2 = await forceDailyReset(db, "s22-5", { plan: "FREE" });
-  assert.equal(w2.dailyRemaining, 5600);
+  assert.equal(w2.dailyRemaining, 16000);
   assert.equal(w2.unbilledOverage, 80);
 
   const w3 = await forceDailyReset(db, "s22-5", { plan: "FREE" });
-  assert.equal(w3.dailyRemaining, 5600);
+  assert.equal(w3.dailyRemaining, 16000);
   assert.equal(w3.unbilledOverage, 80);
 });
 
@@ -1872,13 +1872,13 @@ test("2.2-6: Repeated reconciliation never mutates balances (no daily overage)",
   await walletCol.updateOne({ userId: "s22-6" }, { $set: { unbilledOverage: 10 } });
 
   const w1 = await forceDailyReset(db, "s22-6", { plan: "FREE" });
-  assert.equal(w1.dailyRemaining, 5600);
+  assert.equal(w1.dailyRemaining, 16000);
   assert.equal(w1.unbilledOverage, 10);
 
   const w2 = await reconcileAndGetWallet(db, "s22-6", { plan: "FREE" });
   const w3 = await reconcileAndGetWallet(db, "s22-6", { plan: "FREE" });
-  assert.equal(w2.dailyRemaining, 5600);
-  assert.equal(w3.dailyRemaining, 5600);
+  assert.equal(w2.dailyRemaining, 16000);
+  assert.equal(w3.dailyRemaining, 16000);
   assert.equal(w2.unbilledOverage, 10);
   assert.equal(w3.unbilledOverage, 10);
 });
@@ -2049,7 +2049,7 @@ test("2.2-10: Recovery of an old-cycle reservation never charges the current day
 
   const wallet = await reconcileAndGetWallet(db, "s22-10");
   // Daily resets are removed; the daily pool mirrors the monthly allowance.
-  assert.equal(wallet.dailyRemaining, 30000); // current day untouched (old-cycle)
+  assert.equal(wallet.dailyRemaining, 45000); // current day untouched (old-cycle)
   assert.equal(wallet.dailyUsed, 0);
   assert.equal(wallet.monthlyUsed, 250);
   assert.equal(wallet.reservedCredits, 0);
@@ -2093,7 +2093,7 @@ test("2.2-12: Reservations are blocked when monthly capacity (including outstand
   const walletCol = db.collection("nova_user_wallets");
   await walletCol.updateOne(
     { userId: "s22-12" },
-    { $set: { monthlyUsed: 5595, reservedMonthlyCredits: 5 } } // 5600 - 5595 - 5 < 2
+    { $set: { monthlyUsed: 15995, reservedMonthlyCredits: 5 } } // 16000 - 15995 - 5 < 2
   );
 
   const reservation = await reserveCredits(db, { userId: "s22-12", conversationId: "conv-22-12", estimatedCredits: 2 });
@@ -2149,13 +2149,13 @@ test("2.2-14: Tier downgrade preserves consumed usage and enforces the lower dai
   const before = await reconcileAndGetWallet(db, "s22-14");
   const anchorBefore = new Date(before.lastDailyAllocationAt).getTime();
 
-  // Downgrade to FREE (5,600/mo). Used 500 < 5600 -> remaining = 5600 - 500 = 5100.
+  // Downgrade to FREE (16,000/mo). Used 500 < 16000 -> remaining = 16000 - 500 = 15500, capped by monthly 16000 - 600 = 15400.
   const downgraded = await reconcileAndGetWallet(db, "s22-14", { plan: "FREE" });
   assert.equal(downgraded.tier, "FREE");
-  assert.equal(downgraded.dailyAllowance, 5600);
-  assert.equal(downgraded.dailyRemaining, 5000); // min(5600-500, 5600-600)
+  assert.equal(downgraded.dailyAllowance, 16000);
+  assert.equal(downgraded.dailyRemaining, 15400); // min(16000-500, 16000-600)
   assert.equal(downgraded.dailyUsed, 500); // consumed usage preserved
-  assert.equal(downgraded.monthlyCeiling, 5600);
+  assert.equal(downgraded.monthlyCeiling, 16000);
   assert.equal(downgraded.monthlyUsed, 600); // monthly usage preserved
   assert.equal(new Date(downgraded.lastDailyAllocationAt).getTime(), anchorBefore);
 });
@@ -2201,13 +2201,13 @@ test("Audit A: Pre-2.2 wallet with outstanding reservation is backfilled and mon
     db,
     "s-bc-1",
     "conv-bc-1",
-    5600, // saturates the 5,600 monthly ceiling
+    16000, // saturates the 16,000 monthly ceiling
     new Date() // fresh (non-stale) so it is not swept before the capacity check
   );
 
   // reconcile must backfill reservedMonthlyCredits from the outstanding reservation.
   const wallet = await reconcileAndGetWallet(db, "s-bc-1", { plan: "FREE" });
-  assert.equal(wallet.reservedMonthlyCredits, 5600);
+  assert.equal(wallet.reservedMonthlyCredits, 16000);
   assert.equal(wallet.unbilledOverage, 0);
 
   // New reservations must be blocked because the backfilled monthly hold saturates capacity.
@@ -2252,7 +2252,7 @@ test("Audit B: Legacy reservation (no allocationCycleAt) settling after reset do
   assert.equal(settle.creditsCharged, 250); // 2,500 tokens / 10
 
   const wallet = await reconcileAndGetWallet(db, "s-bc-2", { plan: "FREE" });
-  assert.equal(wallet.dailyRemaining, 5600); // new day untouched (old-cycle)
+  assert.equal(wallet.dailyRemaining, 16000); // new day untouched (old-cycle)
   assert.equal(wallet.dailyUsed, 0);
   assert.equal(wallet.monthlyUsed, 250); // usage counted monthly
   assert.equal(wallet.reservedCredits, 0);
@@ -2290,7 +2290,7 @@ test("Audit C: Legacy reservation created inside the current cycle is treated as
 
   const wallet = await reconcileAndGetWallet(db, "s-bc-3", { plan: "FREE" });
   assert.equal(wallet.dailyUsed, 250); // same-cycle daily usage charged
-  assert.equal(wallet.dailyRemaining, 5350);
+  assert.equal(wallet.dailyRemaining, 15750);
   assert.equal(wallet.monthlyUsed, 250);
   assert.equal(wallet.reservedMonthlyCredits, 0);
 });
@@ -2421,11 +2421,11 @@ test("Free user receives Free allocation", async () => {
   const db = new DynamicFakeDb();
   const w = await reconcileAndGetWallet(db, "s-ent-free", { plan: "FREE" });
   assert.equal(w.tier, "FREE");
-  assert.equal(w.dailyAllowance, 5600); // daily pool mirrors monthly allowance
-  assert.equal(w.monthlyCeiling, 5600);
+  assert.equal(w.dailyAllowance, 16000); // daily pool mirrors monthly allowance
+  assert.equal(w.monthlyCeiling, 16000);
 });
 
-test("Active Builder receives 30,000 monthly credits (no daily limits)", async () => {
+test("Active Builder receives 45,000 monthly credits (no daily limits)", async () => {
   const db = new DynamicFakeDb();
   const w = await reconcileAndGetWallet(db, "s-ent-builder", {
     plan: "BUILDER",
@@ -2433,8 +2433,34 @@ test("Active Builder receives 30,000 monthly credits (no daily limits)", async (
     expiryDate: new Date(Date.now() + 86400000 * 30),
   });
   assert.equal(w.tier, "BUILDER");
-  assert.equal(w.dailyAllowance, 30000);
-  assert.equal(w.monthlyCeiling, 30000);
+  assert.equal(w.dailyAllowance, 45000);
+  assert.equal(w.monthlyCeiling, 45000);
+});
+
+test("Renewal moves an existing Builder wallet to the current monthly allowance", async () => {
+  const db = new DynamicFakeDb();
+  const subscription = {
+    plan: "BUILDER",
+    status: "ACTIVE",
+    expiryDate: new Date(Date.now() + 86400000 * 30),
+  };
+  await reconcileAndGetWallet(db, "builder-old-allowance", subscription);
+  await db.collection("nova_user_wallets").updateOne(
+    { userId: "builder-old-allowance" },
+    {
+      $set: {
+        dailyAllowance: 30000,
+        dailyRemaining: 1000,
+        monthlyCeiling: 30000,
+        monthlyUsed: 29000,
+        currentPeriodEnd: new Date(Date.now() - 1000),
+      },
+    }
+  );
+  const renewed = await reconcileAndGetWallet(db, "builder-old-allowance", subscription);
+  assert.equal(renewed.monthlyCeiling, 45000);
+  assert.equal(renewed.dailyRemaining, 45000);
+  assert.equal(renewed.monthlyUsed, 0);
 });
 
 test("Active Pro receives 60,000 monthly credits (no daily limits)", async () => {
@@ -2477,8 +2503,8 @@ test("Expired Pro subscription downgrades wallet to Free even with stale paid ti
   });
   assert.equal(w.tier, "FREE");
   assert.equal(w.isPaidActive, false);
-  assert.equal(w.dailyAllowance, 5600);
-  assert.equal(w.monthlyCeiling, 5600);
+  assert.equal(w.dailyAllowance, 16000);
+  assert.equal(w.monthlyCeiling, 16000);
 });
 
 test("Cancelled/refunded subscriptions cannot retain paid entitlements", async () => {
@@ -2496,7 +2522,7 @@ test("Cancelled/refunded subscriptions cannot retain paid entitlements", async (
     });
     assert.equal(w.tier, "FREE", `status ${status} should not retain paid tier`);
     assert.equal(w.isPaidActive, false);
-    assert.equal(w.dailyAllowance, 5600);
+    assert.equal(w.dailyAllowance, 16000);
   }
 });
 

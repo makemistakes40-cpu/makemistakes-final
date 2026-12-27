@@ -964,9 +964,9 @@ function SettingsContent() {
                         </span>
                         <span className="text-xs font-mono font-bold text-teal-900 flex items-center gap-1">
                           <Zap className="h-3.5 w-3.5 text-teal-600" />
-                          {subscriptionError
+                          {subscriptionError || !subscriptionData?.credits
                             ? "—"
-                            : `${subscriptionData?.credits?.remaining ?? PLANS.FREE.aiCreditsPerMonth} / ${subscriptionData?.credits?.total ?? PLANS.FREE.aiCreditsPerMonth}`}
+                            : `${subscriptionData.credits.remaining.toLocaleString("en-IN")} / ${subscriptionData.credits.total.toLocaleString("en-IN")}`}
                         </span>
                       </div>
 

@@ -60,7 +60,7 @@ export async function GET(req: Request) {
       : { userId: { $in: authIdentifiers } };
 
     // MakeMistakes-owned eligibility: free-tier students may only load a journey
-    // for their single entitled problem (P000001 or a grandfathered unfinished one).
+    // for their entitled problems (the shared free ones, plus a grandfathered one).
     const db = await getDb();
     const access = await resolveProblemAccess({
       db,
@@ -139,8 +139,8 @@ export async function POST(req: Request) {
     }
 
     // MakeMistakes-owned eligibility: free-tier students may only create/save a
-    // journey for their single entitled problem (P000001 or a grandfathered
-    // unfinished one). This prevents journey creation from bypassing the upgrade
+    // journey for their entitled problems (the shared free ones, plus a
+    // grandfathered one). This prevents journey creation from bypassing the upgrade
     // gate for additional problems.
     const db = await getDb();
     const access = await resolveProblemAccess({

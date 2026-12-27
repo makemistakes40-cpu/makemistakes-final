@@ -167,7 +167,7 @@ function PlanContent() {
             </div>
             <button
               onClick={handleContinueWithFree}
-              className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-mono text-[11px] font-bold transition-colors cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-mono text-[11px] font-bold transition-colors cursor-pointer"
             >
               Go to Workspace &rarr;
             </button>
@@ -279,7 +279,7 @@ function PlanContent() {
             <ArrowRight className="w-3.5 h-3.5 text-zinc-400" />
           </button>
           <span className="text-[11px] text-zinc-400 font-sans block mt-1.5">
-            Includes 5,600 one-time AI credits & access to all 8 Product Journey phases.
+            Includes 16,000 one-time AI credits & access to all 8 Product Journey phases.
           </span>
         </div>
       </div>

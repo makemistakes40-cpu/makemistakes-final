@@ -44,8 +44,8 @@ export async function POST(req: Request) {
     if (!problemId) return bad("problemId is required");
 
     // MakeMistakes-owned eligibility: free-tier students may only create a
-    // workspace for their single entitled problem (P000001 or a grandfathered
-    // unfinished one). This prevents workspace creation from bypassing the
+    // workspace for their entitled problems (the shared free ones, plus a
+    // grandfathered one). This prevents workspace creation from bypassing the
     // upgrade gate for additional problems.
     const db = await getDb();
     const access = await resolveProblemAccess({

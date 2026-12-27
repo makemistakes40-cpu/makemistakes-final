@@ -120,7 +120,7 @@ test("active journey route returns the user's in-progress journey (ownership-sco
   assert.equal(body.status, "in_progress");
 });
 
-test("user with no unfinished journey falls back to canonical single problem", async () => {
+test("new user is directed to the first free problem", async () => {
   const userId = `journey-empty-${crypto.randomUUID()}@example.test`;
   installDb({
     problems: [problem(DEFAULT_PROBLEM_ID, "Canonical Challenge")],
@@ -135,6 +135,23 @@ test("user with no unfinished journey falls back to canonical single problem", a
   assert.equal(body.problemId, DEFAULT_PROBLEM_ID);
   assert.equal(body.isUnfinished, false);
   assert.equal(body.status, "not_started");
+});
+
+test("finishing the first free problem suggests the second, then falls back to the first", async () => {
+  const userId = `journey-second-${crypto.randomUUID()}@example.test`;
+  const problems = [problem(DEFAULT_PROBLEM_ID, "Canonical Challenge"), problem("P000002", "Paid Challenge"), problem("P000003", "Second Free Challenge")];
+  const suggestAfter = async (completed) => {
+    installDb({ problems, problem_completions: completed.map((problemId) => ({ userId, problemId })) });
+    const res = await GET(authRequest(userId));
+    assert.equal(res.status, 200);
+    return res.json();
+  };
+
+  const second = await suggestAfter([DEFAULT_PROBLEM_ID]);
+  assert.equal(second.problemId, "P000003");
+  assert.equal(second.status, "not_started");
+  assert.equal((await suggestAfter(["medication-reminder"])).problemId, "P000003");
+  assert.equal((await suggestAfter([DEFAULT_PROBLEM_ID, "P000003"])).problemId, DEFAULT_PROBLEM_ID);
 });
 
 test("completed journey is skipped in favour of an unfinished one", async () => {
