@@ -107,7 +107,7 @@ function MissionSection({
   return (
     <section className="border-b border-zinc-200 py-5 last:border-b-0">
       <h3 className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
-        <Icon className="h-3.5 w-3.5 text-emerald-600" />
+        <Icon className="h-3.5 w-3.5 text-teal-600" />
         {title}
       </h3>
       <div className="text-[13px] leading-6 text-zinc-700">{children}</div>
@@ -193,7 +193,7 @@ export default function NovaMissionWorkspace({
   const phaseName = phase?.name || step.phase || "Phase not assigned";
   const statusStyles: Record<typeof missionStatus, string> = {
     completed: "border-emerald-200 bg-emerald-50 text-emerald-800",
-    current: "border-emerald-200 bg-emerald-50 text-emerald-800",
+    current: "border-teal-200 bg-teal-50 text-teal-800",
     upcoming: "border-zinc-200 bg-zinc-50 text-zinc-600",
     blocked: "border-amber-200 bg-amber-50 text-amber-800",
   };
@@ -513,7 +513,7 @@ export default function NovaMissionWorkspace({
             {phaseNumber ? `Phase ${phaseNumber}` : "Phase unassigned"} · {phaseName}
           </span>
           {step.role && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-medium text-emerald-800">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 text-[10px] font-medium text-teal-800">
               <Briefcase className="h-3 w-3" />
               {step.role}
             </span>
@@ -526,7 +526,7 @@ export default function NovaMissionWorkspace({
           </span>
         </div>
         <div className="mt-4 max-w-3xl">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-700">Mission workspace</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-teal-700">Mission workspace</p>
           <h1 className="mt-1.5 text-xl font-semibold leading-snug tracking-tight text-zinc-900 sm:text-2xl">{step.title}</h1>
           {step.technicalObjective && (
             <p className="mt-2 max-w-2xl text-[13px] leading-6 text-zinc-700">{step.technicalObjective}</p>
@@ -582,7 +582,7 @@ export default function NovaMissionWorkspace({
                         isDone
                           ? "border-emerald-200 bg-emerald-50/30"
                           : isOpen
-                          ? "border-emerald-300 bg-white shadow-xs"
+                          ? "border-teal-300 bg-white shadow-xs"
                           : "border-zinc-200 bg-zinc-50/50 hover:border-zinc-300"
                       }`}
                     >
@@ -594,7 +594,7 @@ export default function NovaMissionWorkspace({
                           className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors ${
                             isDone
                               ? "border-emerald-600 bg-emerald-600 text-white"
-                              : "border-zinc-300 bg-white text-zinc-500 hover:border-emerald-500"
+                              : "border-zinc-300 bg-white text-zinc-500 hover:border-teal-500"
                           }`}
                         >
                           {isDone ? <Check className="h-3 w-3" /> : <span className="text-[10px] font-semibold">{index + 1}</span>}
@@ -625,7 +625,7 @@ export default function NovaMissionWorkspace({
                       {isOpen && (
                         <div className="border-t border-zinc-200/80 bg-zinc-50/70 px-4 py-3 text-[12px] leading-5 space-y-2.5">
                           <div>
-                            <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                            <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-teal-700">
                               <BookOpen className="h-3 w-3" />
                               What this means (simple explanation)
                             </p>
@@ -646,8 +646,8 @@ export default function NovaMissionWorkspace({
                           )}
 
                           {guide.example && (
-                            <div className="rounded-md border border-emerald-200/80 bg-white px-3 py-2 text-[11px] text-zinc-700">
-                              <span className="font-semibold text-emerald-800">Example: </span>
+                            <div className="rounded-md border border-teal-200/80 bg-white px-3 py-2 text-[11px] text-zinc-700">
+                              <span className="font-semibold text-teal-800">Example: </span>
                               {guide.example}
                             </div>
                           )}
@@ -661,9 +661,9 @@ export default function NovaMissionWorkspace({
                                   step
                                 )
                               }
-                              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-emerald-800 transition-colors hover:bg-emerald-50"
+                              className="inline-flex items-center gap-1.5 rounded-md border border-teal-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-teal-800 transition-colors hover:bg-teal-50"
                             >
-                              <Sparkles className="h-3 w-3 text-emerald-600" />
+                              <Sparkles className="h-3 w-3 text-teal-600" />
                               Ask Nova for a detailed walkthrough
                             </button>
                           )}
@@ -685,7 +685,7 @@ export default function NovaMissionWorkspace({
           {step.relevantFiles.length > 0 ? (
             <ul className="flex flex-wrap gap-2">
               {step.relevantFiles.map((file) => (
-                <li key={file} className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-mono text-[11px] text-emerald-800">
+                <li key={file} className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-mono text-[11px] text-teal-800">
                   <FileText className="h-3 w-3 text-zinc-500" />
                   {file}
                 </li>
@@ -732,7 +732,7 @@ export default function NovaMissionWorkspace({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" />
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-teal-600" />
                         <span className="font-medium text-zinc-800">{deliverable}</span>
                       </div>
                       <button
@@ -744,9 +744,9 @@ export default function NovaMissionWorkspace({
                           }))
                         }
                         aria-expanded={delivOpen}
-                        className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-white px-2.5 py-1 text-[10px] font-medium text-emerald-800 transition-colors hover:bg-emerald-50"
+                        className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-white px-2.5 py-1 text-[10px] font-medium text-teal-800 transition-colors hover:bg-teal-50"
                       >
-                        <HelpCircle className="h-3 w-3 text-emerald-600" />
+                        <HelpCircle className="h-3 w-3 text-teal-600" />
                         <span>{delivOpen ? "Hide guide" : "What is this?"}</span>
                       </button>
                     </div>
@@ -754,8 +754,8 @@ export default function NovaMissionWorkspace({
                     {delivOpen && (
                       <div className="mt-2.5 space-y-2 border-t border-zinc-200/80 pt-2.5 text-[12px] leading-5">
                         <p className="text-zinc-700">{guide.plainMeaning}</p>
-                        <div className="rounded-md border border-emerald-200/80 bg-white px-3 py-2">
-                          <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-800">
+                        <div className="rounded-md border border-teal-200/80 bg-white px-3 py-2">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-teal-800">
                             {guide.templateTitle}
                           </p>
                           <ul className="mt-1 space-y-1 text-[11px] text-zinc-700">
@@ -773,9 +773,9 @@ export default function NovaMissionWorkspace({
                                 step
                               )
                             }
-                            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-emerald-800 transition-colors hover:bg-emerald-50"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-teal-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-teal-800 transition-colors hover:bg-teal-50"
                           >
-                            <Sparkles className="h-3 w-3 text-emerald-600" />
+                            <Sparkles className="h-3 w-3 text-teal-600" />
                             Ask Nova for a tailored example
                           </button>
                         )}
@@ -793,7 +793,7 @@ export default function NovaMissionWorkspace({
         <section className="py-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-700">
-              <Upload className="h-3.5 w-3.5 text-emerald-600" />
+              <Upload className="h-3.5 w-3.5 text-teal-600" />
               Submit your work
             </h2>
             <ReviewBadge status={evidence?.reviewStatus || "not_submitted"} />
@@ -813,7 +813,7 @@ export default function NovaMissionWorkspace({
                   onClick={() => setEvidenceTypesByStep((previous) => ({ ...previous, [step.id]: id }))}
                   className={`rounded-md px-3 py-2 text-[11px] font-medium transition-colors ${
                     evidenceType === id
-                      ? "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200"
+                      ? "bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-200"
                       : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900"
                   }`}
                 >
@@ -826,9 +826,9 @@ export default function NovaMissionWorkspace({
               <button
                 type="button"
                 onClick={insertChecklistTemplate}
-                className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
+                className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition-colors hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800"
               >
-                <ListChecks className="h-3.5 w-3.5 text-emerald-600" />
+                <ListChecks className="h-3.5 w-3.5 text-teal-600" />
                 Use checklist template
               </button>
             )}
@@ -845,7 +845,7 @@ export default function NovaMissionWorkspace({
               aria-label={selectedEvidenceType.label}
               placeholder={selectedEvidenceType.placeholder}
               rows={4}
-              className="mt-3 w-full resize-y rounded-md border border-zinc-300 bg-white px-3 py-2.5 text-[12px] leading-5 text-zinc-800 outline-none placeholder:text-zinc-400 focus:border-emerald-500"
+              className="mt-3 w-full resize-y rounded-md border border-zinc-300 bg-white px-3 py-2.5 text-[12px] leading-5 text-zinc-800 outline-none placeholder:text-zinc-400 focus:border-teal-500"
             />
           ) : (
             <div className="mt-3 space-y-2.5">
@@ -858,7 +858,7 @@ export default function NovaMissionWorkspace({
                 aria-label={selectedEvidenceType.label}
                 placeholder={selectedEvidenceType.placeholder}
                 type={evidenceType === "url" ? "url" : "text"}
-                className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2.5 font-mono text-[12px] text-zinc-800 outline-none placeholder:text-zinc-400 focus:border-emerald-500"
+                className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2.5 font-mono text-[12px] text-zinc-800 outline-none placeholder:text-zinc-400 focus:border-teal-500"
               />
               <textarea
                 value={referenceSummary}
@@ -872,7 +872,7 @@ export default function NovaMissionWorkspace({
                 aria-label="Verification notes"
                 placeholder="Briefly describe what this commit/URL implements for each acceptance criterion above (required so Nova can verify it)"
                 rows={3}
-                className="w-full resize-y rounded-md border border-zinc-300 bg-white px-3 py-2.5 text-[12px] leading-5 text-zinc-800 outline-none placeholder:text-zinc-400 focus:border-emerald-500"
+                className="w-full resize-y rounded-md border border-zinc-300 bg-white px-3 py-2.5 text-[12px] leading-5 text-zinc-800 outline-none placeholder:text-zinc-400 focus:border-teal-500"
               />
             </div>
           )}
@@ -880,13 +880,13 @@ export default function NovaMissionWorkspace({
           <div className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50/70 p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-[11px] font-medium text-zinc-700">
-                <FileText className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                <FileText className="h-3.5 w-3.5 shrink-0 text-teal-700" />
                 <span>
                   Upload both project PDFs (4 questions generated per doc, 8 questions total) and answer them below to verify your confidence.
                 </span>
               </div>
               {uploadedDocEntries.length > 0 && (
-                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                <span className="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[10px] font-semibold text-teal-800">
                   {combinedPdfQuestions.length} / 8 Questions Ready · {answeredPdfQuestionCount} Answered
                 </span>
               )}
@@ -934,12 +934,12 @@ export default function NovaMissionWorkspace({
                         type="button"
                         onClick={() => inputRef.current?.click()}
                         disabled={isSlotBusy}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-emerald-600/40 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-800 transition-colors hover:border-emerald-600 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-teal-600/40 bg-white px-2.5 py-1 text-[11px] font-semibold text-teal-800 transition-colors hover:border-teal-600 hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {isSlotBusy ? (
-                          <Loader2 className="h-3 w-3 animate-spin text-emerald-700" />
+                          <Loader2 className="h-3 w-3 animate-spin text-teal-700" />
                         ) : (
-                          <Upload className="h-3 w-3 text-emerald-700" />
+                          <Upload className="h-3 w-3 text-teal-700" />
                         )}
                         {isSlotBusy ? "Analyzing…" : uploaded ? "Replace PDF" : "Upload PDF"}
                       </button>
@@ -972,10 +972,10 @@ export default function NovaMissionWorkspace({
             )}
 
             {uploadedDocEntries.length > 0 && (
-              <div className="rounded-md border border-emerald-200 bg-white p-3.5 space-y-3">
+              <div className="rounded-md border border-teal-200 bg-white p-3.5 space-y-3">
                 <div className="space-y-1.5 border-b border-zinc-100 pb-2.5">
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-800">
-                    <Sparkles className="h-3 w-3 text-emerald-600" />
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-teal-800">
+                    <Sparkles className="h-3 w-3 text-teal-600" />
                     Nova PDF Confidence Check ({combinedPdfQuestions.length} Questions)
                   </span>
                   {uploadedDocEntries.map(({ doc, slotIndex }) => (
@@ -1016,7 +1016,7 @@ export default function NovaMissionWorkspace({
                         className="rounded-md border border-zinc-200/90 bg-zinc-50/60 p-3 text-[12px] leading-5 space-y-2"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-800">
+                          <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-medium text-teal-800">
                             Q{idx + 1} · Doc {entry.slotIndex + 1} · {entry.question.focusArea}
                           </span>
                           {validation && (
@@ -1047,7 +1047,7 @@ export default function NovaMissionWorkspace({
                           rows={2}
                           placeholder="Type your answer based on your uploaded PDF…"
                           aria-label={`Answer for Question ${idx + 1}`}
-                          className="w-full resize-y rounded-md border border-zinc-300 bg-white px-2.5 py-2 text-[12px] leading-5 text-zinc-800 outline-none placeholder:text-zinc-400 focus:border-emerald-500"
+                          className="w-full resize-y rounded-md border border-zinc-300 bg-white px-2.5 py-2 text-[12px] leading-5 text-zinc-800 outline-none placeholder:text-zinc-400 focus:border-teal-500"
                         />
 
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1055,12 +1055,12 @@ export default function NovaMissionWorkspace({
                             type="button"
                             onClick={() => void handleCheckPdfAnswer(entry)}
                             disabled={isValidating || !userAnswer.trim()}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-600 bg-white px-3 py-1.5 text-[11px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-45"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-teal-600 bg-white px-3 py-1.5 text-[11px] font-semibold text-teal-800 transition-colors hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-45"
                           >
                             {isValidating ? (
-                              <Loader2 className="h-3 w-3 animate-spin text-emerald-700" />
+                              <Loader2 className="h-3 w-3 animate-spin text-teal-700" />
                             ) : (
-                              <CheckCircle2 className="h-3 w-3 text-emerald-700" />
+                              <CheckCircle2 className="h-3 w-3 text-teal-700" />
                             )}
                             {isValidating ? "Checking answer…" : validation ? "Re-check Answer" : "Check Answer"}
                           </button>
@@ -1078,8 +1078,8 @@ export default function NovaMissionWorkspace({
                               <span className="font-semibold text-zinc-900">Nova Validation: </span>
                               {validation.feedback}
                             </p>
-                            <p className="rounded border border-emerald-200/70 bg-emerald-50/50 px-2.5 py-1.5 text-emerald-950">
-                              <span className="font-semibold text-emerald-800">Suggested Answer: </span>
+                            <p className="rounded border border-teal-200/70 bg-teal-50/50 px-2.5 py-1.5 text-teal-950">
+                              <span className="font-semibold text-teal-800">Suggested Answer: </span>
                               {validation.suggestedAnswer}
                             </p>
                           </div>
@@ -1096,7 +1096,7 @@ export default function NovaMissionWorkspace({
             type="button"
             onClick={handleOneClickSubmitAndReview}
             disabled={!canSubmit}
-            className="mt-3 inline-flex items-center gap-2 rounded-md bg-emerald-600 px-4 py-2.5 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-45"
+            className="mt-3 inline-flex items-center gap-2 rounded-md bg-teal-600 px-4 py-2.5 text-[12px] font-semibold text-white transition-colors hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-45"
           >
             {isSubmittingOrReviewing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
             {isSubmittingOrReviewing ? "Submitting & reviewing…" : evidence ? "Resubmit & Review" : "Submit & Review"}
@@ -1109,7 +1109,7 @@ export default function NovaMissionWorkspace({
           )}
 
           {evidence && (
-            <div className="mt-4 border-l-2 border-emerald-700/70 pl-3">
+            <div className="mt-4 border-l-2 border-teal-700/70 pl-3">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
                 Submitted <time dateTime={evidence.submittedAt}>{evidence.submittedAt}</time>
               </p>
@@ -1123,7 +1123,7 @@ export default function NovaMissionWorkspace({
                     return (
                       <span
                         key={`${pdf.fileName}-${index}`}
-                        className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50/60 px-2 py-0.5 text-[10px] font-medium text-emerald-900"
+                        className="inline-flex items-center gap-1 rounded border border-teal-200 bg-teal-50/60 px-2 py-0.5 text-[10px] font-medium text-teal-900"
                       >
                         {pdf.fileName} · {answeredCount}/{pdf.qaChecks?.length || 0} Q&amp;As
                       </span>
@@ -1147,7 +1147,7 @@ export default function NovaMissionWorkspace({
                   type="button"
                   onClick={() => onReview(step.id)}
                   disabled={reviewBusy}
-                  className="mt-3 inline-flex items-center gap-2 rounded-md border border-emerald-600 px-3.5 py-2 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-45"
+                  className="mt-3 inline-flex items-center gap-2 rounded-md border border-teal-600 px-3.5 py-2 text-[11px] font-semibold text-teal-700 transition-colors hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   {reviewBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ClipboardCheck className="h-3.5 w-3.5" />}
                   {reviewBusy ? "Reviewing evidence…" : "Request review"}

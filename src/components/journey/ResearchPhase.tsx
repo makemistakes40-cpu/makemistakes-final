@@ -423,7 +423,7 @@ export default function ResearchPhase({
 
         {/* Right (35%) — Floating 3D Research Illustration */}
         <div className="lg:col-span-4 flex items-center justify-end relative">
-          <div className="absolute inset-0 bg-gradient-to-br from-teal-100/60 via-amber-100/40 to-emerald-100/50 rounded-full blur-3xl -z-10 transform scale-125" />
+          <div className="absolute inset-0 bg-gradient-to-br from-teal-100/60 via-amber-100/40 to-teal-100/50 rounded-full blur-3xl -z-10 transform scale-125" />
 
           <div className="relative w-full max-w-xs aspect-square flex items-center justify-center">
             <div className="relative z-10 w-44 h-56 bg-white border border-zinc-200/90 rounded-2xl shadow-xl p-5 flex flex-col justify-between transform -rotate-3 hover:rotate-0 transition-transform duration-500">

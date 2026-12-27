@@ -257,7 +257,10 @@ export async function reconcileAndGetWallet(
           ...(isPaidTier
             ? {
                 // Paid tiers receive a fresh monthly allowance each subscription cycle.
+                // The ceiling is reset too, so a changed plan allowance applies from
+                // the next cycle and one-off admin adjustments end with this one.
                 monthlyUsed: 0,
+                monthlyCeiling: tierConfig.monthlyAllocation,
                 dailyAllowance: tierConfig.monthlyAllocation,
                 dailyRemaining: tierConfig.monthlyAllocation,
                 dailyUsed: 0,

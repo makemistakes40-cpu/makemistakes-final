@@ -1,6 +1,7 @@
 import type { Db } from "mongodb";
 import { escapeRegex } from "./queryHelpers";
 import type { PaginationParams } from "./types";
+import { FREE_PROBLEM_IDS } from "@/lib/problemId";
 
 export async function listAdminProblems(
   db: Db,
@@ -76,7 +77,7 @@ export async function listAdminProblems(
         category: String(d.category || "General"),
         difficulty: String(d.difficulty || "Medium"),
         publicationStatus: isPub ? "PUBLISHED" : "DRAFT",
-        accessTier: d.isFree === true || pid === "P000001" ? "FREE" : "PAID",
+        accessTier: d.isFree === true || FREE_PROBLEM_IDS.includes(pid) ? "FREE" : "PAID",
         attempts,
         completions,
         completionRatePct: attempts > 0 ? Math.round((completions / attempts) * 100) : 0,

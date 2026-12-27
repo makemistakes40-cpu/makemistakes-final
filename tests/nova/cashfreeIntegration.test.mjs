@@ -753,15 +753,15 @@ test("final plans: FREE ₹0 lifetime, BUILDER ₹499/30 days, PRO ₹1,499/4 mo
   assert.equal(free.amountInPaise, 0);
   assert.equal(free.billingPeriod, "lifetime");
   assert.equal(free.dailyAllocation, 0);
-  assert.equal(free.aiCreditsPerMonth, 5600);
+  assert.equal(free.aiCreditsPerMonth, 16000);
 
-  // BUILDER: ₹499, 30 days, 30,000 upfront credits (no daily cap)
+  // BUILDER: ₹499, 30 days, 45,000 upfront credits (no daily cap)
   assert.equal(builder.id, "BUILDER");
   assert.equal(builder.price, 499);
   assert.equal(builder.amountInPaise, 49900);
   assert.equal(builder.billingPeriod, "30 days");
   assert.equal(builder.dailyAllocation, 0);
-  assert.equal(builder.aiCreditsPerMonth, 30000);
+  assert.equal(builder.aiCreditsPerMonth, 45000);
 
   // PRO (renamed from Max Founder): ₹1,499, 4 calendar months, 60,000 upfront credits/mo
   assert.equal(pro.id, "PRO");

@@ -1,15 +1,15 @@
 import { prisma } from "@backend/lib/prisma";
 import type { Db } from "mongodb";
-import { DEFAULT_PROBLEM_ID } from "./problemId";
+import { DEFAULT_PROBLEM_ID, FREE_PROBLEM_IDS } from "./problemId";
 
 export interface ProblemAccessState {
   isPaid: boolean;
   plan: string;
   /**
-   * The single problem ID a free-tier student is entitled to:
-   * - their one grandfathered unfinished journey (preserved from before this
-   *   policy), if they have one; otherwise
-   * - the canonical P000001 challenge (every new student's single problem).
+   * The problem IDs a free-tier student is entitled to:
+   * - FREE_PROBLEM_IDS, the same for every free student; plus
+   * - their one persisted entitlement (entitledProblemId), if it is a different
+   *   problem they had already started under the earlier policy.
    * An in-progress journey NEVER grants access to additional problems.
    * Paid subscribers may access the full catalog (this set is not used).
    */
@@ -21,9 +21,9 @@ export interface ProblemAccessState {
  *
  * - Paid subscribers (any non-FREE tier with an ACTIVE subscription) may access
  *   every problem in the catalog; the free-tier single-problem limit is lifted.
- * - Free-tier students are entitled to EXACTLY ONE problem: the single
- *   grandfathered unfinished journey they already had, or P000001. Starting any
- *   other problem requires an upgrade.
+ * - Free-tier students are entitled to FREE_PROBLEM_IDS, plus the one
+ *   grandfathered journey they already had, if any. Starting any other problem
+ *   requires an upgrade.
  */
 async function normalizePrismaUserId(
   sessionUserId: string | null,
@@ -89,12 +89,14 @@ export async function resolveProblemAccess(input: {
   const freeAccessible = new Set<string>();
 
   if (!isPaid) {
-    // MakeMistakes-owned free-tier entitlement: EXACTLY ONE problem.
+    // MakeMistakes-owned free-tier entitlement: the shared free problems, plus
+    // the student's persisted entitlement so earlier work is never locked.
     //
-    // The entitlement is persisted once on the canonical Prisma User
+    // The persisted entitlement is written once on the canonical Prisma User
     // (entitledProblemId) and is never recalculated after it is set. This is
     // race-safe by construction: the first writer wins via a conditional
     // update, and a loser re-reads the winner's persisted value.
+    FREE_PROBLEM_IDS.forEach((problemId) => freeAccessible.add(problemId));
     const entitledProblemId = await resolveEntitledProblemId({
       db,
       userIds,

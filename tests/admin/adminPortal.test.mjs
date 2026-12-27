@@ -139,6 +139,9 @@ class FakeAdminCollection {
     const doc = this.documents.find((d) => this.matches(d, query));
     if (!doc) return null;
     if (update.$set) Object.assign(doc, structuredClone(update.$set));
+    for (const [k, delta] of Object.entries(update.$inc || {})) {
+      doc[k] = (Number(doc[k]) || 0) + delta;
+    }
     return structuredClone(doc);
   }
 
@@ -517,7 +520,23 @@ test("Audit log redacts secrets and sensitive user mutations require valid reaso
     reason: "Support goodwill credit grant",
     actor,
   });
-  assert.equal(updatedBal.remainingCredits, 6000);
+  assert.equal(updatedBal.remainingCredits, 16500); // free allowance + 500
+
+  // The adjustment lands in the wallet Nova spends from, not the legacy record
+  const walletDoc = db
+    .collection("nova_user_wallets")
+    .documents.find((w) => w.userId === "learner@example.com");
+  assert.equal(walletDoc.dailyRemaining, 16500);
+  assert.equal(walletDoc.monthlyCeiling, 16500);
+  const creditedDetail = await getAdminUserDetail(db, "65f000000000000000000001");
+  assert.deepEqual(creditedDetail.credits.balance, {
+    totalCredits: 16500,
+    usedCredits: 0,
+    remainingCredits: 16500,
+  });
+  const { listAdminUsers } = await import("../../src/lib/admin/users.ts");
+  const listed = await listAdminUsers(db, { page: 1, pageSize: 10, skip: 0 });
+  assert.equal(listed.items[0].aiCreditsRemaining, 16500);
 
   const grantedSub = await manageAdminUserSubscription(db, {
     targetUserId: "65f000000000000000000001",

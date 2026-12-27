@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { getPlanConfig, type PlanConfig } from "@/lib/plans";
 import DashboardShell from "@/components/dashboard/DashboardShell";
+import BrandLogo from "@/components/ui/BrandLogo";
 
 // Maps friendly query ids (builder/pro) to canonical tier ids.
 const PLAN_ID_ALIASES: Record<string, string> = {
@@ -251,12 +252,7 @@ function CheckoutContent() {
       <div className="min-h-screen bg-[#FAF9F5] flex flex-col">
         <header className="w-full border-b border-zinc-200/80 bg-white/80 backdrop-blur-sm">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="h-7 w-7 rounded-lg bg-teal-700 text-white font-mono text-xs font-bold flex items-center justify-center">
-                &gt;_
-              </div>
-              <span className="font-serif font-bold text-zinc-900 text-base">MakeMistakes</span>
-            </div>
+            <BrandLogo size="sm" titleClassName="text-base" />
             <button
               type="button"
               onClick={() => router.back()}

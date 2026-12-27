@@ -39,7 +39,7 @@ export default function AuthInput({
       <div className="relative flex items-center">
         {Icon && (
           <div className="absolute left-3.5 text-zinc-400 pointer-events-none transition-colors">
-            <Icon className={`h-4 w-4 ${error ? "text-rose-500" : isSuccess ? "text-teal-600" : "text-zinc-400"}`} />
+            <Icon className={`h-4 w-4 ${error ? "text-rose-500" : isSuccess ? "text-emerald-600" : "text-zinc-400"}`} />
           </div>
         )}
 

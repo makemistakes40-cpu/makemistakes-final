@@ -1152,13 +1152,12 @@ export default function BuildOSPage() {
 
             <div className="space-y-2 text-xs font-sans text-zinc-700 leading-relaxed">
               <p>
-                Your free plan includes <strong>one problem statement</strong>.
-                You&apos;re already building{" "}
-                <strong>{upgradePrompt.problemId}</strong>. To unlock additional challenges
-                like <strong>{upgradePrompt.title}</strong>, you&apos;ll need to upgrade.
+                Your free plan includes <strong>two problem statements</strong>, the same two
+                for every free student. To unlock additional challenges like{" "}
+                <strong>{upgradePrompt.title}</strong>, you&apos;ll need to upgrade.
               </p>
               <p className="text-zinc-500">
-                Your current problem, workspace, progress, and submissions stay fully intact
+                Your current problems, workspace, progress, and submissions stay fully intact
                 either way.
               </p>
             </div>

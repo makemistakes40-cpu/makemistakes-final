@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/mongodb";
-import { sortProblemsNumerically, DEFAULT_PROBLEM_ID } from "@/lib/problemId";
+import {
+  sortProblemsNumerically,
+  normalizeProblemId,
+  DEFAULT_PROBLEM_ID,
+  FREE_PROBLEM_IDS,
+} from "@/lib/problemId";
 import { applyNoStoreHeaders } from "@/lib/cacheHeaders";
 import { getAuthenticatedIdentity } from "@/lib/security/sessionIdentity";
 import { migrateStoredJourneyPhase } from "@/lib/nova/projectProgress";
@@ -78,8 +83,8 @@ export async function GET(req: Request) {
     }
 
     // Resume any unfinished journey exactly as-is (never discard existing
-    // progress). Brand-new students (no unfinished journey) fall through to the
-    // canonical P000001 challenge below.
+    // progress). Students with no unfinished journey fall through to the next
+    // free problem below.
 
     let resultProblemId: string | null = null;
     let resultStep: number = 1;
@@ -97,12 +102,16 @@ export async function GET(req: Request) {
       isUnfinished = true;
       metaDoc = problemsMap.get(unfinishedDoc.problemId) ?? null;
     } else {
-      // Canonical single-problem mode: every student without an unfinished journey
-      // is directed to the single global P000001 challenge (never auto-advanced).
-      const canonicalDoc = problemsMap.get(DEFAULT_PROBLEM_ID);
-      if (canonicalDoc) {
-        metaDoc = canonicalDoc;
-        resultProblemId = DEFAULT_PROBLEM_ID;
+      // Suggest the first free problem this student has not completed. Once all
+      // are done (or missing from the catalog), fall back to P000001.
+      const completedIds = new Set([...completedSet].map((id) => normalizeProblemId(id)));
+      const suggestedId =
+        FREE_PROBLEM_IDS.find((id) => problemsMap.has(id) && !completedIds.has(id)) ??
+        DEFAULT_PROBLEM_ID;
+      const suggestedDoc = problemsMap.get(suggestedId);
+      if (suggestedDoc) {
+        metaDoc = suggestedDoc;
+        resultProblemId = suggestedId;
         resultStep = 1;
         isUnfinished = false;
       }

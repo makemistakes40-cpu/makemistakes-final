@@ -124,7 +124,7 @@ export default function StudentSignup() {
         particleCount: 90,
         spread: 70,
         origin: { y: 0.6 },
-        colors: ["#0F766E", "#0D9488", "#10B981", "#F59E0B"],
+        colors: ["#0C199D", "#2436C4", "#10B981", "#F59E0B"],
       });
 
       if (typeof window !== "undefined") {

@@ -261,9 +261,6 @@ export class PaymentService {
       const existingSub = await prisma.subscription.findUnique({
         where: { userId: session.userId },
       });
-      const credits = await prisma.aiCreditBalance.findUnique({
-        where: { userId: session.userId },
-      });
 
       return {
         success: true,
@@ -271,7 +268,7 @@ export class PaymentService {
         plan: order.plan,
         status: "ACTIVE",
         subscription: existingSub,
-        credits: credits?.remainingCredits || 0,
+        credits: getPlanConfig(order.plan)?.aiCreditsPerMonth ?? 0,
         message: "Payment was previously verified and entitlement is active.",
       };
     }

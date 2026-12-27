@@ -14,6 +14,13 @@ export const LEGACY_MEDICATION_REMINDER_ID = "medication-reminder";
 export const DEFAULT_PROBLEM_ID = "P000001";
 
 /**
+ * The problems every free-tier student gets, in the order they are suggested.
+ * Both sit in the same category so a free student can finish two products in
+ * one domain.
+ */
+export const FREE_PROBLEM_IDS: readonly string[] = [DEFAULT_PROBLEM_ID, "P000003"];
+
+/**
  * Extracts the numeric sequence from a problem ID string or number.
  * Returns 0 if no digits exist or if input is null/undefined.
  *

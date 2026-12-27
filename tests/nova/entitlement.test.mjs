@@ -45,7 +45,7 @@ function setPrismaMock(handlers) {
   globalThis.__novaPrismaMock = handlers;
 }
 
-test("new student without journeys is entitled to P000001", async () => {
+test("new student without journeys gets the two shared free problems", async () => {
   setPrismaMock({
     subscription: { findUnique: async () => null },
     user: {
@@ -60,10 +60,11 @@ test("new student without journeys is entitled to P000001", async () => {
     sessionUserId: "user-1",
   });
   assert.equal(isPaid, false);
-  assert.deepEqual([...freeAccessible], ["P000001"]);
+  assert.deepEqual([...freeAccessible], ["P000001", "P000003"]);
+  assert.equal(freeAccessible.has("P000002"), false);
 });
 
-test("legacy student with earliest P000005 journey is entitled to P000005", async () => {
+test("legacy student keeps their earliest P000005 journey alongside the free problems", async () => {
   setPrismaMock({
     subscription: { findUnique: async () => null },
     user: {
@@ -77,7 +78,7 @@ test("legacy student with earliest P000005 journey is entitled to P000005", asyn
     userIds: ["u1"],
     sessionUserId: "u1",
   });
-  assert.deepEqual([...freeAccessible], ["P000005"]);
+  assert.deepEqual([...freeAccessible], ["P000001", "P000003", "P000005"]);
 });
 
 test("multiple journeys resolve to the earliest by createdAt, then _id", async () => {
@@ -99,7 +100,7 @@ test("multiple journeys resolve to the earliest by createdAt, then _id", async (
     userIds: ["u1"],
     sessionUserId: "u1",
   });
-  assert.deepEqual([...freeAccessible], ["P000002"]);
+  assert.deepEqual([...freeAccessible], ["P000001", "P000003", "P000002"]);
 });
 
 test("concurrent requests: loser re-reads the winner's persisted entitlement", async () => {
@@ -126,7 +127,7 @@ test("concurrent requests: loser re-reads the winner's persisted entitlement", a
     resolveProblemAccess({ db, userIds: ["u1"], sessionUserId: "u1" }),
   ]);
   for (const r of results) {
-    assert.deepEqual([...r.freeAccessible], ["P000005"]);
+    assert.deepEqual([...r.freeAccessible], ["P000001", "P000003", "P000005"]);
   }
   assert.equal(persisted, "P000005");
 });
@@ -150,11 +151,11 @@ test("existing entitlement is never overwritten", async () => {
     userIds: ["u1"],
     sessionUserId: "u1",
   });
-  assert.deepEqual([...freeAccessible], ["P000007"]);
+  assert.deepEqual([...freeAccessible], ["P000001", "P000003", "P000007"]);
   assert.equal(updateCalls, 0); // never attempted to overwrite
 });
 
-test("paid student ignores free-tier single-problem entitlement", async () => {
+test("paid student ignores the free-tier entitlement", async () => {
   setPrismaMock({
     subscription: {
       findUnique: async () => ({
@@ -200,6 +201,6 @@ test("email sessionUserId resolves Prisma user id before ObjectId queries", asyn
     userIds: ["student@example.com"],
     sessionUserId: "student@example.com",
   });
-  assert.deepEqual([...freeAccessible], ["P000001"]);
+  assert.deepEqual([...freeAccessible], ["P000001", "P000003"]);
   assert.deepEqual(seenIds, ["507f1f77bcf86cd799439011", "507f1f77bcf86cd799439011"]);
 });

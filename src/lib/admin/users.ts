@@ -1,6 +1,13 @@
 import crypto from "node:crypto";
 import type { Db } from "mongodb";
 import { prisma } from "@backend/lib/prisma";
+import {
+  creditsFromWallet,
+  getAccountCredits,
+  novaWalletUserId,
+  walletSubscription,
+} from "@/lib/nova/accountCredits";
+import { reconcileAndGetWallet, type NovaWalletDocument } from "@/lib/nova/allocationEngine";
 import { writeAdminAuditLog } from "./auditLog";
 import { escapeRegex } from "./queryHelpers";
 import type { AdminAccountRecord, PaginationParams } from "./types";
@@ -93,8 +100,7 @@ export async function listAdminUsers(
         name: true,
         role: true,
         createdAt: true,
-        subscription: { select: { plan: true, status: true } },
-        creditBalance: { select: { remainingCredits: true } },
+        subscription: { select: { plan: true, status: true, expiryDate: true } },
       },
       orderBy: { createdAt: "desc" },
       skip: params.skip,
@@ -117,7 +123,7 @@ export async function listAdminUsers(
   const emailsLower = users.map((u) => u.email.trim().toLowerCase());
   const allIdentifiers = Array.from(new Set([...objectIds, ...emailsLower]));
 
-  const [paidOrders, completions, workspaces, journeys, stateDocs] = await Promise.all([
+  const [paidOrders, completions, workspaces, journeys, stateDocs, credits] = await Promise.all([
     prisma.paymentOrder.findMany({
       where: { userId: { in: objectIds }, status: "PAID" },
       select: { userId: true, amount: true },
@@ -147,6 +153,7 @@ export async function listAdminUsers(
       .collection(ADMIN_USER_STATES_COLLECTION)
       .find({ userId: { $in: objectIds } }, { projection: { userId: 1, status: 1 } })
       .toArray(),
+    Promise.all(users.map((u) => getAccountCredits(db, u.email, u.subscription))),
   ]);
 
   const paymentSummary = new Map<string, { count: number; totalInr: number }>();
@@ -168,7 +175,7 @@ export async function listAdminUsers(
   const journeyLastMap = mapByIdOrEmail(journeys);
   const stateMap = new Map(stateDocs.map((d) => [String(d.userId), String(d.status || "ACTIVE")]));
 
-  const items: AdminUserListItem[] = users.map((u) => {
+  const items: AdminUserListItem[] = users.map((u, index) => {
     const emailKey = u.email.trim().toLowerCase();
     const pay = paymentSummary.get(u.id) || { count: 0, totalInr: 0 };
     const compCount =
@@ -191,7 +198,7 @@ export async function listAdminUsers(
       subscriptionStatus: u.subscription?.status || "ACTIVE",
       paidOrdersCount: pay.count,
       totalPaidInr: pay.totalInr,
-      aiCreditsRemaining: u.creditBalance?.remainingCredits ?? 0,
+      aiCreditsRemaining: credits[index].remaining,
       problemsCompleted: compCount,
       projectsCreated: wsCount,
     };
@@ -219,7 +226,6 @@ export async function getAdminUserDetail(db: Db, userId: string) {
       createdAt: true,
       updatedAt: true,
       subscription: true,
-      creditBalance: true,
       orders: {
         orderBy: { createdAt: "desc" },
         take: 50,
@@ -267,7 +273,7 @@ export async function getAdminUserDetail(db: Db, userId: string) {
       select: { id: true, amount: true, type: true, referenceId: true, balanceAfter: true, createdAt: true },
     }),
     db.collection("nova_user_wallets").findOne(
-      { userId: { $in: identifiers } },
+      { userId: novaWalletUserId(user.email) },
       { projection: { _id: 0, tier: 1, monthlyCeiling: 1, monthlyUsed: 1, currentPeriodEnd: 1, isPaidActive: 1 } }
     ),
     db
@@ -331,6 +337,7 @@ export async function getAdminUserDetail(db: Db, userId: string) {
   ]);
 
   const novaStats = novaUsageAgg[0] || { requests: 0, credits: 0, costInr: 0 };
+  const credits = await getAccountCredits(db, user.email, user.subscription);
 
   return {
     profile: {
@@ -376,14 +383,11 @@ export async function getAdminUserDetail(db: Db, userId: string) {
       createdAt: o.createdAt.toISOString(),
     })),
     credits: {
-      balance: user.creditBalance
-        ? {
-            totalCredits: user.creditBalance.totalCredits,
-            usedCredits: user.creditBalance.usedCredits,
-            remainingCredits: user.creditBalance.remainingCredits,
-            updatedAt: user.creditBalance.updatedAt.toISOString(),
-          }
-        : null,
+      balance: {
+        totalCredits: credits.total,
+        usedCredits: credits.used,
+        remainingCredits: credits.remaining,
+      },
       novaWallet: novaWallet || null,
       usageSummary: {
         requests: novaStats.requests,
@@ -461,48 +465,78 @@ export async function adjustAdminUserCredits(
 
   const user = await prisma.user.findUnique({
     where: { id: input.targetUserId },
-    include: { creditBalance: true },
+    include: { subscription: true },
   });
   if (!user) {
     throw Object.assign(new Error("Target user not found."), { status: 404 });
   }
 
-  const currentRemaining = user.creditBalance?.remainingCredits ?? 0;
-  const currentTotal = user.creditBalance?.totalCredits ?? 0;
-  const nextRemaining = currentRemaining + input.delta;
-  if (nextRemaining < 0) {
+  // Adjust the wallet Nova spends from. Creating it first if needed means a
+  // student can be granted credits before their first message.
+  const walletUserId = novaWalletUserId(user.email);
+  const wallet = await reconcileAndGetWallet(
+    db,
+    walletUserId,
+    walletSubscription(user.subscription)
+  );
+  const before = creditsFromWallet(wallet);
+  if (before.remaining + input.delta < 0) {
     throw Object.assign(
-      new Error(`Cannot deduct ${Math.abs(input.delta)} credits from balance ${currentRemaining}.`),
+      new Error(`Cannot deduct ${Math.abs(input.delta)} credits from balance ${before.remaining}.`),
       { status: 400 }
     );
   }
-  const nextTotal = input.delta > 0 ? currentTotal + input.delta : currentTotal;
 
-  const updated = await prisma.$transaction(async (tx) => {
-    const balance = await tx.aiCreditBalance.upsert({
-      where: { userId: user.id },
-      create: {
-        userId: user.id,
-        totalCredits: nextTotal,
-        usedCredits: 0,
-        remainingCredits: nextRemaining,
-      },
-      update: {
-        totalCredits: nextTotal,
-        remainingCredits: nextRemaining,
-      },
-    });
-    const transaction = await tx.aiCreditTransaction.create({
+  // Matching the balance that was just checked stops a concurrent Nova charge
+  // or a second adjustment from pushing the wallet below zero.
+  const wallets = db.collection<NovaWalletDocument>("nova_user_wallets");
+  const adjust = {
+    dailyAllowance: input.delta,
+    dailyRemaining: input.delta,
+    monthlyCeiling: input.delta,
+  };
+  const adjusted = await wallets.findOneAndUpdate(
+    {
+      userId: walletUserId,
+      dailyRemaining: wallet.dailyRemaining,
+      monthlyUsed: wallet.monthlyUsed,
+      monthlyCeiling: wallet.monthlyCeiling,
+    },
+    { $inc: adjust, $set: { updatedAt: new Date() } },
+    { returnDocument: "after" }
+  );
+  if (!adjusted) {
+    throw Object.assign(
+      new Error("The credit balance changed while it was being adjusted. Please try again."),
+      { status: 409 }
+    );
+  }
+  const after = creditsFromWallet(adjusted);
+
+  try {
+    await prisma.aiCreditTransaction.create({
       data: {
         userId: user.id,
         amount: input.delta,
         type: input.delta > 0 ? "ADMIN_GRANT" : "ADMIN_DEDUCT",
         referenceId: `admin:${input.actor.email}`,
-        balanceAfter: balance.remainingCredits,
+        balanceAfter: after.remaining,
       },
     });
-    return { balance, transaction };
-  });
+  } catch (err) {
+    // Never leave an adjustment without its ledger entry.
+    await wallets.updateOne(
+      { userId: walletUserId },
+      {
+        $inc: {
+          dailyAllowance: -input.delta,
+          dailyRemaining: -input.delta,
+          monthlyCeiling: -input.delta,
+        },
+      }
+    );
+    throw err;
+  }
 
   await writeAdminAuditLog(db, {
     actorEmail: input.actor.email,
@@ -513,15 +547,19 @@ export async function adjustAdminUserCredits(
     targetId: user.id,
     reason,
     result: "SUCCESS",
-    safeBefore: { remainingCredits: currentRemaining, totalCredits: currentTotal },
+    safeBefore: { remainingCredits: before.remaining, totalCredits: before.total },
     safeAfter: {
-      remainingCredits: updated.balance.remainingCredits,
-      totalCredits: updated.balance.totalCredits,
+      remainingCredits: after.remaining,
+      totalCredits: after.total,
       delta: input.delta,
     },
   });
 
-  return updated.balance;
+  return {
+    totalCredits: after.total,
+    usedCredits: after.used,
+    remainingCredits: after.remaining,
+  };
 }
 
 export async function manageAdminUserSubscription(

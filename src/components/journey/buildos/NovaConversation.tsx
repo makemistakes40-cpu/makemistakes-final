@@ -16,7 +16,7 @@ function renderInline(text: string): ReactNode[] {
     if (token.startsWith("**")) {
       parts.push(<strong key={match.index} className="font-semibold text-zinc-900">{content}</strong>);
     } else if (token.startsWith("`")) {
-      parts.push(<code key={match.index} className="rounded bg-emerald-50 px-1 py-0.5 font-mono text-[0.92em] text-emerald-800">{content}</code>);
+      parts.push(<code key={match.index} className="rounded bg-teal-50 px-1 py-0.5 font-mono text-[0.92em] text-teal-800">{content}</code>);
     } else {
       parts.push(<em key={match.index} className="italic text-zinc-700">{content}</em>);
     }
@@ -71,7 +71,7 @@ function CodeBlock({ code, language }: { code: string; language: string }) {
         <button
           type="button"
           onClick={() => void copyCode()}
-          className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-[10px] text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline focus-visible:outline-1 focus-visible:outline-emerald-500"
+          className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-[10px] text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline focus-visible:outline-1 focus-visible:outline-teal-500"
           aria-label={copied ? "Code copied" : "Copy code"}
         >
           {copied ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
@@ -153,7 +153,7 @@ export function NovaMessageContent({
       blocks.push(
         <List
           key={`list-${index}`}
-          className={`my-2 space-y-1 pl-5 text-[12px] leading-relaxed text-zinc-700 ${ordered ? "list-decimal" : "list-disc marker:text-emerald-600"}`}
+          className={`my-2 space-y-1 pl-5 text-[12px] leading-relaxed text-zinc-700 ${ordered ? "list-decimal" : "list-disc marker:text-teal-600"}`}
         >
           {items.map((item, itemIndex) => <li key={`${index}-${itemIndex}`} className="pl-0.5">{renderInline(item)}</li>)}
         </List>
@@ -197,9 +197,9 @@ export function NovaImplementationCard({
   expectedOutcome: string;
 }) {
   return (
-    <section className="overflow-hidden rounded-md border border-emerald-900/70 bg-[#0E1510]" aria-label="Implementation overview">
-      <div className="border-b border-emerald-950/80 px-3 py-2">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-300">Implementation overview</p>
+    <section className="overflow-hidden rounded-md border border-teal-900/70 bg-[#0D1020]" aria-label="Implementation overview">
+      <div className="border-b border-teal-950/80 px-3 py-2">
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-teal-300">Implementation overview</p>
         <p className="mt-1 text-[12px] font-medium text-zinc-100">{objective}</p>
       </div>
       <dl className="space-y-2 px-3 py-2.5 text-[11px] leading-relaxed">
@@ -216,7 +216,7 @@ export function NovaImplementationCard({
         <div>
           <dt className="font-semibold text-zinc-300">Files affected</dt>
           <dd className="mt-1 flex flex-wrap gap-1">
-            {files.map((file) => <code key={file} className="rounded bg-black/30 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200">{file}</code>)}
+            {files.map((file) => <code key={file} className="rounded bg-black/30 px-1.5 py-0.5 font-mono text-[10px] text-teal-200">{file}</code>)}
           </dd>
         </div>
         {explanation && (

@@ -34,12 +34,12 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
     billingPeriod: "lifetime",
     accessMonths: 0,
     dailyAllocation: 0,
-    aiCreditsPerMonth: 5600,
+    aiCreditsPerMonth: 16000,
     features: [
+      "Two product problems, the same for every free student",
       "Full access to all 8 Product Journey phases",
-      "5,600 one-time AI credits",
+      "16,000 one-time AI credits",
       "No daily credit limits",
-      "Access to credit top-ups",
       "Standard test concurrency runner",
       "Public Proof-of-Work portfolio generation",
       "GitHub repository export",
@@ -57,14 +57,13 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
     billingPeriod: "30 days",
     accessMonths: 1,
     dailyAllocation: 0,
-    aiCreditsPerMonth: 30000,
+    aiCreditsPerMonth: 45000,
     highlighted: true,
     features: [
       "Everything in Free Community Tier",
-      "30,000 AI credits / month",
+      "45,000 AI credits / month",
       "No daily credit limits",
       "Credits renew each subscription cycle",
-      "Access to credit top-ups",
       "In-depth Socratic Nova AI architectural code reviews",
       "Balanced AI models with code generation and debugging",
       "Verified recruiter showcase & telemetry benchmark",
@@ -89,7 +88,6 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
       "60,000 AI credits / month",
       "No daily credit limits",
       "Fresh monthly allocation across all four months",
-      "Access to credit top-ups",
       "Priority access to reasoning AI models",
       "Complex reasoning & advanced product validation",
       "Direct recruiter introductions & hiring pipeline routing",
@@ -128,7 +126,8 @@ export interface TopUpPackage {
 }
 
 /**
- * Finalized credit top-up packages. Available to ALL account types (Free,
+ * Planned credit top-up packages. There is no purchase flow for these yet, so
+ * do not advertise them until one exists. Intended for ALL account types (Free,
  * Builder, Pro). Purchased credits are stored separately from subscription
  * credits and survive subscription renewals / monthly resets.
  */

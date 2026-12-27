@@ -10,7 +10,7 @@ export default function Hero() {
       {/* Ambient white-canvas glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[36rem] bg-[radial-gradient(ellipse_at_top,rgba(13,148,136,0.12),transparent_62%)]"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[36rem] bg-[radial-gradient(ellipse_at_top,rgba(12,25,157,0.12),transparent_62%)]"
       />
       <div
         aria-hidden="true"

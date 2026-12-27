@@ -4,11 +4,30 @@
   --font-sans: var(--font-sans), system-ui, -apple-system, sans-serif;
   --font-serif: var(--font-serif), Georgia, Cambria, "Times New Roman", Times, serif;
 
-  --color-brand-teal: #0d9488;
-  --color-brand-teal-dark: #0f766e;
+  --color-brand-teal: #0c199d;
+  --color-brand-teal-dark: #09137c;
   --color-brand-cyan: #0284c7;
   --color-bg-canvas: #faf9f5;
   --color-bg-card: #ffffff;
+}
+
+/*
+ * Brand colour. The app's brand classes are written as `teal-*`; this maps that
+ * scale to the logo's blue (700 is the exact logo colour). `emerald-*` still
+ * means success and stays green.
+ */
+@theme {
+  --color-teal-50: #f1f3ff;
+  --color-teal-100: #e2e6ff;
+  --color-teal-200: #c5ccff;
+  --color-teal-300: #a9b3ff;
+  --color-teal-400: #7f8df9;
+  --color-teal-500: #4a5be6;
+  --color-teal-600: #2436c4;
+  --color-teal-700: #0c199d;
+  --color-teal-800: #09137c;
+  --color-teal-900: #080f5e;
+  --color-teal-950: #050a3a;
 }
 
 :root {
@@ -41,14 +60,14 @@ body {
 }
 
 .twist-card-hover:hover {
-  border-color: rgba(13, 148, 136, 0.3);
-  box-shadow: 0 12px 30px -4px rgba(13, 148, 136, 0.12);
+  border-color: rgba(12, 25, 157, 0.3);
+  box-shadow: 0 12px 30px -4px rgba(12, 25, 157, 0.12);
   transform: translateY(-2px);
 }
 
-/* Custom Hero Canvas Backdrop (Matches the teal watercolor container in the Twist reference image) */
+/* Custom Hero Canvas Backdrop */
 .hero-canvas-bg {
-  background: linear-gradient(135deg, #14b8a6 0%, #0d9488 40%, #0284c7 100%);
+  background: linear-gradient(135deg, #4a5be6 0%, #0c199d 60%, #050a3a 100%);
 }
 
 /* Custom Scrollbar */
@@ -77,6 +96,10 @@ html.dark {
   background-color: #0f172a !important;
   color: #f8fafc !important;
   color-scheme: dark;
+  /* The logo blue is too dark to read on slate, so use mid-tones in dark mode. */
+  --color-teal-600: #6272f0;
+  --color-teal-700: #6272f0;
+  --color-teal-800: #5565ec;
 }
 
 html.dark body {
@@ -128,6 +151,17 @@ html.dark textarea {
   background-color: #0f172a !important;
   color: #f8fafc !important;
   border-color: #334155 !important;
+}
+
+/* The logo is black and blue, so give it a white plate on dark surfaces. */
+html.dark img[src^="/assets/makemistakes-"] {
+  background-color: #fff;
+  box-shadow: 0 0 0 4px #fff;
+  border-radius: 2px;
+}
+
+html.dark .brand-blue {
+  color: #aab4ff;
 }
 
 html.dark aside,

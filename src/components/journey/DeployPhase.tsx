@@ -297,7 +297,7 @@ export default function DeployPhase({
 
         {/* Right 3D Rocket / GitHub Illustration */}
         <div className="lg:col-span-4 flex items-center justify-end relative">
-          <div className="absolute inset-0 bg-gradient-to-tr from-teal-100/60 via-amber-100/40 to-emerald-100/50 rounded-full blur-3xl -z-10 transform scale-125" />
+          <div className="absolute inset-0 bg-gradient-to-tr from-teal-100/60 via-amber-100/40 to-teal-100/50 rounded-full blur-3xl -z-10 transform scale-125" />
 
           <div className="relative w-full max-w-xs aspect-square flex items-center justify-center">
             {/* Rocket Container */}
