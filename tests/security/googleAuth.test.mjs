@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { installMemoryMongo } from "../nova/routeFixtures/memoryMongo.mjs";
 
 process.env.JWT_ACCESS_SECRET =
   process.env.JWT_ACCESS_SECRET || "google-oauth-test-secret-0123456789abcdef";
@@ -103,6 +104,7 @@ test("GET /api/auth/google/callback verifies state, checks email_verified, auto-
   process.env.GOOGLE_CLIENT_ID = "test-google-client-id";
   process.env.GOOGLE_CLIENT_SECRET = "test-google-client-secret";
 
+  const db = installMemoryMongo();
   let createdEmail = null;
   globalThis.__novaPrismaMock = {
     user: {
@@ -207,6 +209,20 @@ test("GET /api/auth/google/callback verifies state, checks email_verified, auto-
       new Request("https://makemistakes.in/api/auth/session")
     );
     assert.equal(unauthSessionRes.status, 401);
+
+    // 4. A suspended account can't come back in through Google
+    await db
+      .collection("session_blocks")
+      .insertOne({ _id: "user:google-user-1", suspended: true });
+    const oauthState3 = createGoogleOAuthState("/auth/student/login");
+    const suspendedRes = await googleCallback(
+      new Request(
+        `https://makemistakes.in/api/auth/google/callback?code=code3&state=${encodeURIComponent(oauthState3.state)}`,
+        { headers: { cookie: `${GOOGLE_OAUTH_COOKIE_NAME}=${oauthState3.cookieToken}` } }
+      )
+    );
+    assert.match(suspendedRes.headers.get("location") || "", /googleError=suspended/);
+    assert.equal(extractSetCookieValue(suspendedRes.headers, SESSION_COOKIE_NAME) || "", "");
   } finally {
     globalThis.fetch = prevFetch;
     globalThis.__novaPrismaMock = prevPrisma;

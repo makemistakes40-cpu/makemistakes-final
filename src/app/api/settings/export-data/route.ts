@@ -93,10 +93,9 @@ export async function GET(req: Request) {
     return applyNoStoreHeaders(res);
   } catch (err: unknown) {
     console.error("Error in GET /api/settings/export-data:", err);
-    const message = err instanceof Error ? err.message : "Failed to export personal data";
     return applyNoStoreHeaders(
       NextResponse.json(
-        { error: message },
+        { error: "Your data could not be exported. Please try again." },
         { status: 500 }
       )
     );

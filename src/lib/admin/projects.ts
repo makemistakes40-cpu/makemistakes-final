@@ -1,4 +1,5 @@
 import type { Db } from "mongodb";
+import { webLink } from "@/lib/portfolio";
 import { countDone, ROLE_WORK } from "@/lib/roles/work";
 import { escapeRegex } from "./queryHelpers";
 import type { PaginationParams } from "./types";
@@ -72,7 +73,7 @@ export async function listAdminProjects(
     items: journeys.map((j) => {
       const deploy = (j.phases as { deploy?: Record<string, unknown> } | undefined)?.deploy || {};
       const comp = compSet.get(`${j.userId}::${j.problemId}`);
-      const liveUrl = typeof deploy.liveUrl === "string" && deploy.liveUrl.trim() ? deploy.liveUrl.trim() : null;
+      const liveUrl = webLink(deploy.liveUrl);
 
       return {
         userId: String(j.userId || ""),

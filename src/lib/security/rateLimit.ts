@@ -69,6 +69,19 @@ export async function clearAttempts(limits: Limit[], now = Date.now()): Promise<
   await collection.deleteMany({ _id: { $in: limits.map((limit) => counterId(limit, now)) } });
 }
 
+/**
+ * Limits one visitor. A college or office often shares one address, so `max`
+ * should leave room for a whole class.
+ */
+export function visitorLimit(name: string, req: Request, max: number, windowMs: number): Limit {
+  return { key: [name, clientIp(req)], max, windowMs };
+}
+
+/** Emails with a code, counted together for sign-up, login and password reset. */
+export function codeEmailLimit(req: Request): Limit {
+  return visitorLimit("code-email", req, 60, 60 * 60 * 1000);
+}
+
 /** The visitor's address as reported by the host (Vercel sets both headers itself). */
 export function clientIp(req: Request): string {
   return (

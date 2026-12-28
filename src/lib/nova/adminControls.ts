@@ -23,27 +23,6 @@ export interface UpdatePricingConfigInput {
   updatedBy: string;
 }
 
-export function isUserAdmin(session: { userId?: string; email?: string; role?: string } | null | undefined): boolean {
-  if (!session || !session.userId) return false;
-
-  // 1. Check explicit session role
-  if (typeof session.role === "string" && session.role.trim().toLowerCase() === "admin") {
-    return true;
-  }
-
-  // 2. Check admin emails whitelist
-  const adminEmails = (process.env.ADMIN_EMAILS || process.env.ADMIN_EMAIL || "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-
-  if (session.email && adminEmails.includes(session.email.trim().toLowerCase())) {
-    return true;
-  }
-
-  return false;
-}
-
 export function validatePricingConfigInput(input: UpdatePricingConfigInput): void {
   if (input.creditValueInr !== undefined) {
     if (typeof input.creditValueInr !== "number" || !Number.isFinite(input.creditValueInr) || input.creditValueInr <= 0 || input.creditValueInr > 100) {

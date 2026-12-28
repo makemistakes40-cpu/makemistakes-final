@@ -4,11 +4,9 @@ import { installMemoryMongo } from "../nova/routeFixtures/memoryMongo.mjs";
 
 beforeEach(() => installMemoryMongo());
 
-const originalJwt = process.env.JWT_ACCESS_SECRET;
 process.env.JWT_ACCESS_SECRET = "auth-intent-regression-test-secret-0123456789";
 
 const { POST: verifyOtpPost } = await import("../../src/app/api/auth/verify-otp/route.ts");
-const { POST: verifyCodePost } = await import("../../src/app/api/auth/verify-code/route.ts");
 const { POST: loginPost } = await import("../../src/app/api/auth/login/route.ts");
 const { POST: signupPost } = await import("../../src/app/api/auth/signup/route.ts");
 const bcrypt = (await import("bcryptjs")).default;
@@ -136,79 +134,6 @@ test("verify-otp: signup intent still creates account", async () => {
   assert.equal(calls.create, 1, "signup intent must create the account");
 });
 
-// ---- verify-code (legacy code-based path) ----
-
-test("verify-code: existing user + correct code + intent=login succeeds", async () => {
-  const calls = installPrismaMock({ id: "u1", email: EXISTING_EMAIL, role: "student" });
-  globalThis.__authOtpVerify = validOtp();
-  const res = await verifyCodePost(
-    makeReq({ email: EXISTING_EMAIL, code: "111111", intent: "login" })
-  );
-  assert.equal(res.status, 200);
-  const body = await res.json();
-  assert.equal(body.success, true);
-  assert.equal(body.verified, true);
-  assert.equal(calls.create, 0);
-});
-
-test("verify-code: unregistered email + valid code + intent=login rejected, no account created", async () => {
-  const calls = installPrismaMock(null);
-  globalThis.__authOtpVerify = validOtp();
-  const res = await verifyCodePost(
-    makeReq({ email: UNREGISTERED_EMAIL, code: "111111", intent: "login" })
-  );
-  assert.equal(res.status, 404);
-  const body = await res.json();
-  assert.equal(body.success, false);
-  assert.match(body.message, /No account found with this email/);
-  assert.equal(calls.create, 0);
-});
-
-test("verify-code: missing intent rejected", async () => {
-  installPrismaMock(null);
-  globalThis.__authOtpVerify = validOtp();
-  const res = await verifyCodePost(makeReq({ email: UNREGISTERED_EMAIL, code: "111111" }));
-  assert.equal(res.status, 400);
-  const body = await res.json();
-  assert.equal(body.success, false);
-  assert.match(body.message, /Invalid verification intent/);
-});
-
-test("verify-code: invalid intent rejected", async () => {
-  installPrismaMock(null);
-  globalThis.__authOtpVerify = validOtp();
-  const res = await verifyCodePost(
-    makeReq({ email: UNREGISTERED_EMAIL, code: "111111", intent: "bogus" })
-  );
-  assert.equal(res.status, 400);
-  const body = await res.json();
-  assert.equal(body.success, false);
-  assert.match(body.message, /Invalid verification intent/);
-});
-
-test("verify-code: existing user + incorrect code rejected", async () => {
-  const calls = installPrismaMock({ id: "u1", email: EXISTING_EMAIL, role: "student" });
-  globalThis.__authOtpVerify = { success: false, verified: false };
-  const res = await verifyCodePost(
-    makeReq({ email: EXISTING_EMAIL, code: "000000", intent: "login" })
-  );
-  assert.equal(res.status, 400);
-  assert.equal(calls.create, 0);
-});
-
-test("verify-code: signup intent still creates account", async () => {
-  const calls = installPrismaMock(null);
-  globalThis.__authOtpVerify = validOtp();
-  const res = await verifyCodePost(
-    makeReq({ email: UNREGISTERED_EMAIL, code: "111111", intent: "signup" })
-  );
-  assert.equal(res.status, 200);
-  const body = await res.json();
-  assert.equal(body.success, true);
-  assert.equal(body.verified, true);
-  assert.equal(calls.create, 1);
-});
-
 test("login: valid email and password signs in directly without OTP", async () => {
   const passwordHash = await bcrypt.hash("StrongPass123!", 4);
   installPrismaMock({
@@ -224,7 +149,8 @@ test("login: valid email and password signs in directly without OTP", async () =
   assert.equal(body.success, true);
   assert.equal(body.authenticated, true);
   assert.equal(body.user.email, EXISTING_EMAIL);
-  assert.ok(body.token);
+  assert.equal("token" in body, false, "the login is only in the private cookie");
+  assert.match(res.headers.get("set-cookie"), /signed-token%3Au-login-1.*HttpOnly/i);
 });
 
 test("login: incorrect password or unknown email is rejected", async () => {
@@ -285,6 +211,7 @@ test("signup: initializes pending verification with hashed password and rejects 
     })
   );
   assert.equal(res.status, 200);
+  assert.match(res.headers.get("set-cookie"), /makemistakes_signup=.*HttpOnly/i);
   const body = await res.json();
   assert.equal(body.success, true);
   assert.equal(savedVerification.email, "newbuilder@example.test");
@@ -309,5 +236,3 @@ test("signup: initializes pending verification with hashed password and rejects 
   );
   assert.equal(dupRes.status, 409);
 });
-
-process.env.JWT_ACCESS_SECRET = originalJwt;

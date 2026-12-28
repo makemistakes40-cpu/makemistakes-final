@@ -14,7 +14,6 @@ import {
   CashfreeClient,
   isCashfreeConfigured,
   getCashfreeEnv,
-  CASHFREE_API_BASE,
   verifyCashfreeWebhookSignature,
   cashfreeSuccessMatchesOrder,
   normalizeCashfreeEventType,
@@ -142,11 +141,6 @@ export class PaymentService {
 
     if (useCashfree) {
       const cf = new CashfreeClient(process.env);
-      console.warn(
-        `[Cashfree-DIAG] createOrder env=${getCashfreeEnv(process.env)} ` +
-          `baseUrl=${CASHFREE_API_BASE[getCashfreeEnv(process.env)]} ` +
-          `orderId=${orderId}`
-      );
       const cfOrder = await cf.createOrder({
         orderId,
         amount,
@@ -231,14 +225,8 @@ export class PaymentService {
     });
 
     if (!order) {
-      console.warn(`[Cashfree-DIAG] order ${orderId} NOT FOUND`);
       throw new Error("ORDER_NOT_FOUND: Payment order does not exist.");
     }
-    console.warn(
-      `[Cashfree-DIAG] order ${orderId} found; amountPaise=${order.amount} ` +
-        `currency=${order.currency} gateway=${order.gateway} ` +
-        `gatewayOrderId=${order.gatewayOrderId} status=${order.status}`
-    );
 
     // STRICT USER ISOLATION: Order must belong to authenticated account ID
     if (order.userId !== session.userId) {
@@ -297,32 +285,16 @@ export class PaymentService {
         throw new Error("PAYMENT_UNAVAILABLE: Cashfree is not configured.");
       }
       const cf = new CashfreeClient(process.env);
-      console.warn(
-        `[Cashfree-DIAG] verify env=${getCashfreeEnv(process.env)} ` +
-          `baseUrl=${CASHFREE_API_BASE[getCashfreeEnv(process.env)]} ` +
-          `orderId=${order.orderId} gatewayOrderId=${order.gatewayOrderId}`
-      );
       const payments = await cf.getOrderPayments(order.gatewayOrderId || "");
-      // TEMP DIAGNOSTIC: report which sub-condition fails per payment (no PII).
-      for (const p of payments) {
-        const statusOk = p.payment_status === "SUCCESS";
-        const amountOk =
-          typeof p.payment_amount === "number" &&
-          Number.isFinite(p.payment_amount) &&
-          p.payment_amount >= 0 &&
-          Math.round(p.payment_amount * 100) === order.amount;
-        const currencyOk = p.payment_currency === order.currency;
-        console.warn(
-          `[Cashfree-DIAG] order ${order.orderId} check status=${statusOk} ` +
-            `(got "${p.payment_status}", want "SUCCESS") amount=${amountOk} ` +
-            `(got ${p.payment_amount}, wantPaise ${order.amount}) currency=${currencyOk} ` +
-            `(got "${p.payment_currency}", want "${order.currency}")`
-        );
-      }
       const captured = payments.find(
         (p) => p.payment_status === "SUCCESS" && cashfreeSuccessMatchesOrder(p, order)
       );
       if (!captured) {
+        const seen = payments.map((p) => `${p.payment_status} ${p.payment_amount} ${p.payment_currency}`);
+        console.warn(
+          `[Cashfree] Order ${order.orderId} has no matching payment ` +
+            `(want ${order.amount / 100} ${order.currency}, got: ${seen.join(", ") || "none"})`
+        );
         throw new Error("PAYMENT_UNVERIFIED: Cashfree has not captured a matching payment.");
       }
       return this.activateVerifiedOrder(order, captured.cf_payment_id, gatewaySignature);

@@ -18,6 +18,11 @@ const DEFAULT_PREFERENCES = {
   },
 };
 
+/** A short setting, or the default when it is missing or isn't one. */
+function readSetting(value: unknown, fallback: string): string {
+  return typeof value === "string" && value.trim() && value.length <= 60 ? value.trim() : fallback;
+}
+
 export async function GET(req: Request) {
   try {
     if (!process.env.DATABASE_URL) {
@@ -78,10 +83,9 @@ export async function GET(req: Request) {
     );
   } catch (err: unknown) {
     console.error("Error in GET /api/settings/preferences:", err);
-    const message = err instanceof Error ? err.message : "Failed to load preferences";
     return applyNoStoreHeaders(
       NextResponse.json(
-        { error: message },
+        { error: "Your settings could not be loaded. Please try again." },
         { status: 500 }
       )
     );
@@ -131,10 +135,10 @@ export async function POST(req: Request) {
 
     const updatedPreferences = {
       userId: primaryUserId,
-      defaultDashboard: preferences.defaultDashboard || "/dashboard",
-      language: preferences.language || "English",
-      dateFormat: preferences.dateFormat || "MMM DD, YYYY",
-      theme: preferences.theme || "light",
+      defaultDashboard: readSetting(preferences.defaultDashboard, "/dashboard"),
+      language: readSetting(preferences.language, "English"),
+      dateFormat: readSetting(preferences.dateFormat, "MMM DD, YYYY"),
+      theme: readSetting(preferences.theme, "light"),
       compactMode: typeof preferences.compactMode === "boolean" ? preferences.compactMode : false,
       notifications: {
         journeyUpdates: typeof preferences.notifications?.journeyUpdates === "boolean" ? preferences.notifications.journeyUpdates : true,
@@ -193,10 +197,9 @@ export async function POST(req: Request) {
     );
   } catch (err: unknown) {
     console.error("Error in POST /api/settings/preferences:", err);
-    const message = err instanceof Error ? err.message : "Failed to save preferences";
     return applyNoStoreHeaders(
       NextResponse.json(
-        { error: message },
+        { error: "Your settings could not be saved. Please try again." },
         { status: 500 }
       )
     );

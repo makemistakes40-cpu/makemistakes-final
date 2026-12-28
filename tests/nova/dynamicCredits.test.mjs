@@ -25,7 +25,6 @@ import {
   routeModelForTier,
 } from "../../src/lib/nova/modelRouter.ts";
 import {
-  isUserAdmin,
   updatePricingConfig,
   validatePricingConfigInput,
 } from "../../src/lib/nova/adminControls.ts";
@@ -934,16 +933,9 @@ test("P0-6: Free-tier routing strictly blocks OpenAI, OpenRouter and enforces 10
 });
 
 // -------------------------------------------------------------
-// P0 Test 7: Non-admin rejected and input validation blocks invalid pricing
+// P0 Test 7: Input validation blocks invalid pricing
 // -------------------------------------------------------------
-test("P0-7: Non-admin authorization is rejected and admin validation catches zero/negative values", async () => {
-  // 1. Role verification
-  assert.equal(isUserAdmin(null), false);
-  assert.equal(isUserAdmin({ userId: "u1", email: "student@test.com", role: "student" }), false);
-  assert.equal(isUserAdmin({ userId: "u2", email: "user@test.com" }), false);
-  assert.equal(isUserAdmin({ userId: "admin-1", email: "admin@test.com", role: "admin" }), true);
-
-  // 2. Input validation
+test("P0-7: Admin validation catches zero/negative values", async () => {
   assert.throws(
     () => validatePricingConfigInput({ creditValueInr: 0, updatedBy: "admin" }),
     /creditValueInr must be a positive number/

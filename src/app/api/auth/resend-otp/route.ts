@@ -2,11 +2,11 @@ import { NextResponse } from "next/server";
 import { OTPService } from "@backend/services/otp.service";
 import { applyNoStoreHeaders } from "@/lib/cacheHeaders";
 import { otpSuccessPayload, publicOtpError } from "@/lib/security/otpSecurity";
-import { resolveAppBaseUrl } from "@/lib/security/appBaseUrl";
+import { codeEmailLimit, takeAttempt } from "@/lib/security/rateLimit";
 
 export async function POST(req: Request) {
   try {
-    const { email, redirectTo } = await req.json();
+    const { email } = await req.json();
 
     if (typeof email !== "string" || !email.trim()) {
       return applyNoStoreHeaders(
@@ -17,7 +17,11 @@ export async function POST(req: Request) {
       );
     }
 
-    const result = await OTPService.resendOTP(email, redirectTo, "signup", resolveAppBaseUrl(req));
+    if (!(await takeAttempt([codeEmailLimit(req)]))) {
+      throw new Error("OTP_RATE_LIMIT: Too many codes requested from this network.");
+    }
+
+    const result = await OTPService.resendOTP(email);
 
     return applyNoStoreHeaders(
       NextResponse.json(

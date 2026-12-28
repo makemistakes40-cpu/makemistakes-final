@@ -13,7 +13,6 @@ export async function POST(
 
   try {
     const rl = await enforceAdminRateLimit(
-      guard.db,
       `mut:status:${guard.admin.email}`,
       20,
       60 * 1000

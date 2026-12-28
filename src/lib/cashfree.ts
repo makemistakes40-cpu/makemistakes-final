@@ -187,11 +187,8 @@ export class CashfreeClient {
       dispatcher: cashfreeAgent,
       signal: AbortSignal.timeout(10_000),
     } as CashfreeRequestInit);
-    // TEMP DIAGNOSTIC: HTTP status + sanitized payment summary (no secrets/PII).
     if (!res.ok) {
-      console.warn(
-        `[Cashfree-DIAG] getOrderPayments HTTP ${res.status} for order ${orderId}`
-      );
+      console.error(`[Cashfree] Could not read the payments of order ${orderId}: HTTP ${res.status}`);
       throw new Error("PAYMENT_UNVERIFIED: Cashfree could not confirm the payment.");
     }
     const data = await res.json();
@@ -216,28 +213,11 @@ export class CashfreeClient {
       const wrapped = record.payments ?? record.data;
       if (Array.isArray(wrapped)) payments = wrapped as PaymentRecord[];
     }
-    if (payments.length === 0 && data && typeof data === "object" && !Array.isArray(data)) {
-      console.warn(
-        `[Cashfree-DIAG] getOrderPayments HTTP ${res.status} non-array ` +
-          `topLevelKeys=${Object.keys(data).join(",")}`
-      );
-    }
-    for (const p of payments) {
-      console.warn(
-        `[Cashfree-DIAG] order ${orderId} payment cf_id=${p?.cf_payment_id ?? ""} ` +
-          `status=${p?.payment_status ?? ""} amount=${p?.payment_amount ?? ""} ` +
-          `currency=${p?.payment_currency ?? ""}`
-      );
-    }
-    console.warn(
-      `[Cashfree-DIAG] getOrderPayments HTTP ${res.status} OK; ${payments.length} payment(s)`
-    );
     return payments;
   }
 
   /**
-   * TEMP DIAGNOSTIC (read-only): fetch an order's high-level status via
-   * GET /orders/{order_id}. Logs only sanitized fields (no secrets/PII).
+   * Read-only: an order's high-level status via GET /orders/{order_id}.
    */
   async getOrder(
     orderId: string
@@ -252,7 +232,6 @@ export class CashfreeClient {
       headers: this.headers(),
       dispatcher: cashfreeAgent,
     } as CashfreeRequestInit);
-    console.warn(`[Cashfree-DIAG] getOrder HTTP ${res.status} for order ${orderId}`);
     if (!res.ok) {
       throw new Error("PAYMENT_UNAVAILABLE: Cashfree order fetch failed.");
     }
@@ -266,8 +245,8 @@ export class CashfreeClient {
   }
 
   /**
-   * TEMP DIAGNOSTIC (read-only): fetch a single payment record for an order via
-   * GET /orders/{order_id}/payments/{cf_payment_id}. Logs only sanitized fields.
+   * Read-only: one payment of an order via
+   * GET /orders/{order_id}/payments/{cf_payment_id}.
    */
   async getSinglePayment(
     orderId: string,
@@ -284,9 +263,6 @@ export class CashfreeClient {
       headers: this.headers(),
       dispatcher: cashfreeAgent,
     } as CashfreeRequestInit);
-    console.warn(
-      `[Cashfree-DIAG] getSinglePayment HTTP ${res.status} for order ${orderId} payment ${cfPaymentId}`
-    );
     if (!res.ok) {
       throw new Error("PAYMENT_UNAVAILABLE: Cashfree payment fetch failed.");
     }

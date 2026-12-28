@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import type { Db } from "mongodb";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/mongodb";
+import { takeAttempt } from "@/lib/security/rateLimit";
+import { isSessionEnded } from "@/lib/security/sessionControl";
 import { getSessionSecret } from "@/lib/security/sessionSecret";
 import { writeAdminAuditLog } from "./auditLog";
 import { hasAdminPermission, isAdminRoleEnabled } from "./rbac";
@@ -16,10 +18,20 @@ export const ADMIN_SESSION_COOKIE = "makemistakes_admin_session";
 export const ADMIN_SESSION_TTL_SECONDS = 4 * 60 * 60; // 4 hours strict admin session
 export const ADMIN_ACCOUNTS_COLLECTION = "admin_accounts";
 export const ADMIN_OTP_COLLECTION = "admin_otp_challenges";
-export const ADMIN_RATE_LIMIT_COLLECTION = "admin_rate_limits";
+
+interface AdminOtpDoc {
+  _id: string; // the admin's email
+  otpHash: string;
+  expiresAt: Date;
+  attempts: number;
+  consumed: boolean;
+  lastSentAt: Date;
+}
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
+/** One answer for every failed try, so it doesn't reveal which emails belong to admins. */
+const EXPIRED_CODE_MESSAGE = "Verification code expired or invalid. Request a new code.";
 const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
 
 function base64UrlEncode(input: string): string {
@@ -70,6 +82,7 @@ export function signAdminSessionToken(payload: {
     purpose: "admin_portal_v1",
     iat: now,
     exp: now + ADMIN_SESSION_TTL_SECONDS,
+    jti: crypto.randomUUID(),
   };
 
   const encodedHeader = base64UrlEncode(JSON.stringify({ alg: "HS256", typ: "JWT" }));
@@ -171,47 +184,23 @@ export function clearAdminSessionCookie(res: NextResponse): NextResponse {
   return res;
 }
 
+/** Counted in one database step, so many requests at the same moment can't slip past. */
 export async function enforceAdminRateLimit(
-  db: Db,
   bucketKey: string,
   maxRequests: number,
   windowMs: number
 ): Promise<{ allowed: boolean; retryAfterSec: number }> {
-  const now = new Date();
-  const windowResetAt = new Date(now.getTime() + windowMs);
-  const col = db.collection(ADMIN_RATE_LIMIT_COLLECTION);
+  const now = Date.now();
+  const allowed = await takeAttempt([{ key: ["admin", bucketKey], max: maxRequests, windowMs }], now);
+  return { allowed, retryAfterSec: allowed ? 0 : Math.ceil((windowMs - (now % windowMs)) / 1000) };
+}
 
-  const existing = await col.findOne({ key: bucketKey });
-  if (!existing || !(existing.resetAt instanceof Date) || existing.resetAt <= now) {
-    await col.updateOne(
-      { key: bucketKey },
-      {
-        $set: {
-          key: bucketKey,
-          count: 1,
-          resetAt: windowResetAt,
-          updatedAt: now,
-        },
-      },
-      { upsert: true }
-    );
-    return { allowed: true, retryAfterSec: 0 };
-  }
-
-  const currentCount = typeof existing.count === "number" ? existing.count : 0;
-  if (currentCount >= maxRequests) {
-    const retryAfterSec = Math.max(
-      1,
-      Math.ceil((existing.resetAt.getTime() - now.getTime()) / 1000)
-    );
-    return { allowed: false, retryAfterSec };
-  }
-
-  await col.updateOne(
-    { key: bucketKey },
-    { $inc: { count: 1 }, $set: { updatedAt: now } }
-  );
-  return { allowed: true, retryAfterSec: 0 };
+/** The admin behind a cookie token, unless that login was ended by signing out. */
+async function readAdminSession(token: string | null | undefined): Promise<AdminSessionPayload | null> {
+  const session = token ? verifyAdminSessionToken(token) : null;
+  if (!token || !session) return null;
+  const ended = await isSessionEnded(token, { userId: `admin:${session.email}`, iat: session.iat });
+  return ended ? null : session;
 }
 
 /**
@@ -282,7 +271,7 @@ export async function issueAdminOtpChallenge(
     return { ok: false, status: 400, error: "Valid admin email is required." };
   }
 
-  const rl = await enforceAdminRateLimit(db, `otp_send:${email}`, 6, 15 * 60 * 1000);
+  const rl = await enforceAdminRateLimit(`otp_send:${email}`, 6, 15 * 60 * 1000);
   if (!rl.allowed) {
     await writeAdminAuditLog(db, {
       actorEmail: email,
@@ -315,34 +304,36 @@ export async function issueAdminOtpChallenge(
   }
 
   const now = new Date();
-  const otpCol = db.collection(ADMIN_OTP_COLLECTION);
-  const existing = await otpCol.findOne({ email });
-  if (
-    existing?.lastSentAt instanceof Date &&
-    now.getTime() - existing.lastSentAt.getTime() < OTP_RESEND_COOLDOWN_MS
-  ) {
+  const otp = crypto.randomInt(100000, 1000000).toString();
+  try {
+    // One record per admin. Two requests at the same moment send only one code:
+    // the loser matches nothing and its insert hits the existing record.
+    await db.collection<AdminOtpDoc>(ADMIN_OTP_COLLECTION).updateOne(
+      { _id: email, lastSentAt: { $lte: new Date(now.getTime() - OTP_RESEND_COOLDOWN_MS) } },
+      {
+        $set: {
+          otpHash: hashOtp(email, otp),
+          expiresAt: new Date(now.getTime() + OTP_TTL_MS),
+          attempts: 0,
+          consumed: false,
+          lastSentAt: now,
+        },
+      },
+      { upsert: true }
+    );
+  } catch (error) {
+    if ((error as { code?: unknown })?.code !== 11000) throw error;
     return { ok: false, status: 429, error: "Please wait 60 seconds before requesting another code." };
   }
 
-  const otp = crypto.randomInt(100000, 1000000).toString();
-  await otpCol.updateOne(
-    { email },
-    {
-      $set: {
-        email,
-        otpHash: hashOtp(email, otp),
-        expiresAt: new Date(now.getTime() + OTP_TTL_MS),
-        attempts: 0,
-        consumed: false,
-        lastSentAt: now,
-        updatedAt: now,
-      },
-      $setOnInsert: { createdAt: now },
-    },
-    { upsert: true }
-  );
-
   return { ok: true, otp, email, role: account.role };
+}
+
+/** Nothing was delivered, so cancel the code and allow another try right away. */
+export async function cancelAdminOtpChallenge(db: Db, email: string): Promise<void> {
+  await db
+    .collection<AdminOtpDoc>(ADMIN_OTP_COLLECTION)
+    .updateOne({ _id: email }, { $set: { consumed: true, lastSentAt: new Date(0) } });
 }
 
 export async function verifyAdminOtpChallenge(
@@ -360,7 +351,7 @@ export async function verifyAdminOtpChallenge(
     return { ok: false, status: 400, error: "Email and 6-digit verification code are required." };
   }
 
-  const rl = await enforceAdminRateLimit(db, `otp_verify:${email}`, 12, 15 * 60 * 1000);
+  const rl = await enforceAdminRateLimit(`otp_verify:${email}`, 12, 15 * 60 * 1000);
   if (!rl.allowed) {
     return {
       ok: false,
@@ -380,19 +371,20 @@ export async function verifyAdminOtpChallenge(
       result: "DENIED",
       reason: "Unauthorized email attempted admin OTP verification",
     });
-    return { ok: false, status: 403, error: "Access denied." };
+    return { ok: false, status: 401, error: EXPIRED_CODE_MESSAGE };
   }
 
-  const otpCol = db.collection(ADMIN_OTP_COLLECTION);
-  const challenge = await otpCol.findOne({ email });
+  const otpCol = db.collection<AdminOtpDoc>(ADMIN_OTP_COLLECTION);
   const now = new Date();
+  const usable = { _id: email, consumed: false, expiresAt: { $gt: now } };
+  // Counting the try before checking keeps parallel guesses within the limit.
+  const challenge = await otpCol.findOneAndUpdate(
+    { ...usable, attempts: { $lt: OTP_MAX_ATTEMPTS } },
+    { $inc: { attempts: 1 } },
+    { returnDocument: "after" }
+  );
 
-  if (
-    !challenge ||
-    challenge.consumed === true ||
-    !(challenge.expiresAt instanceof Date) ||
-    challenge.expiresAt <= now
-  ) {
+  if (!challenge && !(await otpCol.findOne(usable))) {
     await writeAdminAuditLog(db, {
       actorEmail: email,
       actorRole: account.role,
@@ -402,11 +394,10 @@ export async function verifyAdminOtpChallenge(
       result: "FAILED",
       reason: "Expired or missing admin OTP challenge",
     });
-    return { ok: false, status: 401, error: "Verification code expired or invalid. Request a new code." };
+    return { ok: false, status: 401, error: EXPIRED_CODE_MESSAGE };
   }
 
-  const attempts = typeof challenge.attempts === "number" ? challenge.attempts : 0;
-  if (attempts >= OTP_MAX_ATTEMPTS) {
+  if (!challenge) {
     await writeAdminAuditLog(db, {
       actorEmail: email,
       actorRole: account.role,
@@ -416,17 +407,16 @@ export async function verifyAdminOtpChallenge(
       result: "DENIED",
       reason: "Admin OTP challenge locked after 5 failed attempts",
     });
-    return { ok: false, status: 429, error: "Verification code locked. Request a new code." };
+    return { ok: false, status: 401, error: EXPIRED_CODE_MESSAGE };
   }
 
   const candidateHash = hashOtp(email, otp);
-  const storedHash = String(challenge.otpHash || "");
+  const storedHash = challenge.otpHash;
   const isMatch =
     candidateHash.length === storedHash.length &&
     crypto.timingSafeEqual(Buffer.from(candidateHash), Buffer.from(storedHash));
 
   if (!isMatch) {
-    await otpCol.updateOne({ email }, { $inc: { attempts: 1 }, $set: { updatedAt: now } });
     await writeAdminAuditLog(db, {
       actorEmail: email,
       actorRole: account.role,
@@ -436,16 +426,16 @@ export async function verifyAdminOtpChallenge(
       result: "FAILED",
       reason: "Invalid admin OTP code submitted",
     });
-    return { ok: false, status: 401, error: "Invalid verification code." };
+    return { ok: false, status: 401, error: EXPIRED_CODE_MESSAGE };
   }
 
   // Atomic one-time consumption
   const consumed = await otpCol.findOneAndUpdate(
-    { email, consumed: { $ne: true }, otpHash: storedHash },
-    { $set: { consumed: true, consumedAt: now, updatedAt: now } }
+    { _id: email, consumed: false, otpHash: storedHash },
+    { $set: { consumed: true } }
   );
   if (!consumed) {
-    return { ok: false, status: 401, error: "Verification code was already used." };
+    return { ok: false, status: 401, error: EXPIRED_CODE_MESSAGE };
   }
 
   await db.collection(ADMIN_ACCOUNTS_COLLECTION).updateOne(
@@ -487,8 +477,7 @@ export async function requireAdminAccess(
   permission?: AdminPermission,
   options?: { auditDenied?: boolean; targetType?: string; targetId?: string }
 ): Promise<AdminGuardResult> {
-  const token = extractAdminCookieToken(req);
-  const session = token ? verifyAdminSessionToken(token) : null;
+  const session = await readAdminSession(extractAdminCookieToken(req));
 
   if (!session) {
     return {
@@ -561,7 +550,7 @@ export async function authenticateAdminCookieToken(
   requiredPermission?: AdminPermission,
   env: NodeJS.ProcessEnv = process.env
 ): Promise<AdminCookieAuthResult> {
-  const session = token ? verifyAdminSessionToken(token) : null;
+  const session = await readAdminSession(token);
   if (!session) {
     return { ok: false, reason: "unauthenticated" };
   }

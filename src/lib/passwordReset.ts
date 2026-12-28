@@ -4,6 +4,8 @@ import type { Collection, Db } from "mongodb";
 import { prisma } from "@backend/lib/prisma";
 import { EmailService } from "@backend/services/email.service";
 import { getDb } from "@/lib/mongodb";
+import { normalizeEmail } from "@/lib/security/email";
+import { endAllSessions } from "@/lib/security/sessionControl";
 
 /**
  * Password reset by emailed code.
@@ -50,11 +52,6 @@ async function resets(): Promise<Collection<PasswordResetDoc>> {
     });
   await indexReady;
   return collection;
-}
-
-function normalizeEmail(value: unknown): string {
-  const email = typeof value === "string" ? value.trim().toLowerCase() : "";
-  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : "";
 }
 
 function isDuplicateKey(error: unknown): boolean {
@@ -162,7 +159,9 @@ export async function resetPassword(input: {
   const user = await prisma.user.update({
     where: { email },
     data: { passwordHash },
-    select: { role: true },
+    select: { id: true, role: true },
   });
+  // Whoever knew the old password is signed out everywhere.
+  await endAllSessions(user.id);
   return { status: "ok", role: user.role === "recruiter" ? "recruiter" : "student" };
 }

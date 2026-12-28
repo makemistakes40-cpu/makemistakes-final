@@ -14,6 +14,7 @@ import {
   GOOGLE_OAUTH_COOKIE_NAME,
   verifyGoogleOAuthState,
 } from "@/lib/security/googleOAuth";
+import { isSuspended } from "@/lib/security/sessionControl";
 
 export const runtime = "nodejs";
 
@@ -128,6 +129,9 @@ export async function GET(req: Request) {
 
     // 3. Resolve existing user or auto-create a student account cleanly
     const user = await resolveOrCreateUser(email);
+    if (await isSuspended(user.id)) {
+      return redirectWithGoogleError(appBaseUrl, verifiedState.originPath, "suspended");
+    }
     // The Google button says that continuing accepts the terms.
     await recordTermsAcceptance(user.email, "google").catch((error: unknown) =>
       console.error("[Google OAuth] Could not record the accepted terms:", error)

@@ -79,6 +79,8 @@ class FakeAdminCollection {
         : doc[key];
       if (value instanceof RegExp) return typeof actual === "string" && value.test(actual);
       if (value && typeof value === "object" && !(value instanceof Date)) {
+        if ("$lt" in value) return actual < value.$lt;
+        if ("$gt" in value) return actual > value.$gt;
         if ("$ne" in value) return actual !== value.$ne;
         if ("$in" in value) {
           const list = Array.isArray(actual) ? actual : [actual];
@@ -115,6 +117,9 @@ class FakeAdminCollection {
     let doc = this.documents.find((d) => this.matches(d, query));
     if (!doc) {
       if (!opts.upsert) return { matchedCount: 0, modifiedCount: 0, upsertedCount: 0 };
+      if (typeof query._id === "string" && this.documents.some((d) => d._id === query._id)) {
+        throw Object.assign(new Error("duplicate key"), { code: 11000 });
+      }
       doc = { _id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}` };
       for (const [k, v] of Object.entries(query)) {
         if (!v || typeof v !== "object" || v instanceof Date) doc[k] = v;
@@ -445,6 +450,7 @@ test("RBAC keeps non-Super Admin roles inactive by default and enforces per-role
 
 test("Admin OTP challenge rejects non-admin emails, enforces 5-attempt lock, and single-use tokens", async () => {
   const db = new FakeAdminDb();
+  globalThis.__novaChatRouteTestDb = db;
 
   const nonAdmin = await issueAdminOtpChallenge(db, "randomstudent@example.com");
   assert.equal(nonAdmin.ok, false);
@@ -667,7 +673,7 @@ test("Server-side page cookie gate, login/logout lifecycle, noindex metadata, an
     assert.equal(validPageAuth.permitted, true);
   }
 
-  // 2. Public send-otp never leaks env var names or bootstrap config
+  // 2. Public send-otp never leaks env var names, bootstrap config, or who is an admin
   const savedAdminEmails = process.env.ADMIN_EMAILS;
   process.env.ADMIN_EMAILS = "";
   try {
@@ -678,8 +684,10 @@ test("Server-side page cookie gate, login/logout lifecycle, noindex metadata, an
         body: JSON.stringify({ email: "anyone@example.com" }),
       })
     );
-    assert.equal(unconfiguredRes.status, 403);
+    assert.equal(unconfiguredRes.status, 200);
     const bodyText = await unconfiguredRes.text();
+    assert.match(bodyText, /If this email belongs to an admin/);
+    assert.equal(db.collection("admin_otp_challenges").documents.length, 0, "no code was made");
     assert.equal(bodyText.includes("ADMIN_EMAIL"), false);
     assert.equal(bodyText.toLowerCase().includes("bootstrap"), false);
   } finally {

@@ -9,6 +9,7 @@ import {
 } from "@/lib/nova/accountCredits";
 import { reconcileAndGetWallet, type NovaWalletDocument } from "@/lib/nova/allocationEngine";
 import { countDone, loadRoleWork } from "@/lib/roles/work";
+import { setSuspended } from "@/lib/security/sessionControl";
 import { writeAdminAuditLog } from "./auditLog";
 import { escapeRegex } from "./queryHelpers";
 import type { AdminAccountRecord, PaginationParams } from "./types";
@@ -688,6 +689,9 @@ export async function setAdminUserStatus(
   if (!user) {
     throw Object.assign(new Error("Target user not found."), { status: 404 });
   }
+
+  // This is what really blocks the account; the record below is for the admin pages.
+  await setSuspended(user.id, input.status === "SUSPENDED");
 
   const col = db.collection(ADMIN_USER_STATES_COLLECTION);
   const existing = await col.findOne({ userId: user.id });

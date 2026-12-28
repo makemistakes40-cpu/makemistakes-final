@@ -8,6 +8,7 @@ import {
   isOtpExpired,
   otpAttemptAllowed,
 } from "../../src/lib/security/otpSecurity";
+import { normalizeEmail } from "../../src/lib/security/email";
 
 export class OTPService {
   /**
@@ -18,27 +19,15 @@ export class OTPService {
   }
 
   /**
-   * Validates email format using standard regex
-   */
-  private static isValidEmail(email: string): boolean {
-    return typeof email === "string" && /\S+@\S+\.\S+/.test(email.trim());
-  }
-
-  /**
-   * Sends or generates a new OTP for the specified email with rate limiting & security checks
-   */
-  /**
    * Sends or generates a new OTP for the specified email with rate limiting & security checks
    */
   public static async sendOTP(
     emailInput: string,
-    redirectTo?: string,
-    intent: "login" | "signup" = "signup",
-    appBaseUrl?: string
+    intent: "login" | "signup" = "signup"
   ): Promise<{ success: boolean; message: string; previewUrl?: string; devOtp?: string }> {
-    const email = typeof emailInput === "string" ? emailInput.trim().toLowerCase() : "";
+    const email = normalizeEmail(emailInput);
 
-    if (!this.isValidEmail(email)) {
+    if (!email) {
       throw new Error("Invalid email format.");
     }
 
@@ -130,7 +119,7 @@ export class OTPService {
 
     let mailResult: { success: boolean; previewUrl?: string };
     try {
-      mailResult = await EmailService.sendVerificationOTP(email, plainOTP, redirectTo, appBaseUrl);
+      mailResult = await EmailService.sendVerificationOTP(email, plainOTP);
     } catch {
       const invalidated = await invalidateOtpAfterDeliveryFailure(
         () =>
@@ -166,20 +155,21 @@ export class OTPService {
    * Resends OTP enforcing the 60-second cooldown period
    */
   public static async resendOTP(
-    emailInput: string,
-    redirectTo?: string,
-    intent: "login" | "signup" = "signup",
-    appBaseUrl?: string
+    emailInput: string
   ): Promise<{ success: boolean; message: string; previewUrl?: string; devOtp?: string }> {
-    return this.sendOTP(emailInput, redirectTo, intent, appBaseUrl);
+    return this.sendOTP(emailInput, "signup");
   }
 
   /**
-   * Verifies the 6-digit OTP submitted by the user
+   * Verifies the 6-digit OTP submitted by the user.
+   *
+   * `isSignupBrowser` says whether this browser is the one that chose the waiting
+   * password. If it isn't, the code is refused and stays usable in the right one.
    */
   public static async verifyOTP(
     emailInput: string,
-    otpInput: string
+    otpInput: string,
+    isSignupBrowser?: (email: string, passwordHash: string) => boolean
   ): Promise<{
     success: boolean;
     verified: boolean;
@@ -193,10 +183,10 @@ export class OTPService {
       phone?: string | null;
     };
   }> {
-    const email = typeof emailInput === "string" ? emailInput.trim().toLowerCase() : "";
-    const otp = otpInput ? otpInput.trim() : "";
+    const email = normalizeEmail(emailInput);
+    const otp = typeof otpInput === "string" ? otpInput.trim() : "";
 
-    if (!this.isValidEmail(email)) {
+    if (!email) {
       throw new Error("Invalid email format.");
     }
 
@@ -244,6 +234,14 @@ export class OTPService {
           ? `Invalid verification code. ${remainingAttempts} attempt(s) remaining.`
           : "Maximum verification attempts exceeded. Please request a new code."
       );
+    }
+
+    if (
+      isSignupBrowser &&
+      record.pendingPasswordHash &&
+      !isSignupBrowser(email, record.pendingPasswordHash)
+    ) {
+      throw new Error("SIGNUP_OTHER_BROWSER: The code came from a different browser.");
     }
 
     // Valid OTP: Delete OTP record securely from database (prevents replay attacks)

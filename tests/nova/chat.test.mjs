@@ -200,6 +200,18 @@ test("only the last few messages are sent along", async (t) => {
   assert.ok(calls.at(-1).messages.length <= 8);
 });
 
+test("a burst of questions is stopped before the AI is asked", async (t) => {
+  const calls = mockAi(t);
+  seed();
+  const answers = await Promise.all(
+    Array.from({ length: 13 }, (_, i) => ask({ message: `Question ${i}`, requestId: crypto.randomUUID() }))
+  );
+  const refused = answers.filter((res) => res.status === 429);
+  assert.equal(refused.length, 3);
+  assert.match((await refused[0].json()).message, /wait a minute/);
+  assert.ok(calls.length <= 10);
+});
+
 test("AI services keep their own keys and addresses, and every answer format is read", () => {
   process.env.GROQ_API_KEY = ' "groq-key" ';
   process.env.GEMINI_API_KEY = "gemini-key";

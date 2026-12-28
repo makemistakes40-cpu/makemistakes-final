@@ -4,9 +4,7 @@
  */
 
 export interface OTPTemplateData {
-  email: string;
   otp: string;
-  redirectUrl: string;
 }
 
 export interface WelcomeTemplateData {
@@ -22,7 +20,7 @@ export class EmailTemplates {
   /**
    * 6-digit OTP Verification HTML Template
    */
-  public static getOTPVerificationTemplate({ email, otp, redirectUrl }: OTPTemplateData): { subject: string; html: string } {
+  public static getOTPVerificationTemplate({ otp }: OTPTemplateData): { subject: string; html: string } {
     return {
       subject: `${otp} is your MakeMistakes Verification Code`,
       html: `
@@ -46,7 +44,7 @@ export class EmailTemplates {
                   <tr>
                     <td style="font-size: 14px; line-height: 22px; color: #d4d4d8;">
                       <p style="margin: 0 0 16px 0;">Hello,</p>
-                      <p style="margin: 0 0 24px 0;">Use the following 6-digit security code or click the button below to verify your account:</p>
+                      <p style="margin: 0 0 24px 0;">Enter this 6-digit code on the MakeMistakes page you have open:</p>
                     </td>
                   </tr>
                   <tr>
@@ -57,16 +55,9 @@ export class EmailTemplates {
                     </td>
                   </tr>
                   <tr>
-                    <td align="center" style="padding: 0 0 28px 0;">
-                      <a href="${redirectUrl}" target="_blank" style="display: inline-block; background-color: #f59e0b; color: #09090b; font-family: sans-serif; font-size: 14px; font-weight: 700; text-decoration: none; padding: 12px 28px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.2);">
-                        Verify Email &amp; Complete Login &rarr;
-                      </a>
-                    </td>
-                  </tr>
-                  <tr>
                     <td style="font-size: 13px; line-height: 20px; color: #a1a1aa;">
                       <p style="margin: 0 0 16px 0;">This code expires in <strong>10 minutes</strong>.</p>
-                      <p style="margin: 0 0 24px 0;">If you did not request this email, please ignore it.</p>
+                      <p style="margin: 0 0 24px 0;">Never share this code. If you did not ask for it, ignore this email and don't enter the code anywhere.</p>
                       <p style="margin: 0; color: #71717a;">Regards,<br><strong style="color: #d4d4d8;">MakeMistakes Team</strong></p>
                     </td>
                   </tr>

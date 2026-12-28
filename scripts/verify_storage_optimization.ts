@@ -9,7 +9,6 @@ import {
   setCachedParsedItem,
   removeCachedItem,
   invalidateStorageCache,
-  getStoredAuthToken,
 } from "../src/lib/storageCache";
 import { getJourneyUserId, clearJourneyUserIdCache } from "../src/lib/journeyUser";
 import { getOnboardingProfile, saveOnboardingProfile } from "../src/lib/onboardingStore";

@@ -183,15 +183,8 @@ function SettingsContent() {
   // Load Profile & Preferences from API + Onboarding defaults
   const loadData = useCallback(async () => {
     try {
-      const authHeaders: Record<string, string> = {};
-      if (typeof window !== "undefined") {
-        const token = localStorage.getItem("auth_token") || localStorage.getItem("token");
-        if (token) authHeaders["Authorization"] = `Bearer ${token}`;
-      }
-
       // 1. Fetch Profile
       const profRes = await fetch(`/api/settings/profile`, {
-        headers: authHeaders,
         credentials: "same-origin",
       });
       if (profRes.ok) {
@@ -207,7 +200,6 @@ function SettingsContent() {
 
       // 2. Fetch Preferences
       const prefRes = await fetch(`/api/settings/preferences`, {
-        headers: authHeaders,
         credentials: "same-origin",
       });
       if (prefRes.ok) {
@@ -371,15 +363,9 @@ function SettingsContent() {
     }
 
     try {
-      const authHeaders: Record<string, string> = {};
-      if (typeof window !== "undefined") {
-        const token = localStorage.getItem("auth_token") || localStorage.getItem("token");
-        if (token) authHeaders["Authorization"] = `Bearer ${token}`;
-      }
-
       await fetch("/api/settings/preferences", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...authHeaders },
+        headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
         body: JSON.stringify({
           userId,
@@ -403,15 +389,9 @@ function SettingsContent() {
     }
     try {
       setDeleteStatus("deleting");
-      const authHeaders: Record<string, string> = {};
-      if (typeof window !== "undefined") {
-        const token = localStorage.getItem("auth_token") || localStorage.getItem("token");
-        if (token) authHeaders["Authorization"] = `Bearer ${token}`;
-      }
-
       const res = await fetch("/api/settings/delete-account", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...authHeaders },
+        headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
         body: JSON.stringify({
           userId,

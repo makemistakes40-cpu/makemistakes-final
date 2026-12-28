@@ -240,7 +240,7 @@ export default function AdminUserDetailPage() {
                     onClick={() => setModal({ type: "status", status: "SUSPENDED" })}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100"
                   >
-                    <ShieldAlert className="h-3.5 w-3.5" /> Flag Suspended
+                    <ShieldAlert className="h-3.5 w-3.5" /> Suspend Account
                   </button>
                 ) : (
                   <button
@@ -252,7 +252,7 @@ export default function AdminUserDetailPage() {
                   </button>
                 )}
                 <p className="mt-2 text-[10px] text-zinc-500">
-                  Recorded in isolated <code className="text-zinc-700">admin_user_states</code> (learner login guard remains isolated unless explicitly approved).
+                  A suspended person is signed out everywhere at once and can&apos;t log in again until you reactivate the account.
                 </p>
               </div>
             </div>

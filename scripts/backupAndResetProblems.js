@@ -112,4 +112,12 @@ async function backupAndReset() {
   }
 }
 
+if (!process.argv.includes("--delete-all-problems")) {
+  console.error(
+    "Stopped: this deletes every problem in the database that .env points to.\n" +
+      "If you really want that, run it again with --delete-all-problems."
+  );
+  process.exit(1);
+}
+
 backupAndReset();
