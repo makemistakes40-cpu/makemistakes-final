@@ -67,7 +67,7 @@ export const JUSTIFIED_INDEXES: IndexDefinition[] = [
   {
     collection: "problems",
     spec: { problemId: 1 },
-    options: { name: "idx_problems_problemId_leadpoint", background: true },
+    options: { name: "idx_problems_problemId_leadpoint", unique: true, background: true },
     reason: "Supports canonical problem lookups by problemId when validating and ranking Lead Point completions.",
   },
   {
