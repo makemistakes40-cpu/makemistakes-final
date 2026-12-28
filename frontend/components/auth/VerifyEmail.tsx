@@ -29,8 +29,6 @@ export function VerifyEmailContent() {
   const [devOtp, setDevOtp] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [targetPath, setTargetPath] = useState<string>(PERSONAL_DETAILS_PATH);
-
   const resolveIntent = () =>
     searchParams.get("intent") === "login" ? "login" : "signup";
 
@@ -51,7 +49,7 @@ export function VerifyEmailContent() {
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: targetEmail, redirectTo: targetPath, intent: resolveIntent() }),
+        body: JSON.stringify({ email: targetEmail, intent: resolveIntent() }),
       });
 
       const data = await res.json();
@@ -84,46 +82,6 @@ export function VerifyEmailContent() {
     }
   };
 
-  const autoVerifyOTP = async (targetEmail: string, otpCode: string, destination: string) => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const res = await fetch("/api/auth/verify-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: targetEmail, otp: otpCode, redirectTo: destination, intent: resolveIntent() }),
-      });
-
-      const data = await res.json();
-      setLoading(false);
-
-      if (data.success && data.verified) {
-        setVerified(true);
-        if (typeof window !== "undefined") {
-          localStorage.setItem("user_verified", "true");
-          localStorage.setItem("user_email", targetEmail);
-        }
-        if (data.user?.role === "recruiter") {
-          window.location.href = RECRUITER_HOME_PATH;
-          return;
-        }
-        const nextPath = await resolvePostAuthPath(targetEmail);
-        setTimeout(() => {
-          if (typeof window !== "undefined") {
-            window.location.href = nextPath;
-          } else {
-            router.push(nextPath);
-          }
-        }, 500);
-      } else {
-        setErrorMsg(data.message || "Invalid or expired verification link.");
-      }
-    } catch {
-      setLoading(false);
-      setErrorMsg("Network failure verifying link.");
-    }
-  };
-
   useEffect(() => {
     let active = true;
     Promise.resolve().then(() => {
@@ -133,20 +91,12 @@ export function VerifyEmailContent() {
         activeEmail = localStorage.getItem("user_email");
       }
 
-      const finalTarget = PERSONAL_DETAILS_PATH;
-      setTargetPath(finalTarget);
-
       if (activeEmail) {
         setEmail(activeEmail);
         setNewEmailInput(activeEmail);
         setEditingEmail(false);
 
-        const urlOtp = searchParams.get("otp") || searchParams.get("code");
-        if (urlOtp && urlOtp.length === 6 && /^\d{6}$/.test(urlOtp)) {
-          setOtpSent(true);
-          setOtp(urlOtp.split(""));
-          autoVerifyOTP(activeEmail, urlOtp, finalTarget);
-        } else if (fetchedEmailRef.current !== activeEmail) {
+        if (fetchedEmailRef.current !== activeEmail) {
           fetchedEmailRef.current = activeEmail;
           fetchOTP(activeEmail, false);
         }
@@ -222,7 +172,7 @@ export function VerifyEmailContent() {
       const res = await fetch("/api/auth/verify-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, otp: fullOtp, redirectTo: PERSONAL_DETAILS_PATH, intent: resolveIntent() }),
+        body: JSON.stringify({ email, otp: fullOtp, intent: resolveIntent() }),
       });
 
       const data = await res.json();

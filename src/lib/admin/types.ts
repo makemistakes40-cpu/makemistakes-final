@@ -63,4 +63,5 @@ export interface AdminSessionPayload {
   purpose: "admin_portal_v1";
   iat: number;
   exp: number;
+  jti?: string;
 }

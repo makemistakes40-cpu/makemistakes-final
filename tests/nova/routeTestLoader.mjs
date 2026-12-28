@@ -31,7 +31,9 @@ export async function resolve(specifier, context, nextResolve) {
   if (specifier === "@/lib/paymentService") {
     return { url: pathToFileURL(path.join(fixtureRoot, "mockPaymentService.mjs")).href, shortCircuit: true };
   }
-  if (specifier === "@backend/lib/prisma") {
+  // Services in backend/ import the same client by a relative path.
+  const fromService = specifier === "../lib/prisma" && context.parentURL?.includes("/backend/services/");
+  if (specifier === "@backend/lib/prisma" || fromService) {
     return { url: pathToFileURL(path.join(fixtureRoot, "mockPrisma.mjs")).href, shortCircuit: true };
   }
   if (specifier.startsWith("@/")) {

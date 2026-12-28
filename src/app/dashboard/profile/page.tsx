@@ -55,14 +55,7 @@ export default function ProfilePage() {
 
   const loadData = useCallback(async () => {
     try {
-      const authHeaders: Record<string, string> = {};
-      if (typeof window !== "undefined") {
-        const token = localStorage.getItem("auth_token") || localStorage.getItem("token");
-        if (token) authHeaders["Authorization"] = `Bearer ${token}`;
-      }
-
       const profRes = await fetch("/api/settings/profile", {
-        headers: authHeaders,
         credentials: "same-origin",
       });
       if (profRes.ok) {
@@ -95,15 +88,9 @@ export default function ProfilePage() {
       setSaveStatus("saving");
       setErrorMessage("");
 
-      const authHeaders: Record<string, string> = {};
-      if (typeof window !== "undefined") {
-        const token = localStorage.getItem("auth_token") || localStorage.getItem("token");
-        if (token) authHeaders["Authorization"] = `Bearer ${token}`;
-      }
-
       const res = await fetch("/api/settings/profile", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...authHeaders },
+        headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
         body: JSON.stringify({ userId, profile: profileState }),
       });
@@ -274,10 +261,13 @@ export default function ProfilePage() {
                   <input
                     type="email"
                     value={profileState.email}
-                    onChange={(e) => setProfileState({ ...profileState, email: e.target.value })}
-                    placeholder="name@example.com"
-                    className="w-full px-3.5 py-2 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-sans text-zinc-900 focus:outline-none focus:border-teal-700"
+                    readOnly
+                    aria-describedby="profile-email-note"
+                    className="w-full px-3.5 py-2 rounded-xl border border-zinc-200 bg-zinc-100 text-xs font-sans text-zinc-600 focus:outline-none focus:border-teal-700"
                   />
+                  <p id="profile-email-note" className="text-[11px] text-zinc-500">
+                    This is the email you log in with.
+                  </p>
                 </div>
 
                 <div className="space-y-1.5">

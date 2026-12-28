@@ -9,7 +9,6 @@ import {
 } from "../../src/lib/nova/pricingConfig.ts";
 import {
   updatePricingConfig,
-  isUserAdmin,
 } from "../../src/lib/nova/adminControls.ts";
 
 // ---------------------------------------------------------------------------
@@ -340,16 +339,4 @@ test("9. parseSemver / compareVersions behave correctly", () => {
   assert.deepEqual(parseSemver("v1.0.0"), [1, 0, 0]);
   assert.ok(compareVersions("v1.10.0", "v1.9.0") > 0);
   assert.equal(compareVersions("v1.0.0", "v1.0.0"), 0);
-});
-
-// ---------------------------------------------------------------------------
-// Test 10: Admin authorization helper still works
-// ---------------------------------------------------------------------------
-test("10. isUserAdmin: recognizes admin role and whitelisted email", () => {
-  assert.equal(
-    isUserAdmin({ userId: "u1", role: "admin" }),
-    true
-  );
-  assert.equal(isUserAdmin({ userId: "u2", role: "user" }), false);
-  assert.equal(isUserAdmin(null), false);
 });

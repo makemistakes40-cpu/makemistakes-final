@@ -132,16 +132,3 @@ export function invalidateStorageCache(): void {
   memoryCache.clear();
   clearJourneyUserIdCache();
 }
-
-/**
- * Retrieves the stored client auth token once with short-circuit fallback.
- * Checks "auth_token" first, falling back to "token".
- */
-export function getStoredAuthToken(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return localStorage.getItem("auth_token") || localStorage.getItem("token") || null;
-  } catch {
-    return null;
-  }
-}

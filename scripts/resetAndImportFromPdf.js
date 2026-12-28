@@ -378,6 +378,14 @@ async function main() {
     return;
   }
 
+  if (!process.argv.includes("--delete-all-problems")) {
+    console.error(
+      "Stopped: this deletes every problem in the database that .env points to.\n" +
+        "If you really want that, run it again with --delete-all-problems."
+    );
+    process.exit(1);
+  }
+
   await resetAndImport(problems);
   console.log("\nDone.");
 }

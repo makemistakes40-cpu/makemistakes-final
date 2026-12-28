@@ -65,6 +65,9 @@ function initDns() {
 
   try {
     dns.setDefaultResultOrder("ipv4first");
+    // The MongoDB driver looks names up through dns.promises. When that part was
+    // loaded first (newer Next.js does), dns.setServers alone doesn't reach it.
+    dns.promises.setServers(targetServers);
     dns.setServers(targetServers);
     globalThis.__dnsConfigured = true;
     cachedStatus = {

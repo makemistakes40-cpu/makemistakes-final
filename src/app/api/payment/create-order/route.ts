@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthSession } from "@/lib/authSession";
 import { PaymentService } from "@/lib/paymentService";
+import { takeAttempt } from "@/lib/security/rateLimit";
 
 export const runtime = "nodejs";
 
@@ -27,6 +28,11 @@ export async function POST(req: Request) {
         { success: false, error: "BAD_REQUEST", message: "Plan ID is required (PRO or MAX)." },
         { status: 400 }
       );
+    }
+
+    if (!(await takeAttempt([{ key: ["order", session.userId], max: 15, windowMs: 15 * 60_000 }]))) {
+      const message = "Too many payment tries. Please wait 15 minutes.";
+      return NextResponse.json({ success: false, error: message, message }, { status: 429 });
     }
 
     const orderData = await PaymentService.createOrder({

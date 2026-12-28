@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { applyNoStoreHeaders } from "@/lib/cacheHeaders";
 import { requestPasswordReset, type RequestResult } from "@/lib/passwordReset";
+import { codeEmailLimit, takeAttempt } from "@/lib/security/rateLimit";
 
 export const runtime = "nodejs";
 
@@ -20,7 +21,9 @@ const RESPONSES: Record<RequestResult, { status: number; message: string }> = {
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => null);
-    const result = await requestPasswordReset(body?.email);
+    const result = (await takeAttempt([codeEmailLimit(req)]))
+      ? await requestPasswordReset(body?.email)
+      : "rate_limited";
     const { status, message } = RESPONSES[result];
     return applyNoStoreHeaders(
       NextResponse.json({ success: result === "ok", message }, { status })

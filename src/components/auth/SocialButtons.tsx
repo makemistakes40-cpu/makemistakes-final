@@ -15,6 +15,7 @@ const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
     "Google Sign-In is not configured yet (missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET). Please continue with email.",
   access_denied: "Google sign-in was cancelled. You can try again or continue with email.",
   email_not_verified: "Your Google account email is not verified. Please continue with email.",
+  suspended: "This account is suspended. Please write to support@makemistakes.in.",
   invalid_state: "Your sign-in session expired. Please try again.",
 };
 

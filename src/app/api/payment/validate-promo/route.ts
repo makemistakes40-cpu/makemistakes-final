@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAuthSession } from "@/lib/authSession";
 import { getPlanConfig } from "@/lib/plans";
 import { validatePromoCode } from "@/lib/promoService";
+import { takeAttempt } from "@/lib/security/rateLimit";
 
 export const runtime = "nodejs";
 
@@ -23,6 +24,13 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { success: false, message: "Invalid subscription plan." },
         { status: 400 }
+      );
+    }
+
+    if (!(await takeAttempt([{ key: ["promo", session.userId], max: 15, windowMs: 15 * 60_000 }]))) {
+      return NextResponse.json(
+        { success: false, message: "Too many codes tried. Please wait 15 minutes." },
+        { status: 429 }
       );
     }
 

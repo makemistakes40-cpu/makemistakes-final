@@ -25,6 +25,7 @@ import { findRole } from "@/lib/roles/guide";
 import { readFindings } from "@/lib/roles/findings";
 import { loadRoles } from "@/lib/roles/work";
 import { resolveAppBaseUrl } from "@/lib/security/appBaseUrl";
+import { takeAttempt } from "@/lib/security/rateLimit";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -32,6 +33,7 @@ export const maxDuration = 60;
 const MAX_QUESTION = 4_000;
 const MAX_ANSWER_TOKENS = 900;
 const TIMEOUT_MS = 12_000;
+const MAX_QUESTIONS_PER_MINUTE = 10;
 
 type ChatMessage = { role: "user" | "assistant" | "system"; content: string };
 
@@ -82,6 +84,12 @@ export async function POST(req: Request) {
       typeof body.message === "string" ? body.message.slice(0, MAX_QUESTION) : ""
     );
     if (!question) return json({ ok: false, error: "Write a question first." }, 400);
+    // An answer is charged after it arrives, so many questions at once could cost more than the plan has.
+    const limit = { key: ["nova-chat", userId], max: MAX_QUESTIONS_PER_MINUTE, windowMs: 60_000 };
+    if (!(await takeAttempt([limit]))) {
+      const message = "You're asking very quickly. Please wait a minute and ask again.";
+      return json({ ok: false, error: "TOO_MANY_QUESTIONS", message }, 429);
+    }
     const role = findRole(body.roleId);
 
     const conversation = await getOrCreateNovaConversation(db, userId, problemId);

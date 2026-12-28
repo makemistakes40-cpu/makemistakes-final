@@ -4,6 +4,31 @@ import { getAuthSession } from "@/lib/authSession";
 import { applyNoStoreHeaders } from "@/lib/cacheHeaders";
 import { normalizeIndianMobile } from "@/lib/personalDetails";
 
+/** The longest text each field can hold, and what the form calls it. */
+const TEXT_FIELDS = {
+  fullName: [120, "Full name"],
+  username: [60, "Username"],
+  bio: [1000, "Bio"],
+  location: [120, "Location"],
+  website: [300, "Website"],
+  github: [300, "GitHub"],
+  twitter: [300, "Twitter"],
+  linkedin: [300, "LinkedIn"],
+  avatarUrl: [2000, "Picture link"],
+} as const;
+
+type TextField = keyof typeof TEXT_FIELDS;
+
+function readTextFields(profile: Record<string, unknown>) {
+  const fields = {} as Record<TextField, string>;
+  for (const [key, [max, label]] of Object.entries(TEXT_FIELDS) as [TextField, readonly [number, string]][]) {
+    const value = profile[key];
+    fields[key] = typeof value === "string" ? value.trim() : "";
+    if (fields[key].length > max) return { fields, error: `${label} can be at most ${max} characters.` };
+  }
+  return { fields, error: null };
+}
+
 export async function GET(req: Request) {
   try {
     if (!process.env.DATABASE_URL) {
@@ -72,15 +97,14 @@ export async function GET(req: Request) {
   return applyNoStoreHeaders(
     NextResponse.json({
       exists: true,
-      profile: rest,
+      profile: { ...rest, email: session.email },
     })
   );
 } catch (err: unknown) {
   console.error("Error in GET /api/settings/profile:", err);
-  const message = err instanceof Error ? err.message : "Failed to load profile";
   return applyNoStoreHeaders(
     NextResponse.json(
-      { error: message },
+      { error: "Your profile could not be loaded. Please try again." },
       { status: 500 }
     )
   );
@@ -123,7 +147,11 @@ export async function POST(req: Request) {
       : { userId: { $in: authIdentifiers } };
 
     const body = await req.json().catch(() => ({}));
-    const profile = body.profile || {};
+    const profile = body.profile && typeof body.profile === "object" ? body.profile : {};
+    const { fields, error: fieldError } = readTextFields(profile);
+    if (fieldError) {
+      return applyNoStoreHeaders(NextResponse.json({ error: fieldError }, { status: 400 }));
+    }
 
     const db = await getDb();
     const collection = db.collection("user_profiles");
@@ -139,16 +167,9 @@ export async function POST(req: Request) {
 
     const updatedData = {
       userId: primaryUserId,
-      fullName: (profile.fullName || "").toString().trim(),
-      username: (profile.username || "").toString().trim(),
-      bio: (profile.bio || "").toString().trim(),
-      email: (profile.email || session.email || "").toString().trim(),
-      location: (profile.location || "").toString().trim(),
-      website: (profile.website || "").toString().trim(),
-      github: (profile.github || "").toString().trim(),
-      twitter: (profile.twitter || "").toString().trim(),
-      linkedin: (profile.linkedin || "").toString().trim(),
-      avatarUrl: (profile.avatarUrl || "").toString().trim(),
+      ...fields,
+      // Always the account's own email, whatever the form sent.
+      email: session.email,
       phone: phoneValue,
       updatedAt: now,
     };
@@ -200,10 +221,9 @@ export async function POST(req: Request) {
     );
   } catch (err: unknown) {
     console.error("Error in POST /api/settings/profile:", err);
-    const message = err instanceof Error ? err.message : "Failed to save profile";
     return applyNoStoreHeaders(
       NextResponse.json(
-        { error: message },
+        { error: "Your profile could not be saved. Please try again." },
         { status: 500 }
       )
     );

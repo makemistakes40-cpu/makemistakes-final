@@ -89,12 +89,19 @@ export async function GET(req: Request) {
     );
   } catch (err: unknown) {
     console.error("Error in GET /api/journey/user-data:", err);
-    const message = err instanceof Error ? err.message : "Failed to load journey data";
+    const message = "Your work could not be loaded. Please try again.";
     return applyNoStoreHeaders(
       NextResponse.json({ error: message }, { status: 500 })
     );
   }
 }
+
+/**
+ * Far more than anyone writes in one step, but small enough to keep the database
+ * safe. The design step also holds screen images (up to 3.5 MB, see DesignPhase).
+ */
+const MAX_PHASE_CHARACTERS = 200_000;
+const MAX_DESIGN_CHARACTERS = 3_500_000;
 
 /** POST — Save/upsert phase-specific data strictly scoped by verified session + problemId */
 export async function POST(req: Request) {
@@ -127,13 +134,25 @@ export async function POST(req: Request) {
     const phase = (body.phase || "").toString().trim().toLowerCase();
     const currentPhase = typeof body.currentPhase === "number" ? body.currentPhase : (body.currentPhase ? parseInt(body.currentPhase, 10) : null);
     const submittedData = body.data;
-    const customStatus = body.status;
 
     if (!problemId) {
       return applyNoStoreHeaders(
         NextResponse.json(
           { error: "Missing required 'problemId' parameter" },
           { status: 400 }
+        )
+      );
+    }
+
+    if (!/^[\w-]{1,64}$/.test(problemId)) {
+      return applyNoStoreHeaders(NextResponse.json({ error: "Unknown problem" }, { status: 400 }));
+    }
+    const maxCharacters = phase === "design" ? MAX_DESIGN_CHARACTERS : MAX_PHASE_CHARACTERS;
+    if (JSON.stringify(submittedData ?? null).length > maxCharacters) {
+      return applyNoStoreHeaders(
+        NextResponse.json(
+          { error: "This step holds too much text. Please shorten it and save again." },
+          { status: 413 }
         )
       );
     }
@@ -247,7 +266,7 @@ export async function POST(req: Request) {
       setFields.currentPhase = safeCurrentPhase;
     }
 
-    const targetStatus = customStatus || "in_progress";
+    const targetStatus = "in_progress";
     setFields.status = targetStatus;
 
     // Check if the requested write is completely unchanged from existingDoc
@@ -318,7 +337,7 @@ export async function POST(req: Request) {
     );
   } catch (err: unknown) {
     console.error("Error in POST /api/journey/user-data:", err);
-    const message = err instanceof Error ? err.message : "Failed to save journey data";
+    const message = "Your work could not be saved. Please try again.";
     return applyNoStoreHeaders(
       NextResponse.json({ error: message }, { status: 500 })
     );

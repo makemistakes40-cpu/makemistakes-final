@@ -191,10 +191,7 @@ function CheckoutContent() {
   useEffect(() => {
     (async () => {
       try {
-        const headers: Record<string, string> = {};
-        const token = localStorage.getItem("auth_token") || localStorage.getItem("token");
-        if (token) headers["Authorization"] = `Bearer ${token}`;
-        const res = await fetch("/api/settings/profile", { headers, credentials: "same-origin" });
+        const res = await fetch("/api/settings/profile", { credentials: "same-origin" });
         if (!res.ok) return;
         const data = await res.json();
         if (data.profile) {

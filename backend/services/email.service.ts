@@ -4,6 +4,7 @@ import nodemailer from "nodemailer";
 import { getOrCreateTransporter } from "../../src/lib/emailTransporter";
 import { EmailTemplates, type PaymentReceiptTemplateData } from "../templates/emailTemplates";
 import { canUseDevelopmentEmailPreview } from "../../src/lib/security/otpSecurity";
+import { normalizeEmail } from "../../src/lib/security/email";
 import { getSmtpCredentials } from "../../src/lib/security/emailConfiguration";
 import { resolveAppBaseUrl } from "../../src/lib/security/appBaseUrl";
 
@@ -65,30 +66,19 @@ export class EmailService {
   }
 
   /**
-   * Sends verification email through configured SMTP/Resend providers.
+   * Sends the verification code. It carries no link: a link that verifies by
+   * itself could finish a sign-up that someone else started with this email.
    */
   public static async sendVerificationOTP(
     email: string,
-    otp: string,
-    redirectTo?: string,
-    baseUrl?: string
+    otp: string
   ): Promise<{ success: boolean; previewUrl?: string }> {
-    const appBaseUrl = (baseUrl || "").trim().replace(/\/+$/, "") || resolveAppBaseUrl();
-    let redirectUrl = `${appBaseUrl}/auth/verify?email=${encodeURIComponent(email)}&otp=${encodeURIComponent(otp)}`;
-    if (redirectTo) {
-      redirectUrl += `&redirectTo=${encodeURIComponent(redirectTo)}`;
-    }
-
-    const { subject, html } = EmailTemplates.getOTPVerificationTemplate({
-      email,
-      otp,
-      redirectUrl,
-    });
+    const { subject, html } = EmailTemplates.getOTPVerificationTemplate({ otp });
 
     return this.deliver(email, {
       subject,
       html,
-      text: `Your MakeMistakes verification code is: ${otp}\n\nClick the link below to verify your account:\n${redirectUrl}\n\nThis code expires in 10 minutes. If you did not request this code, please ignore this email.`,
+      text: `Your MakeMistakes verification code is: ${otp}\n\nEnter it on the MakeMistakes page you have open. Never share it with anyone.\n\nThis code expires in 10 minutes. If you did not request this code, please ignore this email.`,
     });
   }
 
@@ -138,6 +128,7 @@ export class EmailService {
     email: string,
     { subject, html, text }: { subject: string; html: string; text: string }
   ): Promise<{ success: boolean; previewUrl?: string }> {
+    if (!normalizeEmail(email)) throw new Error("Invalid email format.");
     const smtpAccounts = this.getSmtpAccounts();
 
     // Aggregated provider failures for server-side diagnostics. Never exposed to

@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { prisma } from "@backend/lib/prisma";
+import { isSessionEnded } from "@/lib/security/sessionControl";
 import { getSessionSecret } from "@/lib/security/sessionSecret";
 
 const SESSION_SECRET = getSessionSecret();
@@ -12,6 +13,8 @@ export interface SessionPayload {
   role?: string;
   iat: number;
   exp: number;
+  /** Makes every login's token different, so ending one never ends another. */
+  jti?: string;
 }
 
 /**
@@ -36,7 +39,7 @@ function base64UrlDecode(str: string): string {
 /**
  * Creates a cryptographically signed HMAC-SHA256 JWT-compatible session token
  */
-export function signSessionToken(payload: Omit<SessionPayload, "iat" | "exp">): string {
+export function signSessionToken(payload: Omit<SessionPayload, "iat" | "exp" | "jti">): string {
   const now = Math.floor(Date.now() / 1000);
   const exp = now + Math.floor(SESSION_EXPIRY_MS / 1000);
 
@@ -45,6 +48,7 @@ export function signSessionToken(payload: Omit<SessionPayload, "iat" | "exp">): 
     ...payload,
     iat: now,
     exp,
+    jti: crypto.randomUUID(),
   };
 
   const encodedHeader = base64UrlEncode(JSON.stringify(header));
@@ -117,36 +121,31 @@ export function verifySessionToken(token: string): SessionPayload | null {
   }
 }
 
-/**
- * Resolves the authenticated session from an incoming Request
- * Checks Authorization header (Bearer token) or Cookies (makemistakes_session)
- */
-export async function getAuthSession(req: Request): Promise<SessionPayload | null> {
-  let token: string | null = null;
-
-  // 1. Try Authorization header
+/** The login tokens a request carries: the Authorization header first, then the cookie. */
+export function readSessionTokens(req: Request): string[] {
+  const tokens: string[] = [];
   const authHeader = req.headers.get("authorization");
-  if (authHeader && authHeader.startsWith("Bearer ")) {
-    token = authHeader.substring(7).trim();
-  }
+  if (authHeader?.startsWith("Bearer ")) tokens.push(authHeader.substring(7).trim());
 
-  // 2. Try Cookie header if no auth header
-  if (!token) {
-    const cookieHeader = req.headers.get("cookie");
-    if (cookieHeader) {
-      const cookies = cookieHeader.split(";").map((c) => c.trim());
-      for (const cookie of cookies) {
-        if (cookie.startsWith(`${SESSION_COOKIE_NAME}=`)) {
-          token = cookie.substring(SESSION_COOKIE_NAME.length + 1).trim();
-          break;
-        }
-      }
+  for (const cookie of (req.headers.get("cookie") ?? "").split(";").map((c) => c.trim())) {
+    if (cookie.startsWith(`${SESSION_COOKIE_NAME}=`)) {
+      tokens.push(cookie.substring(SESSION_COOKIE_NAME.length + 1).trim());
+      break;
     }
   }
+  return tokens.filter(Boolean);
+}
 
-  if (!token) return null;
-
-  return verifySessionToken(token);
+/**
+ * Resolves the authenticated session from an incoming Request.
+ * Checks Authorization header (Bearer token) or Cookies (makemistakes_session),
+ * and that the login hasn't been ended by a sign-out, a password change or a suspension.
+ */
+export async function getAuthSession(req: Request): Promise<SessionPayload | null> {
+  const [token] = readSessionTokens(req);
+  const session = token ? verifySessionToken(token) : null;
+  if (!session || (await isSessionEnded(token, session))) return null;
+  return session;
 }
 
 // In-flight user resolution map to deduplicate concurrent creation requests

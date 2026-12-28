@@ -1,5 +1,6 @@
 import type { Db } from "mongodb";
 import { prisma } from "@backend/lib/prisma";
+import { endDeletedAccountSessions } from "@/lib/security/sessionControl";
 
 /** Every collection that holds a student's own data, each keyed by `userId`. */
 export const USER_DATA_COLLECTIONS = [
@@ -92,4 +93,8 @@ export async function deleteAccount(
     await prisma.aiCreditTransaction.deleteMany({ where: { userId: user.id } });
     await prisma.user.deleteMany({ where: { id: user.id } });
   }
+
+  // Last, because a retry after a failure still needs the login.
+  const accountId = user?.id ?? sessionId;
+  if (accountId) await endDeletedAccountSessions(accountId);
 }

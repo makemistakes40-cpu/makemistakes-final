@@ -62,6 +62,13 @@ export function publicOtpError(message: string, operation: "send" | "verify") {
   if (message.startsWith("ACCOUNT_NOT_FOUND:")) {
     return { status: 404, message: "No account found with this email. Please sign up first." };
   }
+  if (message.startsWith("SIGNUP_OTHER_BROWSER:")) {
+    return {
+      status: 409,
+      message:
+        "Enter this code in the browser where you signed up. If you can't, sign up again here.",
+    };
+  }
   if (message.startsWith("OTP_RATE_LIMIT:") || message.includes("Maximum verification attempts")) {
     return { status: 429, message: "Too many verification attempts. Please wait and try again." };
   }

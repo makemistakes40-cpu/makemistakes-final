@@ -7,19 +7,33 @@ import {
   isCompanyEmail,
   validateRecruiterDetails,
 } from "@/lib/recruiterAccount";
+import { normalizeEmail } from "@/lib/security/email";
+import { takeAttempt, visitorLimit } from "@/lib/security/rateLimit";
+import { isFromAnotherSite, rememberSignupBrowser } from "@/lib/security/signupProof";
 import { recordTermsAcceptance } from "@/lib/termsAcceptance";
 
 export const runtime = "nodejs";
 
+const MAX_NAME_LENGTH = 120;
+const MAX_PASSWORD_LENGTH = 200;
+
 export async function POST(req: Request) {
   try {
+    if (isFromAnotherSite(req)) {
+      return applyNoStoreHeaders(
+        NextResponse.json(
+          { success: false, message: "Please sign up on the MakeMistakes website." },
+          { status: 403 }
+        )
+      );
+    }
+
     const body = await req.json();
-    const rawEmail = body?.email;
     const rawPassword = body?.password;
     const rawFullName = body?.fullName;
     const rawRole = body?.role;
 
-    const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
+    const email = normalizeEmail(body?.email);
     const password = typeof rawPassword === "string" ? rawPassword : "";
     const fullName = typeof rawFullName === "string" ? rawFullName.trim() : "";
     const role = rawRole === "recruiter" ? "recruiter" : "student";
@@ -33,7 +47,13 @@ export async function POST(req: Request) {
       );
     }
 
-    if (!email || !/\S+@\S+\.\S+/.test(email)) {
+    if (fullName.length > MAX_NAME_LENGTH) {
+      return applyNoStoreHeaders(
+        NextResponse.json({ success: false, message: "This name is too long." }, { status: 400 })
+      );
+    }
+
+    if (!email) {
       return applyNoStoreHeaders(
         NextResponse.json(
           { success: false, message: "Please provide a valid email address." },
@@ -46,6 +66,15 @@ export async function POST(req: Request) {
       return applyNoStoreHeaders(
         NextResponse.json(
           { success: false, message: "Password must be at least 8 characters." },
+          { status: 400 }
+        )
+      );
+    }
+
+    if (password.length > MAX_PASSWORD_LENGTH) {
+      return applyNoStoreHeaders(
+        NextResponse.json(
+          { success: false, message: `Password can be at most ${MAX_PASSWORD_LENGTH} characters.` },
           { status: 400 }
         )
       );
@@ -73,6 +102,15 @@ export async function POST(req: Request) {
           NextResponse.json({ success: false, message: `${detailError}.` }, { status: 400 })
         );
       }
+    }
+
+    if (!(await takeAttempt([visitorLimit("signup", req, 60, 60 * 60 * 1000)]))) {
+      return applyNoStoreHeaders(
+        NextResponse.json(
+          { success: false, message: "Too many sign-ups from this network. Please try again in an hour." },
+          { status: 429 }
+        )
+      );
     }
 
     const existingUser = await prisma.user.findUnique({
@@ -129,12 +167,12 @@ export async function POST(req: Request) {
 
     await recordTermsAcceptance(email, `${role}_signup`);
 
-    return applyNoStoreHeaders(
-      NextResponse.json({
-        success: true,
-        message: "Account initialized. Please verify your email with the OTP.",
-      })
-    );
+    const response = NextResponse.json({
+      success: true,
+      message: "Account initialized. Please verify your email with the OTP.",
+    });
+    rememberSignupBrowser(response, email, passwordHash);
+    return applyNoStoreHeaders(response);
   } catch (error) {
     console.error("Signup initialization failed:", error);
     return applyNoStoreHeaders(

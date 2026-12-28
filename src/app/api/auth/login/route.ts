@@ -9,6 +9,8 @@ import {
   signSessionToken,
 } from "@/lib/authSession";
 
+import { normalizeEmail } from "@/lib/security/email";
+import { isSuspended, SUSPENDED_MESSAGE } from "@/lib/security/sessionControl";
 import { clearAttempts, clientIp, takeAttempt, type Limit } from "@/lib/security/rateLimit";
 
 export const runtime = "nodejs";
@@ -30,13 +32,12 @@ function loginLimits(email: string, ip: string): Limit[] {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const rawEmail = body?.email;
     const rawPassword = body?.password;
 
-    const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
+    const email = normalizeEmail(body?.email);
     const password = typeof rawPassword === "string" ? rawPassword : "";
 
-    if (!email || !/\S+@\S+\.\S+/.test(email) || !password) {
+    if (!email || !password) {
       return applyNoStoreHeaders(
         NextResponse.json(
           { success: false, message: "Email and password are required." },
@@ -130,6 +131,12 @@ export async function POST(req: Request) {
       );
     }
 
+    if (await isSuspended(user.id)) {
+      return applyNoStoreHeaders(
+        NextResponse.json({ success: false, message: SUSPENDED_MESSAGE }, { status: 403 })
+      );
+    }
+
     const token = signSessionToken({
       userId: user.id,
       email: user.email,
@@ -139,7 +146,6 @@ export async function POST(req: Request) {
     const response = NextResponse.json({
       success: true,
       authenticated: true,
-      token,
       user: {
         id: user.id,
         email: user.email,
